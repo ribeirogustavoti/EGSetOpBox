@@ -49,6 +49,11 @@ jobs:
       - name: cargo test
         run: cargo test --workspace
 
+      - name: Player tests with Lua 5.4 loaded first
+        run: |
+          test -f /usr/lib64/liblua-5.4.so
+          LD_PRELOAD=/usr/lib64/liblua-5.4.so cargo test -p egsob-player -p egsob-core
+
       - name: Layering check
         run: scripts/check-layers.sh
 

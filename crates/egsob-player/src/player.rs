@@ -6,6 +6,22 @@ use libmpv2::Mpv;
 use crate::error::PlayerError;
 use crate::tracks::{self, Track};
 
+/// mpv options that load mpv's built-in Lua scripts. All are off: Lua 5.4, loaded by libinput,
+/// exports the same symbols as mpv's Lua 5.1 and crashes its script threads.
+const LUA_SCRIPT_OPTIONS: [&str; 11] = [
+    "load-scripts",
+    "ytdl",
+    "osc",
+    "load-stats-overlay",
+    "load-console",
+    "load-osd-console",
+    "load-auto-profiles",
+    "load-select",
+    "load-commands",
+    "load-positioning",
+    "load-context-menu",
+];
+
 /// Output drivers for a new player (mpv `vo` and `ao`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PlayerConfig {
@@ -42,6 +58,9 @@ impl Player {
             init.set_option("vo", config.video_output.as_str())?;
             init.set_option("ao", config.audio_output.as_str())?;
             init.set_option("hwdec", "no")?;
+            for script in LUA_SCRIPT_OPTIONS {
+                init.set_option(script, "no")?;
+            }
             Ok(())
         })
         .map_err(PlayerError::Init)?;
