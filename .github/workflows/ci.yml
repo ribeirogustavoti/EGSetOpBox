@@ -18,7 +18,7 @@ jobs:
     steps:
       - name: Install build tools, Slint and libmpv build dependencies
         run: >
-          dnf -y install git gcc clang rustup pkgconf-pkg-config
+          dnf -y install git gcc clang rustup pkgconf-pkg-config jq
           mpv-devel libdrm-devel mesa-libgbm-devel mesa-libEGL-devel
           libinput-devel libseat-devel libxkbcommon-devel systemd-devel
           fontconfig-devel freetype-devel
@@ -48,6 +48,9 @@ jobs:
 
       - name: cargo test
         run: cargo test --workspace
+
+      - name: Layering check
+        run: scripts/check-layers.sh
 
   toolchain:
     name: rust-toolchain.toml matches Fedora 44 rust
