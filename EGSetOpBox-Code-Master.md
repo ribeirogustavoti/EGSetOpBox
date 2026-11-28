@@ -47,7 +47,7 @@ cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
 ```
  
-Plus **`shellcheck`** on every added or changed `.sh` file, the **code limits check** (see CODE LIMITS: file size ≤300 code lines, cyclomatic and cognitive complexity ≤15, no inline tests), and, for runtime-behavior changes, the **VM smoke test**, which the engineer runs at review (see WORKFLOW step 6). Non-Rust issues (KIWI, CI) run the verification command stated in their AC.
+Plus **`shellcheck`** on every added or changed `.sh` file, the **layering check** (`scripts/check-layers.sh`, Chat Master D-179), the **code limits check** (see CODE LIMITS: file size ≤300 code lines, cyclomatic and cognitive complexity ≤15, no inline tests), and, for runtime-behavior changes, the **VM smoke test**, which the engineer runs at review (see WORKFLOW step 6). Non-Rust issues (KIWI, CI) run the verification command stated in their AC.
  
 ---
  
@@ -84,7 +84,7 @@ Until the M0 gate tooling exists, the agent checks these limits manually and rep
  
 ## CODING RULES
  
-- Follow crate boundaries in Chat Master §4; never call across crates in ways the issue does not specify.
+- **Layering (Chat Master D-178):** `egsob-app` uses only `egsob-core`; the service crates never use each other or `egsob-app`; all integration goes through `egsob-core`, which hands `egsob-app` only its own types (no re-exports of service crate types). An issue that needs a dependency breaking this rule is defective: stop and report it. Never call across crates in ways the issue does not specify.
 - No `unwrap()`/`expect()` in non-test code (enforced by clippy deny lints, Chat Master D-58).
 - No `unsafe` outside crates that opt in at crate level for FFI (Chat Master D-58).
 - Errors: typed errors per crate; surface user-facing failures to the UI (e.g. "DRM-protected – not playable") rather than panicking.

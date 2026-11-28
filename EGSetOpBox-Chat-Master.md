@@ -64,7 +64,7 @@ Act as a senior software engineer experienced in embedded Linux, TV/set-top-box 
 | D-31 | AI agents | Claude Code or GitHub Copilot; execution rules in `EGSetOpBox-Code-Master.md`. |
 | D-32 | Assignee | `ribeirogustavoti`. |
 | D-33 | Git workflow | **Branch + PR per issue**: branch `issue-<n>-<slug>`, PR body `Closes #<n>`, merged to `main` with a **merge commit** (D-103). |
-| D-34 | PR gate | `cargo fmt --check`, `cargo clippy -D warnings`, `cargo test --workspace`, **code limits check** (≤300 code lines per `.rs`/`.js`/`.slint` file, cyclomatic and cognitive complexity ≤15, tests in separate files — rules in `EGSetOpBox-Code-Master.md`, CODE LIMITS), **shellcheck** (D-60), **VM smoke test** (D-51). |
+| D-34 | PR gate | `cargo fmt --check`, `cargo clippy -D warnings`, `cargo test --workspace`, **code limits check** (≤300 code lines per `.rs`/`.js`/`.slint` file, cyclomatic and cognitive complexity ≤15, tests in separate files — rules in `EGSetOpBox-Code-Master.md`, CODE LIMITS), **shellcheck** (D-60), **layering check** (D-179), **VM smoke test** (D-51). |
 | D-35 | Dev host | Development happens in **fedora-devel**, an x86_64 Fedora 44 VM on the laptop; images and VMs live on the laptop (D-129). |
 | D-36 | Builds | **GitHub Actions arm64 runners** for CI: the PR gate and the aarch64 release binary (D-131). Images are built on the laptop (D-130). No RPM and no COPR (D-113). |
 | D-37 | Logging | **tracing → journald** (`journalctl -u egsob`), log level in settings. |
@@ -208,6 +208,12 @@ Act as a senior software engineer experienced in embedded Linux, TV/set-top-box 
 | D-175 | Track list | `Track { id, kind, language, title, selected }`; `kind` is `Audio` or `Subtitle` (video tracks are left out); `language` and `title` are `Option<String>` (D-166). |
 | D-176 | Player tests | Integration tests in `crates/egsob-player/tests/` use **real libmpv, headless** (`vo=null`, `ao=null`) and play mpv's **lavfi** test sources (`av://lavfi:testsrc…`, `av://lavfi:sine…`), so no media file is needed; they run in fedora-devel and in the arm64 CI gate. If lavfi is missing there, the creation prompt stops (no fallback). |
 | D-177 | Wave 2 (M1) | Order, each after the previous one merges: **M1-17 → M1-04 → M1-05**. All three issues are created at once by one creation prompt in fedora-devel (D-74), which first builds and tests the samples (D-127). Wave 2 touches only `egsob-player` (and `Cargo.lock`): `egsob-app` does not use the player yet, so the images and `vm/smoke.sh` are unchanged. |
+| D-178 | Layering | **`egsob-app` depends only on `egsob-core`; the ten service crates (input, player, addons, resolver, catalog, torrent, subtitles, epg, data, api) never depend on each other or on app; every integration between them goes through `egsob-core`.** The rule covers the workspace's own `egsob-*` crates (normal, dev and build dependencies); external crates are not restricted. `egsob-core` hands `egsob-app` **only its own types**: app never names a service crate's type, and core does not re-export them. |
+| D-179 | Layering gate | **`scripts/check-layers.sh`** (Bash) reads `cargo metadata --no-deps` with `jq` and fails on any dependency that breaks D-178. It runs locally with the quality gate and as a step of the CI `gate` job, whose `dnf` line gains `jq` (M1-19). |
+| D-180 | Video render path | `egsob-player` draws video with libmpv2's OpenGL render API. libmpv looks up GL functions through **`khronos-egl` 6.0.0** (feature `static`, linked to `libEGL` through `pkg-config`): the EGL instance is the render context's `ctx`, and `eglGetProcAddress` goes through the crate's safe API, so **no `unsafe` is needed anywhere** (O-20 resolved). `VideoRenderer::new(&Player, on_update)` creates the render context; `render(width, height)` draws into framebuffer 0, flipped. Render failures are `PlayerError::Render` (M1-06a0, M1-06a). |
+| D-181 | Core playback facade | `egsob-core` owns **`Playback`** (the box's one player, created once with `PlayerConfig::tv()` and kept for the whole process with `Box::leak`, so the render context can borrow it), **`VideoSurface`** (`draw(width, height)`) and an opaque **`CoreError`** (`Display` + `source()`, no public variants). `Playback` is `Copy` (M1-06b). |
+| D-182 | Video in the app | `egsob-app` draws the video **under** the Slint scene with a rendering notifier: `RenderingSetup` creates the `VideoSurface` when the renderer is OpenGL, `BeforeRendering` draws it at the window's size, `RenderingTeardown` drops it; mpv's update callback asks for a redraw through `upgrade_in_event_loop`. In wave 3a nothing plays and the placeholder stays opaque. If the player or the surface cannot be created, the placeholder keeps running and **an error line goes to stderr (`eprintln!`, so journald)** until tracing comes in M3 (M1-06c). |
+| D-183 | Waves 3a and 3b | Wave 3 is split, so **M1 has 6 waves**. Wave 3a, each after the previous one merges: **M1-18 → M1-19 → M1-06a0 → M1-06a → M1-06b → M1-06c**, created at once by one creation prompt in fedora-devel (D-74) that first builds the samples (D-127). Wave 3b: a docs issue, M1-07 and M1-08 (split into core and app parts when drafted). M1-06c is verified on the **VM and the Pi**. |
  
 ---
  
@@ -242,7 +248,7 @@ Act as a senior software engineer experienced in embedded Linux, TV/set-top-box 
         ▲ re-flash image (built on the laptop, D-130)   ▲ add-on index (GitHub EGSetOpBox-addons)
 ```
  
-Process model: **single binary** (D-42); the crates above are libraries linked into `egsob-app`.
+Process model: **single binary** (D-42); the crates above are libraries linked into `egsob-app`. Layering (D-178): `egsob-app` uses only `egsob-core`; the service crates never use each other; `egsob-core` integrates them and hands `egsob-app` only its own types. Enforced by `scripts/check-layers.sh` (D-179).
  
 ### 4.2 Repository layout (main repo `EGSetOpBox`)
  
@@ -368,10 +374,10 @@ net_allow = ["example-broadcaster.tld"]   # network allowlist for the script
 | O-17 | ~~VM hostname changes from `egsob` to `fedora`.~~ **Resolved → D-140** (initial-setup empties `/etc/hostname`). | — |
 | O-18 | Keyboard source in M1: Slint key events in `egsob-app`, or evdev in `egsob-input` (§4.1 says evdev)? | Drafting M1-11 |
 | O-19 | ~~mpv package names and repository for Fedora 44.~~ **Resolved → D-155** (`mpv-libs`, `mpv-devel` from Fedora). | — |
-| O-20 | Whether the libmpv render API (GL proc-address callback) needs `unsafe`, and in which crate (D-58 crate-level opt-in). The version part is resolved → D-156. | Drafting M1-06 |
+| O-20 | ~~Whether the libmpv render API needs `unsafe`, and in which crate.~~ **Resolved → D-180** (`khronos-egl`, no `unsafe`); version → D-156. | — |
 | O-21 | `test-media.toml` format (title, kind file/HLS/YouTube, URL, path or handle). | Drafting M1-07 |
 | O-22 | yt-dlp at boot: network-online ordering, the user that runs the update (`egsob`), behaviour when offline. | Drafting M1-12, M1-14 |
-| O-23 | Wave split of M1 after wave 1. | Planning of wave 2 |
+| O-23 | Wave split of M1 after wave 3a (wave 3 split in two, 6 waves: D-183). | Planning of wave 3b |
  
 ---
  
@@ -472,7 +478,7 @@ Release step (engineer, not an issue): the M0 exit run on tag `v0.1.0` (D-146), 
 
 ### M1 — Player core
 
-Exit criteria: D-154. No due date. Decisions: D-153…D-177. Items are listed **in implementation order**; titles are a starting backlog and can be split or merged when drafted. Items that cross crate boundaries (e.g. M1-06, M1-08) are split or get a recorded waiver when drafted.
+Exit criteria: D-154. No due date. Decisions: D-153…D-183. Items are listed **in implementation order**; titles are a starting backlog and can be split or merged when drafted. Items that cross crate boundaries (e.g. M1-06, M1-08) are split or get a recorded waiver when drafted.
 
 | ID | Title | Epic | Deps |
 |---|---|---|---|
@@ -482,9 +488,14 @@ Exit criteria: D-154. No due date. Decisions: D-153…D-177. Items are listed **
 | M1-17 | `Docs — record M1 wave 2 planning decisions` (D-177) | E1.0 | 03 |
 | M1-04 | `Player — libmpv wrapper crate egsob-player` (D-156, D-158, D-159, D-174) | E1.1 | 17 |
 | M1-05 | `Player — expose time, duration, pause and track list` (D-166, D-174, D-175) | E1.1 | 04 |
-| M1-06 | `PlayerView — fullscreen video surface in Slint` (D-157) | E1.2 | 05 |
-| M1-07 | `KIWI — test-media list and /srv/egsob-media drop folder` (D-161…D-163) | E1.2 | 06 |
-| M1-08 | `App — splash, auto-play of the first test item and on-screen errors` (D-160) | E1.2 | 07 |
+| M1-18 | `Docs — record M1 wave 3a planning decisions and the layering rule` (D-178…D-183) | E1.0 | 05 |
+| M1-19 | `Gate — layering check script in CI` (D-179) | E1.0 | 18 |
+| M1-06a0 | `Player — render error variant` (D-180) | E1.2 | 19 |
+| M1-06a | `Player — libmpv OpenGL render context` (D-157, D-180) | E1.2 | 06a0 |
+| M1-06b | `Core — playback facade with video surface` (D-181) | E1.2 | 06a |
+| M1-06c | `App — libmpv video under the Slint UI` (D-182) | E1.2 | 06b |
+| M1-07 | `KIWI — test-media list and /srv/egsob-media drop folder` (D-161…D-163) | E1.2 | 06c |
+| M1-08 | `App — splash, auto-play of the first test item and on-screen errors` (D-160; split into core and app parts when drafted, D-183) | E1.2 | 07 |
 | M1-11 | `Input — keyboard player keys` (D-164) | E1.3 | 08 |
 | M1-09 | `PlayerView — OSD with play/pause, seek bar and title` (D-165) | E1.2 | 11 |
 | M1-10 | `PlayerView — ±10 s and ±30 s seek` (D-164, D-165) | E1.2 | 09 |
@@ -629,3 +640,4 @@ when the session ends.
 - **v18 (2026-11-24):** `docs/pi-setup.md` and `spikes/cec/run.sh` deleted (D-148, D-151; M0-54). §4.2 `docs/` comment lists the two VM documents; §8 M0 intro says phases A → G.
 - **v19 (2026-11-28):** M1 planning (sessions of 2026-11-26 and 2026-11-28). Added D-153…D-173 (M1 milestone and exit on `v0.2.0`; libmpv from Fedora 44 in both images, CI and fedora-devel; `libmpv2`; render risk accepted; software decoding; audio on the Bravia; auto-play test hook with a test list in `/etc/egsob/test-media.toml`, four test media and the `/srv/egsob-media` drop folder; keyboard player keys; OSD; read-only track list; D-49 yt-dlp and the YouTube resolver in M1; smoke test growth; M1 order; M0 exit result; Fedora's yt-dlp RPM left unused; wave 1) and O-18…O-23 (O-19 resolved → D-155). D-19, D-49 and D-125 amended. §8 M1 rewritten as an ordered list M1-01…M1-16; M5 E5.1 loses the two yt-dlp items.
 - **v20 (2026-11-28):** M1 wave 2 planning. Added D-174…D-177 (player crate API, track list, headless libmpv tests with lavfi sources, wave 2 order). D-156 now names `libmpv2` 7.0.1 and its LGPL-2.1 licence; O-20 keeps only the render `unsafe` question. §8 M1 adds M1-17 before M1-04.
+- **v21 (2026-11-28):** M1 wave 3a planning. Added D-178…D-183 (layering rule: app → core only, service crates independent, core's own types; layering gate script in CI; video render path through `khronos-egl` without `unsafe`; core playback facade with a process-long player; video drawn under the Slint UI; wave 3 split into 3a and 3b, M1 now 6 waves). D-34 adds the layering check; §4.1 states the layering; O-20 resolved → D-180; O-23 updated. §8 M1: M1-06 replaced by M1-18, M1-19, M1-06a0, M1-06a, M1-06b and M1-06c.
