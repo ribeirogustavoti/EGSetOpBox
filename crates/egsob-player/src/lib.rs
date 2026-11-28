@@ -3,6 +3,8 @@
 
 mod error;
 mod player;
+mod tracks;
 
 pub use error::PlayerError;
 pub use player::{Player, PlayerConfig};
+pub use tracks::{Track, TrackKind};

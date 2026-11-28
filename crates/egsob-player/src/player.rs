@@ -4,6 +4,7 @@
 use libmpv2::Mpv;
 
 use crate::error::PlayerError;
+use crate::tracks::{self, Track};
 
 /// Output drivers for a new player (mpv `vo` and `ao`).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -78,6 +79,36 @@ impl Player {
     pub fn seek_relative(&self, seconds: f64) -> Result<(), PlayerError> {
         let offset = seconds.to_string();
         self.command("seek", &[offset.as_str(), "relative"])
+    }
+
+    /// Playback position in seconds; `None` when mpv has no position (nothing loaded).
+    #[must_use]
+    pub fn time_pos(&self) -> Option<f64> {
+        self.mpv.get_property("time-pos").ok()
+    }
+
+    /// Duration in seconds; `None` when mpv has no duration (live streams, nothing loaded).
+    #[must_use]
+    pub fn duration(&self) -> Option<f64> {
+        self.mpv.get_property("duration").ok()
+    }
+
+    /// Whether playback is paused.
+    ///
+    /// # Errors
+    ///
+    /// [`PlayerError::Property`] when libmpv cannot read the `pause` property.
+    pub fn is_paused(&self) -> Result<bool, PlayerError> {
+        tracks::property(&self.mpv, "pause")
+    }
+
+    /// Audio and subtitle tracks of the current item; empty when nothing is loaded.
+    ///
+    /// # Errors
+    ///
+    /// [`PlayerError::Property`] when libmpv cannot read the track list.
+    pub fn tracks(&self) -> Result<Vec<Track>, PlayerError> {
+        tracks::read(&self.mpv)
     }
 
     /// Stops playback and clears the current item.
