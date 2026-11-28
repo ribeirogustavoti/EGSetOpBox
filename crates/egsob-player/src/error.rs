@@ -24,6 +24,8 @@ pub enum PlayerError {
     },
     /// libmpv could not create its OpenGL render context or draw a frame.
     Render(libmpv2::Error),
+    /// The current item could not be opened or played.
+    Playback(libmpv2::Error),
 }
 
 impl fmt::Display for PlayerError {
@@ -33,6 +35,7 @@ impl fmt::Display for PlayerError {
             Self::Property { name, source } => write!(f, "mpv property {name}: {source}"),
             Self::Command { name, source } => write!(f, "mpv command {name}: {source}"),
             Self::Render(source) => write!(f, "mpv render: {source}"),
+            Self::Playback(source) => write!(f, "mpv playback: {source}"),
         }
     }
 }
@@ -43,7 +46,8 @@ impl std::error::Error for PlayerError {
             Self::Init(source)
             | Self::Property { source, .. }
             | Self::Command { source, .. }
-            | Self::Render(source) => Some(source),
+            | Self::Render(source)
+            | Self::Playback(source) => Some(source),
         }
     }
 }
