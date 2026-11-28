@@ -1,9 +1,20 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! Playback service: the box's one player and its video surface (Chat Master D-181).
 
-use egsob_player::{Player, PlayerConfig, VideoRenderer};
+use egsob_player::{Player, PlayerConfig, PlayerEvent, VideoRenderer};
 
 use crate::error::CoreError;
+
+/// What happened to the item that is playing (Chat Master D-187).
+#[derive(Debug)]
+pub enum PlaybackEvent {
+    /// The item was opened and plays.
+    Started,
+    /// The item played to its end.
+    Ended,
+    /// The item could not be opened or played.
+    Failed(CoreError),
+}
 
 /// The box's single player for the TV, kept for the whole process.
 #[derive(Clone, Copy)]
@@ -22,6 +33,25 @@ impl Playback {
         let player = Player::new(&PlayerConfig::tv()).map_err(CoreError::service)?;
         Ok(Self {
             player: Box::leak(Box::new(player)),
+        })
+    }
+
+    /// Starts playing `url` (a file path, or an HTTP or HLS URL), replacing the current item.
+    ///
+    /// # Errors
+    ///
+    /// When libmpv rejects the command.
+    pub fn load(self, url: &str) -> Result<(), CoreError> {
+        self.player.load(url).map_err(CoreError::service)
+    }
+
+    /// Returns the next playback event without waiting, or `None` when there is none.
+    #[must_use]
+    pub fn next_event(self) -> Option<PlaybackEvent> {
+        self.player.next_event().map(|event| match event {
+            PlayerEvent::Started => PlaybackEvent::Started,
+            PlayerEvent::Ended => PlaybackEvent::Ended,
+            PlayerEvent::Failed(error) => PlaybackEvent::Failed(CoreError::service(error)),
         })
     }
 
