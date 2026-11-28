@@ -20,7 +20,7 @@ In fedora-devel, the x86_64 Fedora 44 dev box (Chat Master D-129):
 
 ```sh
 sudo dnf install rustup gcc clang pkgconf-pkg-config \
-    libdrm-devel mesa-libgbm-devel mesa-libEGL-devel \
+    mpv-devel libdrm-devel mesa-libgbm-devel mesa-libEGL-devel \
     libinput-devel libseat-devel libxkbcommon-devel systemd-devel \
     fontconfig-devel freetype-devel
 rustup-init -y
