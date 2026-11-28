@@ -49,7 +49,7 @@ Act as a senior software engineer experienced in embedded Linux, TV/set-top-box 
 | D-16 | Add-on distribution | Separate GitHub repository (**`EGSetOpBox-addons`**) with an `index.json`; the box checks it for updates. |
 | D-17 | Channel types | `youtube`, `hls`, `dash`, `direct`, each optionally with a Rhai resolver that obtains the current URL **at play time**. |
 | D-18 | Stable references | Never store final stream URLs; store stable identities (YouTube channel ID/handle, broadcaster page/API endpoint) and resolve on Play. |
-| D-19 | YouTube | **yt-dlp** resolves at play time (through mpv / the resolver); the box keeps **its own yt-dlp copy and self-updates it** on a schedule. **YouTube Data API is optional** (later add-on for search/listing). |
+| D-19 | YouTube | **yt-dlp** resolves at play time (through mpv / the resolver); the box keeps **its own yt-dlp copy and self-updates it** on a schedule. **YouTube Data API is optional** (later add-on for search/listing). Implemented in M1 (D-167, D-168). |
 | D-20 | DRM | Widevine/other DRM is **not supported and never circumvented**. The resolver detects DRM in HLS/DASH manifests and the UI shows "DRM-protected – not playable". RTBF Auvio: D-50. |
 | D-21 | Database | **SQLite via rusqlite**. |
 | D-22 | Secrets | **Encrypted in the database** (AEAD, e.g. XChaCha20-Poly1305) with a key file readable only by the service user. |
@@ -79,7 +79,7 @@ Act as a senior software engineer experienced in embedded Linux, TV/set-top-box 
 | D-46 | Rhai host API (api = 1) | **Minimal + HTML**: `http_get`/`http_post` with headers, JSON, regex, HTML parsing with CSS selectors, logging, return `StreamRef`. No cookies (possible later as `api = 2`). Always-on limits: max operations, call depth, expression depth, string/array/map sizes, per-call wall-clock timeout, `eval` and `import` disabled, per-add-on network allowlist (`net_allow`). |
 | D-47 | EPG sources | **Both**: a GitHub Action in `EGSetOpBox-addons` runs the iptv-org/epg grabber for the installed channels and publishes `guide.xml` (default); a channel add-on may override it with its own XMLTV URL + channel id. The core only downloads and parses XMLTV (no grabber on the box). Channels without data show name only. |
 | D-48 | Add-on integrity | **sha256 only** (in `index.json`, fetched over HTTPS from GitHub). No signatures. |
-| D-49 | yt-dlp | Official **`yt-dlp_linux_aarch64`** standalone binary, **stable** channel, in `/var/lib/egsob/yt-dlp/`. Update = **verified swap**: download → check against SHA2-256SUMS → self-test (`--version` + resolve one known YouTube live) → atomic swap, previous version kept for automatic rollback. Runs **at boot and daily** (systemd timer). |
+| D-49 | yt-dlp | Official **`yt-dlp_linux_aarch64`** standalone binary, **stable** channel, in `/var/lib/egsob/yt-dlp/`. Update = **verified swap**: download → check against SHA2-256SUMS → self-test (`--version` + resolve one known YouTube live) → atomic swap, previous version kept for automatic rollback. Runs **at boot and daily** (systemd timer). Moved to M1; the VM image gets the x86_64 `yt-dlp_linux` binary and the self-test resolves `@euronewspt` live (D-167). |
 | D-50 | RTBF Auvio | The M0 spike that was to settle it was not run (D-119). When the RTBF add-on is planned, it checks La Une, Tipik and La Trois live from the Brussels connection: (a) DRM present? (b) login required? (c) plain HLS/DASH? If DRM → RTBF add-on uses RTBF's YouTube channels. If no DRM but login required → extend the Rhai host API with a per-add-on cookie jar as **`api = 2`**, Auvio credentials stored as encrypted secrets (D-22). |
 | D-51 | VM smoke test | **Scripted + checklist.** `vm/smoke.sh` runs on the laptop against the libvirt domain `egsob` (D-134); its checks are in D-108. Each issue's AC adds a short manual checklist of what must be seen, looked at in virt-manager's graphical console (D-139). **Run by the engineer** during PR review (not by the AI agent). Video quality is judged only on the Pi. |
 | D-52 | Repository | `ribeirogustavoti/EGSetOpBox`, public. Engineer creates it empty; settings: default branch `main`; merge method per D-103 (merge commits); branches are not deleted on merge. **No branch protection** on `main`. |
@@ -155,7 +155,7 @@ Act as a senior software engineer experienced in embedded Linux, TV/set-top-box 
 | D-122 | `egsob` user | Created by **`os/kiwi/root/usr/lib/sysusers.d/egsob.conf`**: system user `egsob`, home `/var/lib/egsob`, in both images (M0-21). |
 | D-123 | `egsob.service` | `os/kiwi/root/usr/lib/systemd/system/egsob.service`: user `egsob`, logind session on tty1 (`PAMName=login`, `TTYPath=/dev/tty1`, D-45), `Conflicts=getty@tty1` (D-132), `Environment=EGSOB_UI=1`, `ExecStart=/usr/bin/egsob`, `Restart=always`/`RestartSec=2` (D-64). **Enabled at boot in both images** (M0-21). |
 | D-124 | CEC udev rule | `os/kiwi/root/usr/lib/udev/rules.d/50-egsob-cec.rules`: `SUBSYSTEM=="cec", KERNEL=="cec0", OWNER="egsob", MODE="0600"` (M0-22). In the VM, the later `60-egsob-vm-cec.rules` (D-107) still sets group `wheel` and mode 0660 for the smoke test. |
-| D-125 | Runtime packages | Both images install `mesa-dri-drivers`, `mesa-libEGL`, `mesa-libgbm`, `libinput`, `libseat`, `libxkbcommon`, `fontconfig` and `dejavu-sans-fonts` (M0-40). The CI gate installs the matching `-devel` packages for building Slint (M0-39). |
+| D-125 | Runtime packages | Both images install `mesa-dri-drivers`, `mesa-libEGL`, `mesa-libgbm`, `libinput`, `libseat`, `libxkbcommon`, `fontconfig` and `dejavu-sans-fonts` (M0-40). The CI gate installs the matching `-devel` packages for building Slint (M0-39). libmpv: D-155. |
 | D-126 | Placeholder screen | `ui/placeholder.slint`, compiled by `egsob-app`'s `build.rs` with `slint-build`; Slint **1.18** with `backend-linuxkms` and `renderer-femtovg`. Near-black background; `EGSetOpBox` large and white in the centre; below it the D-118 build line smaller and grey; a live **HH:MM** clock (24-hour, local time zone from the system, D-66) in a corner, read with **`chrono`** (`Local::now`). |
 | D-127 | Unverified samples | When the planning session cannot compile a Rust sample (no crate downloads), the issue's creation prompt builds the samples on the dev host (fmt, clippy, test) in a temporary worktree **before** creating the issue, and stops on failure. Refines D-74. |
 | D-128 | Slint-generated code | `slint::include_modules!()` expands to code that calls `unwrap()`. It lives in its own module, `mod ui` in `crates/egsob-app/src/main.rs`, and only that module carries `#[allow(clippy::unwrap_used)]`; everything else stays under D-58. Found by the M0-20 creation check (D-127). |
@@ -183,6 +183,27 @@ Act as a senior software engineer experienced in embedded Linux, TV/set-top-box 
 | D-150 | README | `README.md` gains: status (M0 complete, `v0.1.0`); building images on the laptop (tag → `release.yml` → `os/build-image.sh VM` or `Pi`, output in `~/.cache/egsob/kiwi/`); flashing and first boot (`xzcat` of `~/.cache/egsob/kiwi/pi/EGSetOpBox.aarch64-<version>-0.raw.xz` piped to `sudo dd of=/dev/mmcblk0 bs=4M conv=fsync status=progress`, so only `dd` runs as root; `egsob-wifi.txt`; text initial-setup creates `admin`; SSH); pointers to `docs/vm-libvirt.md`, `docs/vm-libvirt-aarch64.md` and `vm/smoke.sh` (M0-53). |
 | D-151 | pi-setup removed | `docs/pi-setup.md` (the spike preparation guide) is deleted, with every reference to it (M0-54). |
 | D-152 | Project copies | After wave G merges, the claude.ai project copies of the three masters are replaced with the files on `main`. |
+| D-153 | M1 milestone | GitHub milestone **`M1 — Player core`**, **no due date**. Implemented by **Claude Code** (as D-54). |
+| D-154 | M1 exit | All M1 items closed **and an exit run on tag `v0.2.0`** on the Pi and the VM, like D-146. The engineer closes the milestone by hand. |
+| D-155 | libmpv packages | From the **Fedora 44 repositories** (no RPM Fusion), installed by the build, never by hand on the running box: **`mpv-libs`** in the package list shared by both images (`os/kiwi/egsob.kiwi`, M1-02); **`mpv-devel`** in the `gate` job of `ci.yml` and the `aarch64` job of `release.yml`, and in the README Build `dnf` line for fedora-devel (M1-03). |
+| D-156 | Rust binding | **`libmpv2` crate** in `egsob-player`; version and MSRV against 1.100.0 checked at drafting (O-20). |
+| D-157 | Render risk | libmpv rendering into Slint's FemtoVG context (D-43) is **built on without a dedicated check**; problems are fixed when they show (as D-119). |
+| D-158 | Decoding | **Software decoding only in M1** (`hwdec=no`); revisited in the M9 performance pass. |
+| D-159 | Audio | mpv `ao=alsa` to HDMI (D-67); **sound on the Bravia is an M1 acceptance criterion, checked on the Pi.** |
+| D-160 | Test hook | No command-line playback. On start, egsob shows the placeholder screen for **3 s**, then **auto-plays the first test item**; **N / P** jump to the next / previous item. A failing item shows an **error message on screen** (title + reason); a key moves on. |
+| D-161 | Test list | **`/etc/egsob/test-media.toml`** in the KIWI overlay (both images); changing it means rebuilding the image. Each entry has a **title** shown in the OSD. Format: O-21. |
+| D-162 | Test media | (1) H.264 1080p file `https://mirrors.mit.edu/kodi/demo-files/BBB/bbb_sunflower_1080p_30fps_normal.mp4`; (2) HLS live `https://ireplay.tv/test/blender.m3u8`; (3) local file `/srv/egsob-media/bbb_sunflower_1080p_30fps_normal.mp4` (the same file, copied with `scp`); (4) YouTube live of **Euronews em Português, handle `@euronewspt`** (24/7 live confirmed by the engineer). |
+| D-163 | Drop folder | **`/srv/egsob-media`, mode 1777**, created by the image with systemd-tmpfiles: any user copies files there without sudo; `egsob` reads them. A re-flash wipes it. |
+| D-164 | Keyboard (M1) | **Player keys only**; the unified action bus stays in M2 (E2.2). **Space** play/pause · **Left/Right** −10/+10 s · **Down/Up** −30/+30 s · **N/P** next/previous test item · any key shows the OSD. Key source: O-18. |
+| D-165 | OSD | Shown on any key press and **hidden 3 s** after the last one: play/pause state, seek bar and the title from the test list. **Live streams** (unknown duration): no seek bar, **LIVE** + title; seek keys do nothing. |
+| D-166 | Track state | The player API exposes a **read-only list** of audio and subtitle tracks; no UI (the picker stays in M8). |
+| D-167 | yt-dlp in M1 | **All of D-49 is implemented in M1** (download, SHA2-256SUMS check, self-test, atomic swap, rollback, boot + daily timer). The Pi uses `yt-dlp_linux_aarch64`; the **VM uses the official x86_64 `yt-dlp_linux`** with the same logic. The self-test resolves the **`@euronewspt` live**. |
+| D-168 | YouTube resolve path | **`egsob-resolver` runs yt-dlp**, gets the stream URL and hands it to `egsob-player` (no mpv ytdl hook). Format preference **H.264 ≤1080p**, falling back to the best available. |
+| D-169 | Smoke test (M1) | `vm/smoke.sh` adds: the libmpv package is installed; yt-dlp is in `/var/lib/egsob/yt-dlp` and its timer is active; journald shows the first test item playing (M1-16). |
+| D-170 | M1 order | The player block first (file and HLS end to end), then the yt-dlp block. |
+| D-171 | M0 exit result | Run on 2026-11-25 (Pi) and 2026-11-26 (VM): tag `v0.1.0` (annotated, tag object `0d1e3d6`) on `301c9ef` (merge of PR #100); `release.yml` run `45601616572` (push of `v0.1.0`, success, newest successful run) gave the `egsob-aarch64` artifact `15016710462` used by `os/build-image.sh Pi`. **Pi** (image `EGSetOpBox.aarch64-0.1.0-0`): placeholder on the Bravia with the tag's hash; Wi-Fi imported as `egsob-wifi` and the file deleted; hostname `egsob`; key-only SSH as `admin`; Ethernet DHCP address 192.168.1.199; `/dev/cec0` owned by `egsob`, mode 0600; no AVC denials; `egsob.service` active. **VM** (built from the `v0.1.0` binary): `vm/smoke.sh` boot, version, service and cec-keys passed, `Failures: 0`; the placeholder shows the tag's hash. The CI and fedora-devel build lines were not noted; no problems reported. Milestone `M0 — Foundations & spikes` closed by the engineer on 2026-11-26 (51 issues). |
+| D-172 | yt-dlp RPM | Fedora's `mpv-libs` depends on Fedora's `yt-dlp` package, so the images also contain that RPM. It is **accepted and left unused**: egsob only runs its own copy in `/var/lib/egsob/yt-dlp/` (D-49, D-167). |
+| D-173 | Wave 1 (M1) | Order, each after the previous one merges: **M1-01 → M1-02 → M1-03**. All three issues are created at once by one creation prompt in fedora-devel (D-74), which first creates the milestone (D-153). M1-02 is verified on the **VM and the Pi** before merge. |
  
 ---
  
@@ -341,6 +362,12 @@ net_allow = ["example-broadcaster.tld"]   # network allowlist for the script
 | O-15 | Slint and `libmpv2` crate versions for M0-11 (latest stable Slint last seen: 1.18.1, 2026-09-21) and their MSRV against 1.99.1. Verify at M0-11 drafting. | Closed without findings (D-119) |
 | O-16 | Public sample URLs for M0-12 (D-95) and the YouTube channel identities of Euronews, Jovem Pan News, DW News and Revista Oeste. The planning chat researches them; the engineer approves before the issue is created. | Closed without findings (D-119) |
 | O-17 | ~~VM hostname changes from `egsob` to `fedora`.~~ **Resolved → D-140** (initial-setup empties `/etc/hostname`). | — |
+| O-18 | Keyboard source in M1: Slint key events in `egsob-app`, or evdev in `egsob-input` (§4.1 says evdev)? | Drafting M1-11 |
+| O-19 | ~~mpv package names and repository for Fedora 44.~~ **Resolved → D-155** (`mpv-libs`, `mpv-devel` from Fedora). | — |
+| O-20 | `libmpv2` version and its MSRV against 1.100.0; whether the render API (GL proc-address callback) needs `unsafe`, and in which crate (D-58 crate-level opt-in). | Drafting M1-04, M1-06 |
+| O-21 | `test-media.toml` format (title, kind file/HLS/YouTube, URL, path or handle). | Drafting M1-07 |
+| O-22 | yt-dlp at boot: network-online ordering, the user that runs the update (`egsob`), behaviour when offline. | Drafting M1-12, M1-14 |
+| O-23 | Wave split of M1 after wave 1. | Planning of wave 2 |
  
 ---
  
@@ -440,16 +467,32 @@ M0-28 is removed (D-143).
 Release step (engineer, not an issue): the M0 exit run on tag `v0.1.0` (D-146), after M0-54 merges.
 
 ### M1 — Player core
-- **E1.1 Player**
-  - `Player — libmpv wrapper crate egsob-player`
-  - `Player — play URL from command line on the TV`
-  - `Player — expose time, duration, pause and track state`
-- **E1.2 Player UI**
-  - `PlayerView — fullscreen video surface in Slint`
-  - `PlayerView — OSD with play/pause, seek bar and title`
-  - `PlayerView — rewind/fast-forward and ±10 s seek`
-- **E1.3 Keyboard**
-  - `Input — keyboard events mapped to navigation actions`
+
+Exit criteria: D-154. No due date. Decisions: D-153…D-173. Items are listed **in implementation order**; titles are a starting backlog and can be split or merged when drafted. Items that cross crate boundaries (e.g. M1-06, M1-08) are split or get a recorded waiver when drafted.
+
+| ID | Title | Epic | Deps |
+|---|---|---|---|
+| M1-01 | `Docs — record M1 planning decisions and M0 exit results` (wave 1, D-173) | E1.0 | — |
+| M1-02 | `KIWI — libmpv in both images` (D-155, D-172) | E1.0 | 01 |
+| M1-03 | `CI — mpv-devel in the gate and release jobs` (D-155) | E1.0 | 02 |
+| M1-04 | `Player — libmpv wrapper crate egsob-player` (D-156, D-158, D-159) | E1.1 | 03 |
+| M1-05 | `Player — expose time, duration, pause and track list` (D-166) | E1.1 | 04 |
+| M1-06 | `PlayerView — fullscreen video surface in Slint` (D-157) | E1.2 | 05 |
+| M1-07 | `KIWI — test-media list and /srv/egsob-media drop folder` (D-161…D-163) | E1.2 | 06 |
+| M1-08 | `App — splash, auto-play of the first test item and on-screen errors` (D-160) | E1.2 | 07 |
+| M1-11 | `Input — keyboard player keys` (D-164) | E1.3 | 08 |
+| M1-09 | `PlayerView — OSD with play/pause, seek bar and title` (D-165) | E1.2 | 11 |
+| M1-10 | `PlayerView — ±10 s and ±30 s seek` (D-164, D-165) | E1.2 | 09 |
+| M1-12 | `Resolver — yt-dlp download with SHA2-256SUMS check` (D-49, D-167) | E1.4 | 10 |
+| M1-13 | `Resolver — yt-dlp self-test, atomic swap and rollback` (D-49, D-167) | E1.4 | 12 |
+| M1-14 | `KIWI — yt-dlp update service and timer (boot and daily)` (D-49, D-167) | E1.4 | 13 |
+| M1-15 | `Resolver — YouTube channel identity to live stream` (D-168) | E1.4 | 14 |
+| M1-16 | `VM — smoke checks for libmpv, yt-dlp and playback` (D-169) | E1.5 | 15 |
+
+Epics: E1.0 Setup · E1.1 Player · E1.2 Player UI · E1.3 Keyboard · E1.4 yt-dlp · E1.5 Smoke test. `Player — play URL from command line on the TV` is dropped (D-160).
+
+Release step (engineer, not an issue): the M1 exit run on tag `v0.2.0` (D-154), after M1-16 merges.
+
 ### M2 — Input
 - **E2.1 CEC**
   - `Input — open /dev/cec0 and claim playback device address`
@@ -484,9 +527,7 @@ Release step (engineer, not an issue): the M0 exit run on tag `v0.1.0` (D-146), 
 - **E4.4 Add-on UI**
   - `AddonsView — browse, install and remove add-ons`
 ### M5 — Live TV
-- **E5.1 Resolvers**
-  - `Resolver — managed yt-dlp copy with scheduled self-update`
-  - `Resolver — YouTube channel identity to live stream`
+- **E5.1 Resolvers** (managed yt-dlp and the YouTube resolver moved to M1, D-167, D-168)
   - `Resolver — HLS/DASH passthrough with DRM detection`
 - **E5.2 Channel add-ons**
   - `Addon — Euronews channel`
@@ -581,3 +622,4 @@ when the session ends.
 - **v16 (2026-11-24):** Wave G (M0 close-out) planning after the pre-tag check on the Pi and the laptop. Added D-144…D-152 (wave G order; pre-tag check with build `1509d11`; M0 exit run on tag `v0.1.0` with its Pi and VM checks; masters cleanup rule; spike rules and `spikes/cec/run.sh` removed; exemplars #58 and #82; README contents and flash command; `docs/pi-setup.md` removed; project copies synced after wave G). D-102 superseded; D-71 amended. §8 adds Phase G (M0-50…M0-54); the release step points to D-146.
 - **v17 (2026-11-24):** Masters cleanup (D-147, M0-51): §3 rows rewritten to their current final text, with amendment notes folded in; D-61, D-63, D-70, D-83, D-89…D-102, D-110…D-112 and D-116 are now one-line pointers; D-20 and D-50 no longer rely on the M0 spikes. §6: the two risks that pointed to the M0 spikes now say they are not validated yet.
 - **v18 (2026-11-24):** `docs/pi-setup.md` and `spikes/cec/run.sh` deleted (D-148, D-151; M0-54). §4.2 `docs/` comment lists the two VM documents; §8 M0 intro says phases A → G.
+- **v19 (2026-11-28):** M1 planning (sessions of 2026-11-26 and 2026-11-28). Added D-153…D-173 (M1 milestone and exit on `v0.2.0`; libmpv from Fedora 44 in both images, CI and fedora-devel; `libmpv2`; render risk accepted; software decoding; audio on the Bravia; auto-play test hook with a test list in `/etc/egsob/test-media.toml`, four test media and the `/srv/egsob-media` drop folder; keyboard player keys; OSD; read-only track list; D-49 yt-dlp and the YouTube resolver in M1; smoke test growth; M1 order; M0 exit result; Fedora's yt-dlp RPM left unused; wave 1) and O-18…O-23 (O-19 resolved → D-155). D-19, D-49 and D-125 amended. §8 M1 rewritten as an ordered list M1-01…M1-16; M5 E5.1 loses the two yt-dlp items.
