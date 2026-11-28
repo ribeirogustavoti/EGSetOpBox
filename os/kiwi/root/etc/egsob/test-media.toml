@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Test media for M1 auto-play (Chat Master D-160, D-162, D-186).
+# Played in this order after the splash. Each [[item]] needs a title (shown on
+# screen) and a url (a file path, or an HTTP or HLS URL). Other fields are rejected.
+
+[[item]]
+title = "Big Buck Bunny (H.264 1080p file)"
+url = "https://mirrors.mit.edu/kodi/demo-files/BBB/bbb_sunflower_1080p_30fps_normal.mp4"
+
+[[item]]
+title = "Blender test stream (HLS live)"
+url = "https://ireplay.tv/test/blender.m3u8"
+
+[[item]]
+title = "Big Buck Bunny (local file)"
+url = "/srv/egsob-media/bbb_sunflower_1080p_30fps_normal.mp4"
