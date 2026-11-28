@@ -1,0 +1,63 @@
+// SPDX-License-Identifier: GPL-3.0-only
+//! Playback service: the box's one player and its video surface (Chat Master D-181).
+
+use egsob_player::{Player, PlayerConfig, VideoRenderer};
+
+use crate::error::CoreError;
+
+/// The box's single player for the TV, kept for the whole process.
+#[derive(Clone, Copy)]
+pub struct Playback {
+    player: &'static Player,
+}
+
+impl Playback {
+    /// Creates the TV player (`vo=libmpv`, `ao=alsa`, `hwdec=no`). Call it once per process:
+    /// the player is never dropped, so that video surfaces can borrow it.
+    ///
+    /// # Errors
+    ///
+    /// When libmpv cannot be created.
+    pub fn start() -> Result<Self, CoreError> {
+        let player = Player::new(&PlayerConfig::tv()).map_err(CoreError::service)?;
+        Ok(Self {
+            player: Box::leak(Box::new(player)),
+        })
+    }
+
+    /// Creates the surface that draws the video with the OpenGL context that is current
+    /// on this thread. `on_frame` is called, from any thread, when a new frame is ready.
+    ///
+    /// # Errors
+    ///
+    /// When libmpv cannot create its render context.
+    pub fn video_surface(
+        self,
+        on_frame: impl Fn() + Send + 'static,
+    ) -> Result<VideoSurface, CoreError> {
+        let renderer = VideoRenderer::new(self.player, on_frame).map_err(CoreError::service)?;
+        Ok(VideoSurface { renderer })
+    }
+}
+
+/// Draws the player's video into the window's framebuffer.
+///
+/// Use and drop it on the thread whose OpenGL context created it.
+pub struct VideoSurface {
+    renderer: VideoRenderer<'static>,
+}
+
+impl VideoSurface {
+    /// Draws the current video frame over the whole `width` × `height` window.
+    ///
+    /// # Errors
+    ///
+    /// When libmpv cannot draw the frame.
+    pub fn draw(&self, width: u32, height: u32) -> Result<(), CoreError> {
+        let width = i32::try_from(width).unwrap_or(i32::MAX);
+        let height = i32::try_from(height).unwrap_or(i32::MAX);
+        self.renderer
+            .render(width, height)
+            .map_err(CoreError::service)
+    }
+}
