@@ -120,6 +120,11 @@ impl Player {
         self.command("stop", &[])
     }
 
+    /// The libmpv handle, for the crate's render module.
+    pub(crate) fn mpv(&self) -> &Mpv {
+        &self.mpv
+    }
+
     fn command(&self, name: &str, args: &[&str]) -> Result<(), PlayerError> {
         self.mpv
             .command(name, args)
