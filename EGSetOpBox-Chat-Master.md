@@ -186,7 +186,7 @@ Act as a senior software engineer experienced in embedded Linux, TV/set-top-box 
 | D-153 | M1 milestone | GitHub milestone **`M1 — Player core`**, **no due date**. Implemented by **Claude Code** (as D-54). |
 | D-154 | M1 exit | All M1 items closed **and an exit run on tag `v0.2.0`** on the Pi and the VM, like D-146. The engineer closes the milestone by hand. |
 | D-155 | libmpv packages | From the **Fedora 44 repositories** (no RPM Fusion), installed by the build, never by hand on the running box: **`mpv-libs`** in the package list shared by both images (`os/kiwi/egsob.kiwi`, M1-02); **`mpv-devel`** in the `gate` job of `ci.yml` and the `aarch64` job of `release.yml`, and in the README Build `dnf` line for fedora-devel (M1-03). |
-| D-156 | Rust binding | **`libmpv2` crate** in `egsob-player`; version and MSRV against 1.100.0 checked at drafting (O-20). |
+| D-156 | Rust binding | **`libmpv2` 7.0.1** in `egsob-player`, declared in the crate's own `Cargo.toml` (like `chrono` and `slint` in `egsob-app`). Licence **LGPL-2.1**, usable in this GPL-3.0-only program (D-10). It builds with 1.100.0 (checked by the wave 2 creation prompt, D-127). |
 | D-157 | Render risk | libmpv rendering into Slint's FemtoVG context (D-43) is **built on without a dedicated check**; problems are fixed when they show (as D-119). |
 | D-158 | Decoding | **Software decoding only in M1** (`hwdec=no`); revisited in the M9 performance pass. |
 | D-159 | Audio | mpv `ao=alsa` to HDMI (D-67); **sound on the Bravia is an M1 acceptance criterion, checked on the Pi.** |
@@ -204,6 +204,10 @@ Act as a senior software engineer experienced in embedded Linux, TV/set-top-box 
 | D-171 | M0 exit result | Run on 2026-11-25 (Pi) and 2026-11-26 (VM): tag `v0.1.0` (annotated, tag object `0d1e3d6`) on `301c9ef` (merge of PR #100); `release.yml` run `45601616572` (push of `v0.1.0`, success, newest successful run) gave the `egsob-aarch64` artifact `15016710462` used by `os/build-image.sh Pi`. **Pi** (image `EGSetOpBox.aarch64-0.1.0-0`): placeholder on the Bravia with the tag's hash; Wi-Fi imported as `egsob-wifi` and the file deleted; hostname `egsob`; key-only SSH as `admin`; Ethernet DHCP address 192.168.1.199; `/dev/cec0` owned by `egsob`, mode 0600; no AVC denials; `egsob.service` active. **VM** (built from the `v0.1.0` binary): `vm/smoke.sh` boot, version, service and cec-keys passed, `Failures: 0`; the placeholder shows the tag's hash. The CI and fedora-devel build lines were not noted; no problems reported. Milestone `M0 — Foundations & spikes` closed by the engineer on 2026-11-26 (51 issues). |
 | D-172 | yt-dlp RPM | Fedora's `mpv-libs` depends on Fedora's `yt-dlp` package, so the images also contain that RPM. It is **accepted and left unused**: egsob only runs its own copy in `/var/lib/egsob/yt-dlp/` (D-49, D-167). |
 | D-173 | Wave 1 (M1) | Order, each after the previous one merges: **M1-01 → M1-02 → M1-03**. All three issues are created at once by one creation prompt in fedora-devel (D-74), which first creates the milestone (D-153). M1-02 is verified on the **VM and the Pi** before merge. |
+| D-174 | Player crate API | `egsob-player` exposes `PlayerConfig { video_output, audio_output }` (mpv `vo`/`ao`; `PlayerConfig::tv()` = `libmpv`/`alsa`), `Player::new(&PlayerConfig)` (always `hwdec=no`, D-158), `load(url)`, `set_pause(bool)`, `seek_relative(seconds)` (mpv's default relative seek, to keyframes) and `stop()` (M1-04); then `time_pos()` and `duration()` as `Option<f64>` seconds (`None` when mpv has no value, e.g. live), `is_paused()` and `tracks()` (M1-05). State is **read on demand** with `get_property` (no thread, no events). Errors: a hand-written `PlayerError` enum (`Display` + `std::error::Error`), no new dependency. |
+| D-175 | Track list | `Track { id, kind, language, title, selected }`; `kind` is `Audio` or `Subtitle` (video tracks are left out); `language` and `title` are `Option<String>` (D-166). |
+| D-176 | Player tests | Integration tests in `crates/egsob-player/tests/` use **real libmpv, headless** (`vo=null`, `ao=null`) and play mpv's **lavfi** test sources (`av://lavfi:testsrc…`, `av://lavfi:sine…`), so no media file is needed; they run in fedora-devel and in the arm64 CI gate. If lavfi is missing there, the creation prompt stops (no fallback). |
+| D-177 | Wave 2 (M1) | Order, each after the previous one merges: **M1-17 → M1-04 → M1-05**. All three issues are created at once by one creation prompt in fedora-devel (D-74), which first builds and tests the samples (D-127). Wave 2 touches only `egsob-player` (and `Cargo.lock`): `egsob-app` does not use the player yet, so the images and `vm/smoke.sh` are unchanged. |
  
 ---
  
@@ -364,7 +368,7 @@ net_allow = ["example-broadcaster.tld"]   # network allowlist for the script
 | O-17 | ~~VM hostname changes from `egsob` to `fedora`.~~ **Resolved → D-140** (initial-setup empties `/etc/hostname`). | — |
 | O-18 | Keyboard source in M1: Slint key events in `egsob-app`, or evdev in `egsob-input` (§4.1 says evdev)? | Drafting M1-11 |
 | O-19 | ~~mpv package names and repository for Fedora 44.~~ **Resolved → D-155** (`mpv-libs`, `mpv-devel` from Fedora). | — |
-| O-20 | `libmpv2` version and its MSRV against 1.100.0; whether the render API (GL proc-address callback) needs `unsafe`, and in which crate (D-58 crate-level opt-in). | Drafting M1-04, M1-06 |
+| O-20 | Whether the libmpv render API (GL proc-address callback) needs `unsafe`, and in which crate (D-58 crate-level opt-in). The version part is resolved → D-156. | Drafting M1-06 |
 | O-21 | `test-media.toml` format (title, kind file/HLS/YouTube, URL, path or handle). | Drafting M1-07 |
 | O-22 | yt-dlp at boot: network-online ordering, the user that runs the update (`egsob`), behaviour when offline. | Drafting M1-12, M1-14 |
 | O-23 | Wave split of M1 after wave 1. | Planning of wave 2 |
@@ -468,15 +472,16 @@ Release step (engineer, not an issue): the M0 exit run on tag `v0.1.0` (D-146), 
 
 ### M1 — Player core
 
-Exit criteria: D-154. No due date. Decisions: D-153…D-173. Items are listed **in implementation order**; titles are a starting backlog and can be split or merged when drafted. Items that cross crate boundaries (e.g. M1-06, M1-08) are split or get a recorded waiver when drafted.
+Exit criteria: D-154. No due date. Decisions: D-153…D-177. Items are listed **in implementation order**; titles are a starting backlog and can be split or merged when drafted. Items that cross crate boundaries (e.g. M1-06, M1-08) are split or get a recorded waiver when drafted.
 
 | ID | Title | Epic | Deps |
 |---|---|---|---|
 | M1-01 | `Docs — record M1 planning decisions and M0 exit results` (wave 1, D-173) | E1.0 | — |
 | M1-02 | `KIWI — libmpv in both images` (D-155, D-172) | E1.0 | 01 |
 | M1-03 | `CI — mpv-devel in the gate and release jobs` (D-155) | E1.0 | 02 |
-| M1-04 | `Player — libmpv wrapper crate egsob-player` (D-156, D-158, D-159) | E1.1 | 03 |
-| M1-05 | `Player — expose time, duration, pause and track list` (D-166) | E1.1 | 04 |
+| M1-17 | `Docs — record M1 wave 2 planning decisions` (D-177) | E1.0 | 03 |
+| M1-04 | `Player — libmpv wrapper crate egsob-player` (D-156, D-158, D-159, D-174) | E1.1 | 17 |
+| M1-05 | `Player — expose time, duration, pause and track list` (D-166, D-174, D-175) | E1.1 | 04 |
 | M1-06 | `PlayerView — fullscreen video surface in Slint` (D-157) | E1.2 | 05 |
 | M1-07 | `KIWI — test-media list and /srv/egsob-media drop folder` (D-161…D-163) | E1.2 | 06 |
 | M1-08 | `App — splash, auto-play of the first test item and on-screen errors` (D-160) | E1.2 | 07 |
@@ -623,3 +628,4 @@ when the session ends.
 - **v17 (2026-11-24):** Masters cleanup (D-147, M0-51): §3 rows rewritten to their current final text, with amendment notes folded in; D-61, D-63, D-70, D-83, D-89…D-102, D-110…D-112 and D-116 are now one-line pointers; D-20 and D-50 no longer rely on the M0 spikes. §6: the two risks that pointed to the M0 spikes now say they are not validated yet.
 - **v18 (2026-11-24):** `docs/pi-setup.md` and `spikes/cec/run.sh` deleted (D-148, D-151; M0-54). §4.2 `docs/` comment lists the two VM documents; §8 M0 intro says phases A → G.
 - **v19 (2026-11-28):** M1 planning (sessions of 2026-11-26 and 2026-11-28). Added D-153…D-173 (M1 milestone and exit on `v0.2.0`; libmpv from Fedora 44 in both images, CI and fedora-devel; `libmpv2`; render risk accepted; software decoding; audio on the Bravia; auto-play test hook with a test list in `/etc/egsob/test-media.toml`, four test media and the `/srv/egsob-media` drop folder; keyboard player keys; OSD; read-only track list; D-49 yt-dlp and the YouTube resolver in M1; smoke test growth; M1 order; M0 exit result; Fedora's yt-dlp RPM left unused; wave 1) and O-18…O-23 (O-19 resolved → D-155). D-19, D-49 and D-125 amended. §8 M1 rewritten as an ordered list M1-01…M1-16; M5 E5.1 loses the two yt-dlp items.
+- **v20 (2026-11-28):** M1 wave 2 planning. Added D-174…D-177 (player crate API, track list, headless libmpv tests with lavfi sources, wave 2 order). D-156 now names `libmpv2` 7.0.1 and its LGPL-2.1 licence; O-20 keeps only the render `unsafe` question. §8 M1 adds M1-17 before M1-04.
