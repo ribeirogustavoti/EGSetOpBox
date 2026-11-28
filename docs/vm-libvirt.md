@@ -75,6 +75,30 @@ virsh -c qemu:///system undefine egsob --nvram
 sudo rm /var/lib/libvirt/images/egsob.qcow2
 ```
 
+## Hosts with two GPUs
+
+On a laptop with two GPUs (for example Intel and NVIDIA), QEMU may draw the VM's OpenGL on the wrong one, or load NVIDIA's EGL. Then the graphical console stays black. Two `virt-install` options in step 3 fix it:
+
+1. List the host's render nodes and their drivers, and pick the Intel or AMD one (`i915`, `xe` or `amdgpu`):
+
+   ```sh
+   grep -H DRIVER /sys/class/drm/renderD*/device/uevent
+   ```
+
+2. Pin the VM's OpenGL to that node in `--graphics`, for example `/dev/dri/renderD128`:
+
+   ```sh
+   --graphics spice,gl.enable=yes,gl.rendernode=/dev/dri/renderD128,listen=none
+   ```
+
+3. Make QEMU load only Mesa's EGL (needs `mesa-libEGL` on the host), so the NVIDIA driver's EGL is never used:
+
+   ```sh
+   --qemu-commandline="env=__EGL_VENDOR_LIBRARY_FILENAMES=/usr/share/glvnd/egl_vendor.d/50_mesa.json"
+   ```
+
+An existing VM keeps its old settings: remove it (step 7) and create it again with these options.
+
 ## If the graphical console stays black
 
-Collect `journalctl -b -u egsob` over SSH, together with the output of `virsh -c qemu:///system dumpxml egsob | grep -A3 '<video'`.
+On a host with two GPUs, see the section above first. Otherwise, collect `journalctl -b -u egsob` over SSH, together with the output of `virsh -c qemu:///system dumpxml egsob | grep -A3 '<video'`.
