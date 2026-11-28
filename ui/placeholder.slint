@@ -1,14 +1,22 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// Placeholder screen: name, build line and clock (Chat Master D-118, D-126).
+// The TV screen: splash (name, build line and clock), video, or error (Chat Master D-126, D-188).
 
 export component Placeholder inherits Window {
     in property <string> build-line;
     in property <string> clock;
+    // true: the window is transparent, so the video drawn under the scene shows (D-182).
+    in property <bool> video-visible: false;
+    // Not empty: the error screen with this title and reason (it wins over the video).
+    in property <string> error-title;
+    in property <string> error-reason;
 
-    background: #101010;
+    property <bool> error-visible: root.error-title != "";
+    property <bool> splash-visible: !root.error-visible && !root.video-visible;
+
+    background: root.error-visible ? #000000 : (root.video-visible ? transparent : #101010);
     default-font-family: "DejaVu Sans";
 
-    Text {
+    if root.splash-visible: Text {
         x: 0;
         y: parent.height / 2 - self.height;
         width: parent.width;
@@ -18,7 +26,7 @@ export component Placeholder inherits Window {
         font-size: 160px;
     }
 
-    Text {
+    if root.splash-visible: Text {
         x: 0;
         y: parent.height / 2 + 40px;
         width: parent.width;
@@ -28,7 +36,7 @@ export component Placeholder inherits Window {
         font-size: 56px;
     }
 
-    Text {
+    if root.splash-visible: Text {
         x: 0;
         y: 60px;
         width: parent.width - 80px;
@@ -36,5 +44,26 @@ export component Placeholder inherits Window {
         text: root.clock;
         color: #ffffff;
         font-size: 72px;
+    }
+
+    if root.error-visible: Text {
+        x: 0;
+        y: parent.height / 2 - self.height;
+        width: parent.width;
+        horizontal-alignment: center;
+        text: root.error-title;
+        color: #ffffff;
+        font-size: 96px;
+    }
+
+    if root.error-visible: Text {
+        x: 80px;
+        y: parent.height / 2 + 40px;
+        width: parent.width - 160px;
+        horizontal-alignment: center;
+        wrap: word-wrap;
+        text: root.error-reason;
+        color: #9a9a9a;
+        font-size: 56px;
     }
 }
