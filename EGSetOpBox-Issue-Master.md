@@ -163,6 +163,8 @@ Any one of these triggers a stop and request-to-split:
 - >5 files in Where
 - Crosses crate boundaries in the Cargo workspace
 
+An issue that adds an `egsob-*` dependency breaking the layering rule (Chat Master D-178) is not split: it is defective and must be redrafted so the integration goes through `egsob-core`.
+
 ### 5.3 One-off waivers
 
 The engineer may waive the §5.1 caps and §5.2 split signals for a named item. Every waiver is recorded next to the item in Chat Master §8; an issue may rely on a waiver only if it is recorded there. The body's header context states it: `Cap waiver: Chat Master §8 <item ID>`.
@@ -234,5 +236,7 @@ Repository root: `EGSetOpBox-Issue-Master.md`.
 - **v5 (2026-11-19):** Wave D planning. §5.1: default cap raised to **≤5 files** in Where (LOC cap unchanged at ≤~150 net new); the split/consolidate refactor exception, its body requirements and the §5.2 trait carve-out are removed. §5.2: file split signal at >5 files. §4.4: oversized MODIFY → split the issue. §4.3 and §4.5: RPM mentions removed (Chat Master D-113).
 
 - **v6 (2026-11-24):** Wave G cleanup (Chat Master D-148, D-149). §5 subsections in order (5.1 caps, 5.2 split signals, 5.3 waivers); §5.4 spike issues removed, and the §6 omission rule no longer names an exception. §4.5: the pre-VM command-check sentence removed (the smoke test exists). §7: exemplars are #58 and #82.
+
+- **v7 (2026-11-28):** §5.2: an issue whose `egsob-*` dependency breaks the layering rule (Chat Master D-178) is defective and redrafted, not split.
 
 *Sync rule: when an issue-format rule changes, update this file first, log it here, then verify Chat Master and Code Master pointers still resolve.*
