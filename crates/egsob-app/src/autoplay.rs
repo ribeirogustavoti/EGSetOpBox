@@ -1,0 +1,123 @@
+// SPDX-License-Identifier: GPL-3.0-only
+//! Auto-play of the test list (Chat Master D-160, D-188): order, timing and the screen to show.
+//! Pure state with the time passed in, so it is tested without a player or a clock.
+
+use std::time::{Duration, Instant};
+
+use egsob_core::TestItem;
+
+/// Shortest time the splash stays at start.
+pub const SPLASH_TIME: Duration = Duration::from_secs(3);
+
+/// How long an error stays on screen before the next item.
+pub const ERROR_TIME: Duration = Duration::from_secs(10);
+
+/// What the TV shows.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Screen {
+    /// The placeholder: at start and while an item loads.
+    Splash,
+    /// The video, with the window transparent.
+    Video,
+    /// The item's title and the reason it failed, on black.
+    Error {
+        /// Title of the failed item.
+        title: String,
+        /// Why it failed.
+        reason: String,
+    },
+}
+
+/// What the player reported about the current item.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Report {
+    /// The item was opened and plays.
+    Started,
+    /// The item played to its end.
+    Ended,
+    /// The item could not be opened or played, with the reason.
+    Failed(String),
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum Phase {
+    Loading,
+    Playing,
+    Failed { until: Instant, reason: String },
+}
+
+/// Plays the test items in order, one after the other, forever.
+#[derive(Debug)]
+pub struct AutoPlay {
+    items: Vec<TestItem>,
+    index: usize,
+    phase: Phase,
+    splash_until: Instant,
+    pending: Option<String>,
+}
+
+impl AutoPlay {
+    /// Starts with the first item at `now`; `None` when `items` is empty.
+    #[must_use]
+    pub fn new(items: Vec<TestItem>, now: Instant) -> Option<Self> {
+        let first = items.first()?.url.clone();
+        Some(Self {
+            items,
+            index: 0,
+            phase: Phase::Loading,
+            splash_until: now + SPLASH_TIME,
+            pending: Some(first),
+        })
+    }
+
+    /// The URL to give the player now, once; `None` when nothing is to be loaded.
+    pub fn take_load(&mut self) -> Option<String> {
+        self.pending.take()
+    }
+
+    /// Records what the player reported at `now`.
+    pub fn report(&mut self, report: Report, now: Instant) {
+        match report {
+            Report::Started if self.phase == Phase::Loading => self.phase = Phase::Playing,
+            Report::Started => {}
+            Report::Ended => self.advance(),
+            Report::Failed(reason) => {
+                self.phase = Phase::Failed {
+                    until: now + ERROR_TIME,
+                    reason,
+                };
+            }
+        }
+    }
+
+    /// Moves to the next item once an error has been shown for [`ERROR_TIME`].
+    pub fn tick(&mut self, now: Instant) {
+        if let Phase::Failed { until, .. } = &self.phase
+            && now >= *until
+        {
+            self.advance();
+        }
+    }
+
+    /// The screen to show at `now`.
+    #[must_use]
+    pub fn screen(&self, now: Instant) -> Screen {
+        match &self.phase {
+            Phase::Failed { reason, .. } => Screen::Error {
+                title: self.items[self.index].title.clone(),
+                reason: reason.clone(),
+            },
+            Phase::Playing if now >= self.splash_until => Screen::Video,
+            Phase::Loading | Phase::Playing => Screen::Splash,
+        }
+    }
+
+    fn advance(&mut self) {
+        self.index = (self.index + 1) % self.items.len();
+        self.phase = Phase::Loading;
+        self.pending = Some(self.items[self.index].url.clone());
+    }
+}
+
+#[cfg(test)]
+mod tests;
