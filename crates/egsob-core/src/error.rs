@@ -17,6 +17,13 @@ impl CoreError {
             source: Box::new(source),
         }
     }
+
+    /// An error that core itself detects, described by `text`.
+    pub(crate) fn message(text: &str) -> Self {
+        Self {
+            source: text.into(),
+        }
+    }
 }
 
 impl fmt::Display for CoreError {
