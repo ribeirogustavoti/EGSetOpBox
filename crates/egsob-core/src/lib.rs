@@ -4,7 +4,9 @@
 mod error;
 mod playback;
 mod test_media;
+mod tools;
 
 pub use error::CoreError;
 pub use playback::{Playback, PlaybackEvent, VideoSurface};
 pub use test_media::{TEST_MEDIA_PATH, TestItem, load_test_media, parse_test_media};
+pub use tools::{STATE_DIR, ToolReport, update_tools};
