@@ -71,10 +71,35 @@ fn on_key(state: &mut State, playback: Playback, action: PlayerAction) {
         PlayerAction::NextItem => state.autoplay.next(),
         PlayerAction::PreviousItem => state.autoplay.previous(),
         PlayerAction::PlayPause if on_video => toggle_pause(playback),
-        _ => {}
+        _ => {
+            if on_video && let Some(seconds) = seek_seconds(action) {
+                seek(playback, seconds);
+            }
+        }
     }
     if on_video {
         state.osd.show(now);
+    }
+}
+
+/// The seek step of a key (D-164): ±10 s on Left/Right, ±30 s on Down/Up.
+fn seek_seconds(action: PlayerAction) -> Option<f64> {
+    match action {
+        PlayerAction::BackSmall => Some(-10.0),
+        PlayerAction::ForwardSmall => Some(10.0),
+        PlayerAction::BackLarge => Some(-30.0),
+        PlayerAction::ForwardLarge => Some(30.0),
+        _ => None,
+    }
+}
+
+/// Seeks by `seconds` in an item with a duration; live streams are not seeked (D-165).
+fn seek(playback: Playback, seconds: f64) {
+    if playback.duration().is_none() {
+        return;
+    }
+    if let Err(error) = playback.seek_relative(seconds) {
+        eprintln!("egsob: seek: {error}");
     }
 }
 
@@ -149,3 +174,6 @@ fn show(window: &Placeholder, screen: &Screen) {
     window.set_error_title(title.into());
     window.set_error_reason(reason.into());
 }
+
+#[cfg(test)]
+mod tests;
