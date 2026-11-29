@@ -3,8 +3,12 @@
 
 mod error;
 mod fetch;
+mod process;
 mod unpack;
+mod youtube;
 
 pub use error::ResolverError;
 pub use fetch::{download_verified, fetch_text, published_sha256, sha256_of_file};
+pub use process::run_with_timeout;
 pub use unpack::extract_file;
+pub use youtube::{LIVE_FORMAT, live_page_url, resolve_live};
