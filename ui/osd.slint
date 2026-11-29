@@ -1,0 +1,134 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// The OSD over the video and the large pause icon (Chat Master D-165, D-192).
+
+// Two white bars: the pause symbol, `size` high.
+component PauseBars {
+    in property <length> size;
+    width: root.size;
+    height: root.size;
+
+    Rectangle {
+        x: root.size * 0.15;
+        width: root.size * 0.25;
+        border-radius: root.size * 0.04;
+        background: #ffffff;
+    }
+
+    Rectangle {
+        x: root.size * 0.6;
+        width: root.size * 0.25;
+        border-radius: root.size * 0.04;
+        background: #ffffff;
+    }
+}
+
+// A white triangle pointing right: the play symbol, `size` high.
+component PlayTriangle {
+    in property <length> size;
+    width: root.size;
+    height: root.size;
+
+    Path {
+        width: root.size;
+        height: root.size;
+        viewbox-width: 100;
+        viewbox-height: 100;
+        fill: #ffffff;
+        commands: "M 15 0 L 95 50 L 15 100 Z";
+    }
+}
+
+// The large pause icon in the centre of the screen, while paused and the OSD is hidden.
+export component PauseIcon inherits Rectangle {
+    width: 320px;
+    height: 320px;
+    border-radius: 160px;
+    background: #00000080;
+
+    PauseBars {
+        x: 80px;
+        y: 80px;
+        size: 160px;
+    }
+}
+
+// The bottom bar: title, play/pause state, seek bar and times, or LIVE.
+export component Osd inherits Rectangle {
+    in property <string> title;
+    in property <bool> live;
+    in property <bool> paused;
+    // 0 to 1: how much of the item has played.
+    in property <float> progress;
+    // "position / duration", e.g. "12:34 / 1:23:45".
+    in property <string> time-text;
+
+    height: 280px;
+    background: #000000b0;
+
+    Text {
+        x: 80px;
+        y: 40px;
+        width: parent.width - 160px;
+        text: root.title;
+        color: #ffffff;
+        font-size: 64px;
+        overflow: elide;
+    }
+
+    if root.paused: PauseBars {
+        x: 80px;
+        y: 160px;
+        size: 72px;
+    }
+
+    if !root.paused: PlayTriangle {
+        x: 80px;
+        y: 160px;
+        size: 72px;
+    }
+
+    if root.live: Rectangle {
+        x: 200px;
+        y: 164px;
+        width: 200px;
+        height: 64px;
+        border-radius: 12px;
+        background: #c62828;
+
+        Text {
+            width: parent.width;
+            height: parent.height;
+            text: "LIVE";
+            color: #ffffff;
+            font-size: 44px;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+    }
+
+    if !root.live: Rectangle {
+        x: 200px;
+        y: 188px;
+        width: parent.width - 200px - 680px;
+        height: 16px;
+        border-radius: 8px;
+        background: #ffffff40;
+
+        Rectangle {
+            x: 0;
+            width: parent.width * clamp(root.progress, 0, 1);
+            border-radius: 8px;
+            background: #ffffff;
+        }
+    }
+
+    if !root.live: Text {
+        x: parent.width - 640px;
+        y: 160px;
+        width: 560px;
+        horizontal-alignment: right;
+        text: root.time-text;
+        color: #ffffff;
+        font-size: 56px;
+    }
+}
