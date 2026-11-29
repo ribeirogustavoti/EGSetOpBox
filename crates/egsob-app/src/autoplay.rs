@@ -104,7 +104,7 @@ impl AutoPlay {
     pub fn screen(&self, now: Instant) -> Screen {
         match &self.phase {
             Phase::Failed { reason, .. } => Screen::Error {
-                title: self.items[self.index].title.clone(),
+                title: self.title().to_owned(),
                 reason: reason.clone(),
             },
             Phase::Playing if now >= self.splash_until => Screen::Video,
@@ -112,8 +112,29 @@ impl AutoPlay {
         }
     }
 
+    /// Title of the current item.
+    #[must_use]
+    pub fn title(&self) -> &str {
+        &self.items[self.index].title
+    }
+
+    /// Skips to the next item (N), on any screen.
+    pub fn next(&mut self) {
+        self.advance();
+    }
+
+    /// Goes back to the previous item (P), on any screen; before the first comes the last.
+    pub fn previous(&mut self) {
+        self.index = (self.index + self.items.len() - 1) % self.items.len();
+        self.load_current();
+    }
+
     fn advance(&mut self) {
         self.index = (self.index + 1) % self.items.len();
+        self.load_current();
+    }
+
+    fn load_current(&mut self) {
         self.phase = Phase::Loading;
         self.pending = Some(self.items[self.index].url.clone());
     }

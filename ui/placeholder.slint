@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // The TV screen: splash (name, build line and clock), video, or error (Chat Master D-126, D-188).
 
+// What a key asks for (Chat Master D-164, D-190); `other` is any other key.
+export enum PlayerAction { play-pause, back-small, forward-small, back-large, forward-large, next-item, previous-item, other }
+
 export component Placeholder inherits Window {
     in property <string> build-line;
     in property <string> clock;
@@ -10,11 +13,33 @@ export component Placeholder inherits Window {
     in property <string> error-title;
     in property <string> error-reason;
 
+    // Called for every key press, with the key's action.
+    callback action(PlayerAction);
+
     property <bool> error-visible: root.error-title != "";
     property <bool> splash-visible: !root.error-visible && !root.video-visible;
 
     background: root.error-visible ? #000000 : (root.video-visible ? transparent : #101010);
     default-font-family: "DejaVu Sans";
+    forward-focus: keys;
+
+    keys := FocusScope {
+        init => {
+            self.focus();
+        }
+        key-pressed(event) => {
+            root.action(
+                event.text == Key.Space ? PlayerAction.play-pause
+                : event.text == Key.LeftArrow ? PlayerAction.back-small
+                : event.text == Key.RightArrow ? PlayerAction.forward-small
+                : event.text == Key.DownArrow ? PlayerAction.back-large
+                : event.text == Key.UpArrow ? PlayerAction.forward-large
+                : (event.text == "n" || event.text == "N") ? PlayerAction.next-item
+                : (event.text == "p" || event.text == "P") ? PlayerAction.previous-item
+                : PlayerAction.other);
+            accept
+        }
+    }
 
     if root.splash-visible: Text {
         x: 0;
