@@ -10,10 +10,17 @@ use egsob_core::{Playback, PlaybackEvent, TEST_MEDIA_PATH, load_test_media};
 use slint::{ComponentHandle, Timer, TimerMode};
 
 use crate::autoplay::{AutoPlay, Report, Screen};
+use crate::osd::{self, Osd};
 use crate::ui::{Placeholder, PlayerAction};
 
 /// How often the player is polled and the screen updated.
 const TICK: Duration = Duration::from_millis(250);
+
+/// Auto-play and the OSD, shared by the timer and the key callback.
+struct State {
+    autoplay: AutoPlay,
+    osd: Osd,
+}
 
 /// Starts auto-play of the test list on `playback`, handles the keys of `window` and shows
 /// its screens there.
@@ -40,27 +47,34 @@ pub fn start(window: &Placeholder, playback: Playback) -> Timer {
     let Some(autoplay) = AutoPlay::new(items, Instant::now()) else {
         return timer;
     };
-    let autoplay = Rc::new(RefCell::new(autoplay));
-    let keys = Rc::clone(&autoplay);
+    let state = Rc::new(RefCell::new(State {
+        autoplay,
+        osd: Osd::default(),
+    }));
+    let keys = Rc::clone(&state);
     window.on_action(move |action| on_key(&mut keys.borrow_mut(), playback, action));
     let weak = window.as_weak();
     timer.start(TimerMode::Repeated, TICK, move || {
         if let Some(window) = weak.upgrade() {
-            step(&mut autoplay.borrow_mut(), playback, &window);
+            step(&mut state.borrow_mut(), playback, &window);
         }
     });
     timer
 }
 
-/// What a key does (Chat Master D-191): N/P on every screen, Space only on the video.
-fn on_key(autoplay: &mut AutoPlay, playback: Playback, action: PlayerAction) {
+/// What a key does (Chat Master D-191): N/P on every screen, Space only on the video;
+/// any key on the video shows the OSD.
+fn on_key(state: &mut State, playback: Playback, action: PlayerAction) {
+    let now = Instant::now();
+    let on_video = state.autoplay.screen(now) == Screen::Video;
     match action {
-        PlayerAction::NextItem => autoplay.next(),
-        PlayerAction::PreviousItem => autoplay.previous(),
-        PlayerAction::PlayPause if autoplay.screen(Instant::now()) == Screen::Video => {
-            toggle_pause(playback);
-        }
+        PlayerAction::NextItem => state.autoplay.next(),
+        PlayerAction::PreviousItem => state.autoplay.previous(),
+        PlayerAction::PlayPause if on_video => toggle_pause(playback),
         _ => {}
+    }
+    if on_video {
+        state.osd.show(now);
     }
 }
 
@@ -74,9 +88,11 @@ fn toggle_pause(playback: Playback) {
     }
 }
 
-/// One tick: passes the player's events on, loads the next item when due, shows the screen.
-fn step(autoplay: &mut AutoPlay, playback: Playback, window: &Placeholder) {
+/// One tick: passes the player's events on, loads the next item when due, shows the screen
+/// and the OSD.
+fn step(state: &mut State, playback: Playback, window: &Placeholder) {
     let now = Instant::now();
+    let autoplay = &mut state.autoplay;
     while let Some(event) = playback.next_event() {
         autoplay.report(report(event), now);
     }
@@ -86,7 +102,28 @@ fn step(autoplay: &mut AutoPlay, playback: Playback, window: &Placeholder) {
     {
         autoplay.report(Report::Failed(error.to_string()), now);
     }
-    show(window, &autoplay.screen(now));
+    let screen = autoplay.screen(now);
+    if screen != Screen::Video {
+        state.osd.hide();
+    }
+    show(window, &screen);
+    show_osd(window, state, playback, now);
+}
+
+/// Sets the OSD and pause-icon properties (D-192); they only show over the video.
+fn show_osd(window: &Placeholder, state: &State, playback: Playback, now: Instant) {
+    let visible = state.osd.is_visible(now);
+    let paused = playback.is_paused().unwrap_or(false);
+    window.set_osd_visible(visible);
+    window.set_pause_icon_visible(paused && !visible);
+    if visible {
+        let content = osd::content(playback.position(), playback.duration());
+        window.set_osd_title(state.autoplay.title().into());
+        window.set_osd_live(content.live);
+        window.set_osd_paused(paused);
+        window.set_osd_progress(content.progress);
+        window.set_osd_time(content.time_text.into());
+    }
 }
 
 /// Turns core's event into auto-play's report; failures also go to stderr (journald).

@@ -4,6 +4,7 @@
 use std::time::Duration;
 
 mod autoplay;
+mod osd;
 mod screen;
 mod video;
 
