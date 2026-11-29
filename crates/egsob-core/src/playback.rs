@@ -55,6 +55,47 @@ impl Playback {
         })
     }
 
+    /// Pauses (`true`) or resumes (`false`) playback.
+    ///
+    /// # Errors
+    ///
+    /// When libmpv rejects the change.
+    pub fn set_pause(self, paused: bool) -> Result<(), CoreError> {
+        self.player.set_pause(paused).map_err(CoreError::service)
+    }
+
+    /// Whether playback is paused.
+    ///
+    /// # Errors
+    ///
+    /// When libmpv cannot read the pause state.
+    pub fn is_paused(self) -> Result<bool, CoreError> {
+        self.player.is_paused().map_err(CoreError::service)
+    }
+
+    /// Seeks by `seconds` from the current position (negative = back), to the nearest keyframe.
+    ///
+    /// # Errors
+    ///
+    /// When nothing is playing or libmpv rejects the seek.
+    pub fn seek_relative(self, seconds: f64) -> Result<(), CoreError> {
+        self.player
+            .seek_relative(seconds)
+            .map_err(CoreError::service)
+    }
+
+    /// Playback position in seconds; `None` when mpv has no position.
+    #[must_use]
+    pub fn position(self) -> Option<f64> {
+        self.player.time_pos()
+    }
+
+    /// Duration in seconds; `None` for live streams or when nothing is loaded.
+    #[must_use]
+    pub fn duration(self) -> Option<f64> {
+        self.player.duration()
+    }
+
     /// Creates the surface that draws the video with the OpenGL context that is current
     /// on this thread. `on_frame` is called, from any thread, when a new frame is ready.
     ///
