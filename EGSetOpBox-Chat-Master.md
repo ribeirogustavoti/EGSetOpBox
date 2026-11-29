@@ -194,8 +194,8 @@ Act as a senior software engineer experienced in embedded Linux, TV/set-top-box 
 | D-161 | Test list | **`/etc/egsob/test-media.toml`** in the KIWI overlay (both images); changing it means rebuilding the image. Each entry has a **title** shown in the OSD. Format: D-186. |
 | D-162 | Test media | (1) H.264 1080p file `https://mirrors.mit.edu/kodi/demo-files/BBB/bbb_sunflower_1080p_30fps_normal.mp4`; (2) HLS live `https://ireplay.tv/test/blender.m3u8`; (3) local file `/srv/egsob-media/bbb_sunflower_1080p_30fps_normal.mp4` (the same file, copied with `scp`); (4) YouTube live of **Euronews em Português, handle `@euronewspt`** (24/7 live confirmed by the engineer). |
 | D-163 | Drop folder | **`/srv/egsob-media`, mode 1777**, created by the image with systemd-tmpfiles: any user copies files there without sudo; `egsob` reads them. A re-flash wipes it. |
-| D-164 | Keyboard (M1) | **Player keys only**; the unified action bus stays in M2 (E2.2). **Space** play/pause · **Left/Right** −10/+10 s · **Down/Up** −30/+30 s · **N/P** next/previous test item · any key shows the OSD. Key source: O-18. |
-| D-165 | OSD | Shown on any key press and **hidden 3 s** after the last one: play/pause state, seek bar and the title from the test list. **Live streams** (unknown duration): no seek bar, **LIVE** + title; seek keys do nothing. |
+| D-164 | Keyboard (M1) | **Player keys only**; the unified action bus stays in M2 (E2.2). **Space** play/pause · **Left/Right** −10/+10 s · **Down/Up** −30/+30 s · **N/P** next/previous test item · any key shows the OSD. Key source: O-18. Key source and rules: D-190, D-191. |
+| D-165 | OSD | Shown on any key press and **hidden 3 s** after the last one: play/pause state, seek bar and the title from the test list. **Live streams** (unknown duration): no seek bar, **LIVE** + title; seek keys do nothing. Look and pause icon: D-192. |
 | D-166 | Track state | The player API exposes a **read-only list** of audio and subtitle tracks; no UI (the picker stays in M8). |
 | D-167 | yt-dlp in M1 | **All of D-49 is implemented in M1** (download, SHA2-256SUMS check, self-test, atomic swap, rollback, boot + daily timer). The Pi uses `yt-dlp_linux_aarch64`; the **VM uses the official x86_64 `yt-dlp_linux`** with the same logic. The self-test resolves the **`@euronewspt` live**. |
 | D-168 | YouTube resolve path | **`egsob-resolver` runs yt-dlp**, gets the stream URL and hands it to `egsob-player` (no mpv ytdl hook). Format preference **H.264 ≤1080p**, falling back to the best available. |
@@ -220,6 +220,11 @@ Act as a senior software engineer experienced in embedded Linux, TV/set-top-box 
 | D-187 | Playback events | Amends D-174: **`Player::next_event()`** polls mpv without waiting (`wait_event(0)`) and returns `Started` (file loaded), `Ended` (normal end of file) or `Failed(PlayerError::Playback)` carrying libmpv's message; other events, and the end of an item replaced by `load`, are skipped (M1-08p). `egsob-core` adds `Playback::load(url)` and `Playback::next_event()` with its own `PlaybackEvent` (M1-08b). |
 | D-188 | Auto-play in the app | The state machine lives in **`egsob-app`** (`autoplay.rs`, unit-tested with fake time); a **250 ms** Slint timer polls core and shows one of three screens: **splash** (the placeholder: at least 3 s at start, and whenever an item is loading, until mpv reports it started), **video** (window transparent over the video) and **error** (centred on black: the item's title large and white, the reason smaller and grey) for **10 s**, then the next item. An item that ends normally is followed by the next one; after the last comes the first; failing items keep cycling. If the test list cannot be read, the error screen stays with the reason (M1-08c1 screens, M1-08c2 logic). Until tracing (M3), failures also go to stderr. |
 | D-189 | Wave 3b (M1) | Order, each after the previous one merges: **M1-21 → M1-22 → M1-07 → M1-08p → M1-08a → M1-08b → M1-08c1 → M1-08c2**, created at once by one creation prompt in fedora-devel (D-74) that first builds and tests the samples (D-127). M1-07 and M1-08c2 are verified on the **VM and the Pi** (Pi builds through `release.yml` on the branch, then again on `main` after merge). |
+| D-190 | Key source | Keys come from **Slint's key events** (the LinuxKMS backend reads the keyboard through libinput): a `FocusScope` in `ui/placeholder.slint` maps them to an exported `PlayerAction` enum and calls the `action` callback in `egsob-app`. `egsob-input` stays unused until CEC (M2). O-18 resolved (M1-11). |
+| D-191 | Key rules | **N/P** (either case) work on every screen: splash, video and error (on the error screen they are the keys that move on, D-160; the 10 s timeout stays). **Space** pauses and resumes the video, live streams included. The seek keys work only on the video of an item with a duration (D-165). Any key on the video shows the OSD; other keys on the splash and error screens do nothing (M1-11, M1-09b, M1-10). |
+| D-192 | OSD look | A **semi-transparent dark bar at the bottom**: the title on top; below it the play/pause icon, the seek bar and **`position / duration`** (`m:ss`, or `h:mm:ss` when an hour or more). Live streams show **LIVE** instead of the bar and times. While paused and the OSD is hidden, a **large pause icon in the centre** shows. The OSD is `ui/osd.slint` (M1-09a), filled by `egsob-app`'s `osd.rs` every 250 ms tick (M1-09b). |
+| D-193 | Core controls | `Playback` adds `set_pause`, `is_paused`, `seek_relative`, `position()` and `duration()` (`Option<f64>` seconds), passing through to the player (M1-24). |
+| D-194 | Wave 4 (M1) | Order, each after the previous one merges: **M1-23 → M1-24 → M1-11 → M1-09a → M1-09b → M1-10**, created at once by one creation prompt in fedora-devel (D-74) that first builds and tests the samples (D-127). M1-11, M1-09b and M1-10 are verified on the **VM** (keys through virt-manager's console) **and the Pi** (USB keyboard; Pi builds through `release.yml` on the branch, then again on `main` after merge). |
  
 ---
  
@@ -378,12 +383,12 @@ net_allow = ["example-broadcaster.tld"]   # network allowlist for the script
 | O-15 | Slint and `libmpv2` crate versions for M0-11 (latest stable Slint last seen: 1.18.1, 2026-09-21) and their MSRV against 1.99.1. Verify at M0-11 drafting. | Closed without findings (D-119) |
 | O-16 | Public sample URLs for M0-12 (D-95) and the YouTube channel identities of Euronews, Jovem Pan News, DW News and Revista Oeste. The planning chat researches them; the engineer approves before the issue is created. | Closed without findings (D-119) |
 | O-17 | ~~VM hostname changes from `egsob` to `fedora`.~~ **Resolved → D-140** (initial-setup empties `/etc/hostname`). | — |
-| O-18 | Keyboard source in M1: Slint key events in `egsob-app`, or evdev in `egsob-input` (§4.1 says evdev)? | Drafting M1-11 |
+| O-18 | ~~Keyboard source in M1.~~ **Resolved → D-190** (Slint key events). | — |
 | O-19 | ~~mpv package names and repository for Fedora 44.~~ **Resolved → D-155** (`mpv-libs`, `mpv-devel` from Fedora). | — |
 | O-20 | ~~Whether the libmpv render API needs `unsafe`, and in which crate.~~ **Resolved → D-180** (`khronos-egl`, no `unsafe`); version → D-156. | — |
 | O-21 | ~~`test-media.toml` format.~~ **Resolved → D-186.** | — |
 | O-22 | yt-dlp at boot: network-online ordering, the user that runs the update (`egsob`), behaviour when offline. | Drafting M1-12, M1-14 |
-| O-23 | Wave split of M1 after wave 3b (6 waves: D-183). | Planning of wave 4 |
+| O-23 | Wave split of M1 after wave 4 (6 waves: D-183). | Planning of wave 5 |
  
 ---
  
@@ -484,7 +489,7 @@ Release step (engineer, not an issue): the M0 exit run on tag `v0.1.0` (D-146), 
 
 ### M1 — Player core
 
-Exit criteria: D-154. No due date. Decisions: D-153…D-189. Items are listed **in implementation order**; titles are a starting backlog and can be split or merged when drafted. Items that cross crate boundaries (e.g. M1-06, M1-08) are split or get a recorded waiver when drafted.
+Exit criteria: D-154. No due date. Decisions: D-153…D-194. Items are listed **in implementation order**; titles are a starting backlog and can be split or merged when drafted. Items that cross crate boundaries (e.g. M1-06, M1-08) are split or get a recorded waiver when drafted.
 
 | ID | Title | Epic | Deps |
 |---|---|---|---|
@@ -509,9 +514,12 @@ Exit criteria: D-154. No due date. Decisions: D-153…D-189. Items are listed **
 | M1-08b | `Core — load media and report playback events` (D-187) | E1.2 | 08a |
 | M1-08c1 | `UI — splash, video and error screens` (D-188) | E1.2 | 08b |
 | M1-08c2 | `App — auto-play of the test list` (D-160, D-188) | E1.2 | 08c1 |
-| M1-11 | `Input — keyboard player keys` (D-164) | E1.3 | 08 |
-| M1-09 | `PlayerView — OSD with play/pause, seek bar and title` (D-165) | E1.2 | 11 |
-| M1-10 | `PlayerView — ±10 s and ±30 s seek` (D-164, D-165) | E1.2 | 09 |
+| M1-23 | `Docs — record M1 wave 4 planning decisions` (D-190…D-194) | E1.0 | 08c2 |
+| M1-24 | `Core — playback controls and state` (D-193) | E1.1 | 23 |
+| M1-11 | `Input — keyboard player keys` (D-164, D-190, D-191) | E1.3 | 24 |
+| M1-09a | `UI — OSD bar and pause icon` (D-165, D-192) | E1.2 | 11 |
+| M1-09b | `App — OSD content and 3 s hide` (D-165, D-191, D-192) | E1.2 | 09a |
+| M1-10 | `App — ±10 s and ±30 s seek keys` (D-164, D-191) | E1.2 | 09b |
 | M1-12 | `Resolver — yt-dlp download with SHA2-256SUMS check` (D-49, D-167) | E1.4 | 10 |
 | M1-13 | `Resolver — yt-dlp self-test, atomic swap and rollback` (D-49, D-167) | E1.4 | 12 |
 | M1-14 | `KIWI — yt-dlp update service and timer (boot and daily)` (D-49, D-167) | E1.4 | 13 |
@@ -655,3 +663,4 @@ when the session ends.
 - **v20 (2026-11-28):** M1 wave 2 planning. Added D-174…D-177 (player crate API, track list, headless libmpv tests with lavfi sources, wave 2 order). D-156 now names `libmpv2` 7.0.1 and its LGPL-2.1 licence; O-20 keeps only the render `unsafe` question. §8 M1 adds M1-17 before M1-04.
 - **v21 (2026-11-28):** M1 wave 3a planning. Added D-178…D-183 (layering rule: app → core only, service crates independent, core's own types; layering gate script in CI; video render path through `khronos-egl` without `unsafe`; core playback facade with a process-long player; video drawn under the Slint UI; wave 3 split into 3a and 3b, M1 now 6 waves). D-34 adds the layering check; §4.1 states the layering; O-20 resolved → D-180; O-23 updated. §8 M1: M1-06 replaced by M1-18, M1-19, M1-06a0, M1-06a, M1-06b and M1-06c.
 - **v22 (2026-11-28):** M1 wave 3b planning. Added D-184…D-189 (mpv Lua scripts off, recorded after #125; two-GPU VM note; test list format, O-21 resolved; player and core playback events, amending D-174; auto-play in `egsob-app` with splash, video and error screens; wave 3b order). D-160, D-161 and D-174 point to them; O-23 updated. §8 M1: M1-20 (#125), M1-21, M1-22 added; M1-08 split into M1-08p, M1-08a, M1-08b, M1-08c1 and M1-08c2.
+- **v23 (2026-11-29):** M1 wave 4 planning. Added D-190…D-194 (keys from Slint key events, O-18 resolved; key rules; OSD look with a centred pause icon; core playback controls; wave 4 order). D-164 and D-165 point to them; O-23 updated. §8 M1: M1-23 and M1-24 added; M1-09 split into M1-09a and M1-09b; M1-10 retitled.
