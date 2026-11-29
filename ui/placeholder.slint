@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // The TV screen: splash (name, build line and clock), video, or error (Chat Master D-126, D-188).
 
+import { Osd, PauseIcon } from "osd.slint";
+
 // What a key asks for (Chat Master D-164, D-190); `other` is any other key.
 export enum PlayerAction { play-pause, back-small, forward-small, back-large, forward-large, next-item, previous-item, other }
 
@@ -12,12 +14,22 @@ export component Placeholder inherits Window {
     // Not empty: the error screen with this title and reason (it wins over the video).
     in property <string> error-title;
     in property <string> error-reason;
+    // The OSD over the video (D-165, D-192): shown only together with `video-visible`.
+    in property <bool> osd-visible: false;
+    in property <string> osd-title;
+    in property <bool> osd-live;
+    in property <bool> osd-paused;
+    in property <float> osd-progress;
+    in property <string> osd-time;
+    // The large pause icon: shown only together with `video-visible`.
+    in property <bool> pause-icon-visible: false;
 
     // Called for every key press, with the key's action.
     callback action(PlayerAction);
 
     property <bool> error-visible: root.error-title != "";
     property <bool> splash-visible: !root.error-visible && !root.video-visible;
+    property <bool> playing-visible: !root.error-visible && root.video-visible;
 
     background: root.error-visible ? #000000 : (root.video-visible ? transparent : #101010);
     default-font-family: "DejaVu Sans";
@@ -90,5 +102,21 @@ export component Placeholder inherits Window {
         text: root.error-reason;
         color: #9a9a9a;
         font-size: 56px;
+    }
+
+    if root.playing-visible && root.osd-visible: Osd {
+        x: 0;
+        y: parent.height - self.height;
+        width: parent.width;
+        title: root.osd-title;
+        live: root.osd-live;
+        paused: root.osd-paused;
+        progress: root.osd-progress;
+        time-text: root.osd-time;
+    }
+
+    if root.playing-visible && root.pause-icon-visible && !root.osd-visible: PauseIcon {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
     }
 }
