@@ -79,7 +79,7 @@ Act as a senior software engineer experienced in embedded Linux, TV/set-top-box 
 | D-46 | Rhai host API (api = 1) | **Minimal + HTML**: `http_get`/`http_post` with headers, JSON, regex, HTML parsing with CSS selectors, logging, return `StreamRef`. No cookies (possible later as `api = 2`). Always-on limits: max operations, call depth, expression depth, string/array/map sizes, per-call wall-clock timeout, `eval` and `import` disabled, per-add-on network allowlist (`net_allow`). |
 | D-47 | EPG sources | **Both**: a GitHub Action in `EGSetOpBox-addons` runs the iptv-org/epg grabber for the installed channels and publishes `guide.xml` (default); a channel add-on may override it with its own XMLTV URL + channel id. The core only downloads and parses XMLTV (no grabber on the box). Channels without data show name only. |
 | D-48 | Add-on integrity | **sha256 only** (in `index.json`, fetched over HTTPS from GitHub). No signatures. |
-| D-49 | yt-dlp | Official **`yt-dlp_linux_aarch64`** standalone binary, **stable** channel, in `/var/lib/egsob/yt-dlp/`. Update = **verified swap**: download → check against SHA2-256SUMS → self-test (`--version` + resolve one known YouTube live) → atomic swap, previous version kept for automatic rollback. Runs **at boot and daily** (systemd timer). Moved to M1; the VM image gets the x86_64 `yt-dlp_linux` binary and the self-test resolves `@euronewspt` live (D-167). |
+| D-49 | yt-dlp | Official **`yt-dlp_linux_aarch64`** standalone binary, **stable** channel, in `/var/lib/egsob/yt-dlp/`. Update = **verified swap**: download → check against SHA2-256SUMS → self-test (`--version` + resolve one known YouTube live) → atomic swap, previous version kept for automatic rollback. Runs **at boot and daily** (systemd timer). Moved to M1; the VM image gets the x86_64 `yt-dlp_linux` binary and the self-test resolves `@euronewspt` live (D-167). M1 details: D-195…D-198 (deno next to yt-dlp, `egsob --update-tools`, rollback rule). |
 | D-50 | RTBF Auvio | The M0 spike that was to settle it was not run (D-119). When the RTBF add-on is planned, it checks La Une, Tipik and La Trois live from the Brussels connection: (a) DRM present? (b) login required? (c) plain HLS/DASH? If DRM → RTBF add-on uses RTBF's YouTube channels. If no DRM but login required → extend the Rhai host API with a per-add-on cookie jar as **`api = 2`**, Auvio credentials stored as encrypted secrets (D-22). |
 | D-51 | VM smoke test | **Scripted + checklist.** `vm/smoke.sh` runs on the laptop against the libvirt domain `egsob` (D-134); its checks are in D-108. Each issue's AC adds a short manual checklist of what must be seen, looked at in virt-manager's graphical console (D-139). **Run by the engineer** during PR review (not by the AI agent). Video quality is judged only on the Pi. |
 | D-52 | Repository | `ribeirogustavoti/EGSetOpBox`, public. Engineer creates it empty; settings: default branch `main`; merge method per D-103 (merge commits); branches are not deleted on merge. **No branch protection** on `main`. |
@@ -198,7 +198,7 @@ Act as a senior software engineer experienced in embedded Linux, TV/set-top-box 
 | D-165 | OSD | Shown on any key press and **hidden 3 s** after the last one: play/pause state, seek bar and the title from the test list. **Live streams** (unknown duration): no seek bar, **LIVE** + title; seek keys do nothing. Look and pause icon: D-192. |
 | D-166 | Track state | The player API exposes a **read-only list** of audio and subtitle tracks; no UI (the picker stays in M8). |
 | D-167 | yt-dlp in M1 | **All of D-49 is implemented in M1** (download, SHA2-256SUMS check, self-test, atomic swap, rollback, boot + daily timer). The Pi uses `yt-dlp_linux_aarch64`; the **VM uses the official x86_64 `yt-dlp_linux`** with the same logic. The self-test resolves the **`@euronewspt` live**. |
-| D-168 | YouTube resolve path | **`egsob-resolver` runs yt-dlp**, gets the stream URL and hands it to `egsob-player` (no mpv ytdl hook). Format preference **H.264 ≤1080p**, falling back to the best available. |
+| D-168 | YouTube resolve path | **`egsob-resolver` runs yt-dlp**, gets the stream URL and hands it to `egsob-player` (no mpv ytdl hook). Format preference **H.264 ≤1080p**, falling back to the best available. Command and timeout: D-198. |
 | D-169 | Smoke test (M1) | `vm/smoke.sh` adds: the libmpv package is installed; yt-dlp is in `/var/lib/egsob/yt-dlp` and its timer is active; journald shows the first test item playing (M1-16). |
 | D-170 | M1 order | The player block first (file and HLS end to end), then the yt-dlp block. |
 | D-171 | M0 exit result | Run on 2026-11-25 (Pi) and 2026-11-26 (VM): tag `v0.1.0` (annotated, tag object `0d1e3d6`) on `301c9ef` (merge of PR #100); `release.yml` run `45601616572` (push of `v0.1.0`, success, newest successful run) gave the `egsob-aarch64` artifact `15016710462` used by `os/build-image.sh Pi`. **Pi** (image `EGSetOpBox.aarch64-0.1.0-0`): placeholder on the Bravia with the tag's hash; Wi-Fi imported as `egsob-wifi` and the file deleted; hostname `egsob`; key-only SSH as `admin`; Ethernet DHCP address 192.168.1.199; `/dev/cec0` owned by `egsob`, mode 0600; no AVC denials; `egsob.service` active. **VM** (built from the `v0.1.0` binary): `vm/smoke.sh` boot, version, service and cec-keys passed, `Failures: 0`; the placeholder shows the tag's hash. The CI and fedora-devel build lines were not noted; no problems reported. Milestone `M0 — Foundations & spikes` closed by the engineer on 2026-11-26 (51 issues). |
@@ -225,6 +225,12 @@ Act as a senior software engineer experienced in embedded Linux, TV/set-top-box 
 | D-192 | OSD look | A **semi-transparent dark bar at the bottom**: the title on top; below it the play/pause icon, the seek bar and **`position / duration`** (`m:ss`, or `h:mm:ss` when an hour or more). Live streams show **LIVE** instead of the bar and times. While paused and the OSD is hidden, a **large pause icon in the centre** shows. The OSD is `ui/osd.slint` (M1-09a), filled by `egsob-app`'s `osd.rs` every 250 ms tick (M1-09b). |
 | D-193 | Core controls | `Playback` adds `set_pause`, `is_paused`, `seek_relative`, `position()` and `duration()` (`Option<f64>` seconds), passing through to the player (M1-24). |
 | D-194 | Wave 4 (M1) | Order, each after the previous one merges: **M1-23 → M1-24 → M1-11 → M1-09a → M1-09b → M1-10**, created at once by one creation prompt in fedora-devel (D-74) that first builds and tests the samples (D-127). M1-11, M1-09b and M1-10 are verified on the **VM** (keys through virt-manager's console) **and the Pi** (USB keyboard; Pi builds through `release.yml` on the branch, then again on `main` after merge). |
+| D-195 | JavaScript runtime | yt-dlp needs an external JavaScript runtime for YouTube since 2025.11.12. The box uses **Deno, managed like yt-dlp**: the official `deno-aarch64-unknown-linux-gnu.zip` (Pi) or `deno-x86_64-unknown-linux-gnu.zip` (VM) from Deno's latest GitHub release, checked against its `.zip.sha256sum`, unpacked to `/var/lib/egsob/deno/deno`, self-tested with `deno --version` and swapped in like yt-dlp; yt-dlp always runs with `--js-runtimes deno:/var/lib/egsob/deno/deno`. |
+| D-196 | Tool updater | **`egsob --update-tools`** updates deno, then yt-dlp (Pi: `yt-dlp_linux_aarch64`, VM: `yt-dlp_linux`, from yt-dlp's latest GitHub release, checked against `SHA2-256SUMS`). `egsob-tools-update.service` (oneshot, user `egsob`, after `network-online.target`) runs it; `egsob-tools-update.timer` starts it `OnBootSec=2min` and `OnUnitActiveSec=24h`; enabled in both images. A tool is downloaded only when the published SHA-256 differs from the installed one (deno: the hash of its verified zip, kept in `deno.zip.sha256`). Each download has a **300 s** timeout. Offline or failed: the run exits with an error, the existing copies stay, and the next daily run tries again. O-22 resolved. |
+| D-197 | Self-test and rollback | A new copy is tested before it is swapped in: deno with `--version`; yt-dlp with `--version` and a resolve of the `@euronewspt` live (D-198). A new copy that fails verification or the self-test is **never swapped in**; the current copy stays. The swap renames the current copy to `<name>.previous` (replacing the older one) and the new one into place, in the same directory. On the **first install** (no current copy), yt-dlp needs only `--version`: a failed resolve is logged as a warning and the copy is installed. Amends D-49's "automatic rollback". |
+| D-198 | Live resolve | `egsob-resolver` resolves a YouTube handle with `yt-dlp --ignore-config --js-runtimes deno:<deno> -f "b[vcodec^=avc1][height<=1080]/b" -g https://www.youtube.com/<handle>/live` and takes the first output line as the stream URL; each yt-dlp run has a **30 s** timeout. Used by the self-test (wave 5) and at play time (wave 6). |
+| D-199 | HTTP, hashes, zip | `egsob-resolver` uses **`ureq`** (blocking HTTP with rustls), **`sha2`** and **`zip`** (deflate only); versions are set in its `Cargo.toml` and checked by the creation prompt (D-127). `egsob-core` hands the app only its own report type (D-178). |
+| D-200 | Waves 5 and 6 | yt-dlp is split over two waves, so **M1 has 7 waves**. Wave 5, each after the previous one merges: **M1-25 → M1-12 → M1-26 → M1-15 → M1-13a → M1-13b → M1-13c → M1-27 → M1-28 → M1-14** (M1-13 split in three for the LOC cap), created at once by one creation prompt in fedora-devel (D-74) that first builds and tests the samples (D-127); M1-14 is verified on the **VM and the Pi**. Wave 6: YouTube items through core and the app, a "playing" log line, and the smoke checks (M1-16). |
  
 ---
  
@@ -387,8 +393,8 @@ net_allow = ["example-broadcaster.tld"]   # network allowlist for the script
 | O-19 | ~~mpv package names and repository for Fedora 44.~~ **Resolved → D-155** (`mpv-libs`, `mpv-devel` from Fedora). | — |
 | O-20 | ~~Whether the libmpv render API needs `unsafe`, and in which crate.~~ **Resolved → D-180** (`khronos-egl`, no `unsafe`); version → D-156. | — |
 | O-21 | ~~`test-media.toml` format.~~ **Resolved → D-186.** | — |
-| O-22 | yt-dlp at boot: network-online ordering, the user that runs the update (`egsob`), behaviour when offline. | Drafting M1-12, M1-14 |
-| O-23 | Wave split of M1 after wave 4 (6 waves: D-183). | Planning of wave 5 |
+| O-22 | ~~yt-dlp at boot: ordering, user, offline.~~ **Resolved → D-196.** | — |
+| O-23 | Wave split of M1 after wave 5 (7 waves: D-200). | Planning of wave 6 |
  
 ---
  
@@ -489,7 +495,7 @@ Release step (engineer, not an issue): the M0 exit run on tag `v0.1.0` (D-146), 
 
 ### M1 — Player core
 
-Exit criteria: D-154. No due date. Decisions: D-153…D-194. Items are listed **in implementation order**; titles are a starting backlog and can be split or merged when drafted. Items that cross crate boundaries (e.g. M1-06, M1-08) are split or get a recorded waiver when drafted.
+Exit criteria: D-154. No due date. Decisions: D-153…D-200. Items are listed **in implementation order**; titles are a starting backlog and can be split or merged when drafted. Items that cross crate boundaries (e.g. M1-06, M1-08) are split or get a recorded waiver when drafted.
 
 | ID | Title | Epic | Deps |
 |---|---|---|---|
@@ -520,11 +526,17 @@ Exit criteria: D-154. No due date. Decisions: D-153…D-194. Items are listed **
 | M1-09a | `UI — OSD bar and pause icon` (D-165, D-192) | E1.2 | 11 |
 | M1-09b | `App — OSD content and 3 s hide` (D-165, D-191, D-192) | E1.2 | 09a |
 | M1-10 | `App — ±10 s and ±30 s seek keys` (D-164, D-191) | E1.2 | 09b |
-| M1-12 | `Resolver — yt-dlp download with SHA2-256SUMS check` (D-49, D-167) | E1.4 | 10 |
-| M1-13 | `Resolver — yt-dlp self-test, atomic swap and rollback` (D-49, D-167) | E1.4 | 12 |
-| M1-14 | `KIWI — yt-dlp update service and timer (boot and daily)` (D-49, D-167) | E1.4 | 13 |
-| M1-15 | `Resolver — YouTube channel identity to live stream` (D-168) | E1.4 | 14 |
-| M1-16 | `VM — smoke checks for libmpv, yt-dlp and playback` (D-169) | E1.5 | 15 |
+| M1-25 | `Docs — record M1 wave 5 planning decisions` (D-195…D-200) | E1.0 | 10 |
+| M1-12 | `Resolver — download with SHA-256 check` (D-49, D-196, D-199) | E1.4 | 25 |
+| M1-26 | `Resolver — unpack deno from its zip` (D-195, D-199) | E1.4 | 12 |
+| M1-15 | `Resolver — YouTube channel identity to live stream` (D-168, D-198) | E1.4 | 26 |
+| M1-13a | `Resolver — atomic swap, previous copy and hash file` (D-197) | E1.4 | 15 |
+| M1-13b | `Resolver — tool release files, paths and outcomes` (D-195, D-196) | E1.4 | 13a |
+| M1-13c | `Resolver — tool update with self-test` (D-49, D-196, D-197) | E1.4 | 13b |
+| M1-27 | `Core — tool update service` (D-178, D-196) | E1.4 | 13c |
+| M1-28 | `App — egsob --update-tools` (D-196) | E1.4 | 27 |
+| M1-14 | `KIWI — tool update service and timer (boot and daily)` (D-49, D-196) | E1.4 | 28 |
+| M1-16 | `VM — smoke checks for libmpv, yt-dlp and playback` (D-169; wave 6 with the YouTube items, D-200) | E1.5 | 14 |
 
 Epics: E1.0 Setup · E1.1 Player · E1.2 Player UI · E1.3 Keyboard · E1.4 yt-dlp · E1.5 Smoke test. `Player — play URL from command line on the TV` is dropped (D-160).
 
@@ -664,3 +676,4 @@ when the session ends.
 - **v21 (2026-11-28):** M1 wave 3a planning. Added D-178…D-183 (layering rule: app → core only, service crates independent, core's own types; layering gate script in CI; video render path through `khronos-egl` without `unsafe`; core playback facade with a process-long player; video drawn under the Slint UI; wave 3 split into 3a and 3b, M1 now 6 waves). D-34 adds the layering check; §4.1 states the layering; O-20 resolved → D-180; O-23 updated. §8 M1: M1-06 replaced by M1-18, M1-19, M1-06a0, M1-06a, M1-06b and M1-06c.
 - **v22 (2026-11-28):** M1 wave 3b planning. Added D-184…D-189 (mpv Lua scripts off, recorded after #125; two-GPU VM note; test list format, O-21 resolved; player and core playback events, amending D-174; auto-play in `egsob-app` with splash, video and error screens; wave 3b order). D-160, D-161 and D-174 point to them; O-23 updated. §8 M1: M1-20 (#125), M1-21, M1-22 added; M1-08 split into M1-08p, M1-08a, M1-08b, M1-08c1 and M1-08c2.
 - **v23 (2026-11-29):** M1 wave 4 planning. Added D-190…D-194 (keys from Slint key events, O-18 resolved; key rules; OSD look with a centred pause icon; core playback controls; wave 4 order). D-164 and D-165 point to them; O-23 updated. §8 M1: M1-23 and M1-24 added; M1-09 split into M1-09a and M1-09b; M1-10 retitled.
+- **v24 (2026-11-29):** M1 wave 5 planning. Added D-195…D-200 (Deno as yt-dlp's JavaScript runtime, managed like yt-dlp; `egsob --update-tools` with its service and timer, O-22 resolved; self-test and rollback rule; the live resolve command; `ureq`, `sha2` and `zip`; waves 5 and 6, M1 now 7 waves). D-49 and D-168 point to them; O-23 updated. §8 M1: M1-25…M1-28 added, M1-12…M1-15 retitled and reordered, M1-13 split into M1-13a…M1-13c; M1-16 moves to wave 6.
