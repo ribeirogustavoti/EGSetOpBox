@@ -7,6 +7,7 @@ mod install;
 mod process;
 mod tools;
 mod unpack;
+mod update;
 mod youtube;
 
 pub use error::ResolverError;
@@ -15,4 +16,5 @@ pub use install::{make_executable, previous_path, read_hash_file, swap_in, write
 pub use process::run_with_timeout;
 pub use tools::{Outcome, Tool, ToolPaths, UpdateSettings};
 pub use unpack::extract_file;
+pub use update::update;
 pub use youtube::{LIVE_FORMAT, live_page_url, resolve_live};
