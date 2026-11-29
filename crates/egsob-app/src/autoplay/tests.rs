@@ -75,3 +75,17 @@ fn an_error_shows_for_ten_seconds_then_the_next_item_loads() {
     assert_eq!(autoplay.take_load().as_deref(), Some("/srv/b.mp4"));
     assert_eq!(autoplay.screen(start + ERROR_TIME), Screen::Splash);
 }
+
+#[test]
+fn next_and_previous_move_on_any_screen_and_wrap() {
+    let start = Instant::now();
+    let mut autoplay = AutoPlay::new(items(), start).unwrap();
+    autoplay.take_load();
+    autoplay.previous();
+    assert_eq!(autoplay.take_load().as_deref(), Some("/srv/c.mp4"));
+    assert_eq!(autoplay.title(), "Title c");
+    autoplay.report(Report::Failed("loading failed".to_owned()), start);
+    autoplay.next();
+    assert_eq!(autoplay.take_load().as_deref(), Some("/srv/a.mp4"));
+    assert_eq!(autoplay.screen(start + SPLASH_TIME), Screen::Splash);
+}

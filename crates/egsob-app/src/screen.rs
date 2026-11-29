@@ -1,19 +1,22 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! Runs auto-play every 250 ms and shows its screen (Chat Master D-188).
+//! Runs auto-play every 250 ms, handles the keys and shows the screen (Chat Master D-188, D-191).
 
+use std::cell::RefCell;
 use std::path::Path;
+use std::rc::Rc;
 use std::time::{Duration, Instant};
 
 use egsob_core::{Playback, PlaybackEvent, TEST_MEDIA_PATH, load_test_media};
 use slint::{ComponentHandle, Timer, TimerMode};
 
 use crate::autoplay::{AutoPlay, Report, Screen};
-use crate::ui::Placeholder;
+use crate::ui::{Placeholder, PlayerAction};
 
 /// How often the player is polled and the screen updated.
 const TICK: Duration = Duration::from_millis(250);
 
-/// Starts auto-play of the test list on `playback` and shows its screens in `window`.
+/// Starts auto-play of the test list on `playback`, handles the keys of `window` and shows
+/// its screens there.
 ///
 /// Keep the returned timer alive as long as the UI runs. If the test list cannot be read,
 /// the error screen stays with the reason and nothing plays.
@@ -34,16 +37,41 @@ pub fn start(window: &Placeholder, playback: Playback) -> Timer {
             return timer;
         }
     };
-    let Some(mut autoplay) = AutoPlay::new(items, Instant::now()) else {
+    let Some(autoplay) = AutoPlay::new(items, Instant::now()) else {
         return timer;
     };
+    let autoplay = Rc::new(RefCell::new(autoplay));
+    let keys = Rc::clone(&autoplay);
+    window.on_action(move |action| on_key(&mut keys.borrow_mut(), playback, action));
     let weak = window.as_weak();
     timer.start(TimerMode::Repeated, TICK, move || {
         if let Some(window) = weak.upgrade() {
-            step(&mut autoplay, playback, &window);
+            step(&mut autoplay.borrow_mut(), playback, &window);
         }
     });
     timer
+}
+
+/// What a key does (Chat Master D-191): N/P on every screen, Space only on the video.
+fn on_key(autoplay: &mut AutoPlay, playback: Playback, action: PlayerAction) {
+    match action {
+        PlayerAction::NextItem => autoplay.next(),
+        PlayerAction::PreviousItem => autoplay.previous(),
+        PlayerAction::PlayPause if autoplay.screen(Instant::now()) == Screen::Video => {
+            toggle_pause(playback);
+        }
+        _ => {}
+    }
+}
+
+/// Pauses a playing video, or resumes a paused one.
+fn toggle_pause(playback: Playback) {
+    let toggled = playback
+        .is_paused()
+        .and_then(|paused| playback.set_pause(!paused));
+    if let Err(error) = toggled {
+        eprintln!("egsob: pause: {error}");
+    }
 }
 
 /// One tick: passes the player's events on, loads the next item when due, shows the screen.
