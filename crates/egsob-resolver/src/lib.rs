@@ -3,6 +3,8 @@
 
 mod error;
 mod fetch;
+mod unpack;
 
 pub use error::ResolverError;
 pub use fetch::{download_verified, fetch_text, published_sha256, sha256_of_file};
+pub use unpack::extract_file;
