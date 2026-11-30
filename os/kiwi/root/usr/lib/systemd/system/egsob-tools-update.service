@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Updates deno and yt-dlp in /var/lib/egsob (D-195, D-196); started by egsob-tools-update.timer.
+[Unit]
+Description=Update the EGSetOpBox tools (deno, yt-dlp)
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=egsob
+ExecStart=/usr/bin/egsob --update-tools

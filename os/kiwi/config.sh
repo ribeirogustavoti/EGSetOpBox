@@ -86,6 +86,8 @@ systemd-sysusers /usr/lib/sysusers.d/egsob.conf
 systemctl enable egsob.service
 # initial-setup empties /etc/hostname; this unit restores egsob (D-140)
 systemctl enable egsob-hostname.service
+# deno and yt-dlp, downloaded at boot and daily (D-196)
+systemctl enable egsob-tools-update.timer
 
 #--------------------------------------
 # Raspberry Pi: U-Boot next to the Pi firmware on the ESP
