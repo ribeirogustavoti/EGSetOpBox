@@ -1,0 +1,64 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Patched mpv-libs for both images (Chat Master D-215, D-217): built on pull
+# requests that change it; built and published as a GitHub release on manual dispatch.
+name: mpv-libs
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - .github/workflows/mpv.yml
+      - os/mpv/**
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: mpv-libs ${{ matrix.arch }}
+    strategy:
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            arch: x86_64
+          - runner: ubuntu-24.04-arm
+            arch: aarch64
+    runs-on: ${{ matrix.runner }}
+    container: fedora:44
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Build mpv-libs with the fence-leak fix
+        run: os/mpv/build-rpm.sh out
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: mpv-libs-${{ matrix.arch }}
+          path: out/*.rpm
+          if-no-files-found: error
+
+  release:
+    name: Publish the release
+    if: github.event_name == 'workflow_dispatch'
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: mpv-libs-*
+          merge-multiple: true
+          path: rpms
+
+      - name: Create the release mpv-<version>-<release> with both RPMs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          rpm="$(basename rpms/mpv-libs-*.x86_64.rpm .x86_64.rpm)"
+          tag="mpv-${rpm#mpv-libs-}"
+          gh release create "$tag" rpms/*.rpm -R "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" --title "$tag" \
+            --notes "Fedora 44 mpv-libs with the upstream fence-leak fix f74adc4243 (Chat Master D-215, D-217)."
