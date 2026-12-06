@@ -5,6 +5,13 @@ use egsob_player::{Player, PlayerConfig, PlayerEvent, VideoRenderer};
 
 use crate::error::CoreError;
 
+/// Environment variable with the lowest level of mpv's messages written to the journal
+/// (Chat Master D-203).
+const MPV_LOG_ENV: &str = "EGSOB_MPV_LOG";
+
+/// mpv's message level when [`MPV_LOG_ENV`] is not set.
+const DEFAULT_MPV_LOG: &str = "warn";
+
 /// What happened to the item that is playing (Chat Master D-187).
 #[derive(Debug)]
 pub enum PlaybackEvent {
@@ -16,6 +23,18 @@ pub enum PlaybackEvent {
     Failed(CoreError),
 }
 
+/// Frame counters of the playing video (Chat Master D-204). They can go back to 0, e.g. on a
+/// new item or a seek.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct FrameStats {
+    /// Frames the decoder dropped.
+    pub decoder_dropped: i64,
+    /// Late frames the video output dropped.
+    pub output_dropped: i64,
+    /// Measured frame rate of the decoded video; `None` until it is measured.
+    pub fps: Option<f64>,
+}
+
 /// The box's single player for the TV, kept for the whole process.
 #[derive(Clone, Copy)]
 pub struct Playback {
@@ -23,14 +42,19 @@ pub struct Playback {
 }
 
 impl Playback {
-    /// Creates the TV player (`vo=libmpv`, `ao=alsa`, `hwdec=no`). Call it once per process:
-    /// the player is never dropped, so that video surfaces can borrow it.
+    /// Creates the TV player (`vo=libmpv`, `ao=alsa`, `hwdec=no`), with mpv's messages at the
+    /// level in `EGSOB_MPV_LOG` (`warn` when it is not set). Call it once per process: the
+    /// player is never dropped, so that video surfaces can borrow it.
     ///
     /// # Errors
     ///
-    /// When libmpv cannot be created.
+    /// When libmpv cannot be created, e.g. because `EGSOB_MPV_LOG` holds an unknown level.
     pub fn start() -> Result<Self, CoreError> {
-        let player = Player::new(&PlayerConfig::tv()).map_err(CoreError::service)?;
+        let config = PlayerConfig {
+            log_level: std::env::var(MPV_LOG_ENV).unwrap_or_else(|_| DEFAULT_MPV_LOG.to_owned()),
+            ..PlayerConfig::tv()
+        };
+        let player = Player::new(&config).map_err(CoreError::service)?;
         Ok(Self {
             player: Box::leak(Box::new(player)),
         })
@@ -94,6 +118,25 @@ impl Playback {
     #[must_use]
     pub fn duration(self) -> Option<f64> {
         self.player.duration()
+    }
+
+    /// Stops playback and clears the current item.
+    ///
+    /// # Errors
+    ///
+    /// When libmpv rejects the command.
+    pub fn stop(self) -> Result<(), CoreError> {
+        self.player.stop().map_err(CoreError::service)
+    }
+
+    /// Frame statistics of the playing video; `None` when no video plays.
+    #[must_use]
+    pub fn frame_stats(self) -> Option<FrameStats> {
+        self.player.frame_stats().map(|stats| FrameStats {
+            decoder_dropped: stats.decoder_dropped,
+            output_dropped: stats.output_dropped,
+            fps: stats.fps,
+        })
     }
 
     /// Creates the surface that draws the video with the OpenGL context that is current
