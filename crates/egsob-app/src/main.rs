@@ -5,6 +5,7 @@ use std::process::ExitCode;
 use std::time::Duration;
 
 mod autoplay;
+mod frames;
 mod osd;
 mod screen;
 mod tools;
