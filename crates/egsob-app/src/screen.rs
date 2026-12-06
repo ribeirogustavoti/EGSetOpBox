@@ -114,7 +114,7 @@ fn toggle_pause(playback: Playback) {
 }
 
 /// One tick: passes the player's events on, stops a failed item, loads the next item when
-/// due, shows the screen and the OSD.
+/// due (after an error, or a live item's 5 minutes), shows the screen and the OSD.
 fn step(state: &mut State, playback: Playback, window: &Placeholder) {
     let now = Instant::now();
     let autoplay = &mut state.autoplay;
@@ -126,7 +126,7 @@ fn step(state: &mut State, playback: Playback, window: &Placeholder) {
     {
         eprintln!("egsob: stop: {error}");
     }
-    autoplay.tick(now);
+    autoplay.tick(now, playback.duration().is_none());
     if let Some(url) = autoplay.take_load()
         && let Err(error) = playback.load(&url)
     {
