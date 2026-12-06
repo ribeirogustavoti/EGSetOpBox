@@ -143,6 +143,7 @@ GitHub checkbox list (`- [ ]` per item). Each criterion:
 
 - Reuse boundaries, components to avoid touching, anti-patterns to avoid.
 - **Always include:** `- Do NOT add AI attribution anywhere` (title, body, commit messages, PR description, comments, branch names).
+- **When the issue needs a package on the Pi or a VM** (including a tool for a check step): include `- Do NOT install packages with dnf on the Pi or the VMs; ship them in the images (Chat Master D-219)`.
 
 Never leave the section empty.
 
@@ -238,5 +239,7 @@ Repository root: `EGSetOpBox-Issue-Master.md`.
 - **v6 (2026-11-24):** Wave G cleanup (Chat Master D-148, D-149). §5 subsections in order (5.1 caps, 5.2 split signals, 5.3 waivers); §5.4 spike issues removed, and the §6 omission rule no longer names an exception. §4.5: the pre-VM command-check sentence removed (the smoke test exists). §7: exemplars are #58 and #82.
 
 - **v7 (2026-11-28):** §5.2: an issue whose `egsob-*` dependency breaks the layering rule (Chat Master D-178) is defective and redrafted, not split.
+
+- **v8 (2026-12-06):** §4.6: Constraints line for issues that need a package on the Pi or a VM (Chat Master D-219).
 
 *Sync rule: when an issue-format rule changes, update this file first, log it here, then verify Chat Master and Code Master pointers still resolve.*

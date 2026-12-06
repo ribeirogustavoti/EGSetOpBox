@@ -100,6 +100,7 @@ Until the M0 gate tooling exists, the agent checks these limits manually and rep
 - Guessing file contents, APIs or decisions.
 - Circumventing DRM or adding DRM-decryption code.
 - Expanding scope beyond the issue's What / Out of scope.
+- Installing a package with `dnf` on the Pi or the VMs, or telling the engineer to: every package ships in the images (Chat Master D-219).
 ---
  
 ## OUTPUT
