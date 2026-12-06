@@ -9,6 +9,8 @@
 #       kiwi-ng system build (x86_64 qcow2)
 #   Pi  download the newest successful "release" workflow artifact
 #       (egsob-aarch64) with gh, then kiwi-ng system boxbuild (aarch64 raw)
+# Both download the patched mpv-libs RPM for the image's architecture from the
+# GitHub release mpv_release into a local repository (Chat Master D-217).
 # Settings: EGSOB_DEV (SSH target of the dev box), EGSOB_DEV_REPO (repository
 # path on the dev box, relative to its home directory).
 # Output: ~/.cache/egsob/kiwi/vm or ~/.cache/egsob/kiwi/pi
@@ -18,6 +20,8 @@ set -euo pipefail
 dev="${EGSOB_DEV:-grbonis@192.168.122.13}"
 dev_repo="${EGSOB_DEV_REPO:-Development/EGSetOpBox}"
 github_repo="ribeirogustavoti/EGSetOpBox"
+# Patched mpv-libs (Chat Master D-215, D-217), built by .github/workflows/mpv.yml.
+mpv_release="mpv-0.41.0-5.fc44.egsob1"
 here="$(cd "$(dirname "$0")" && pwd)"
 description="${here}/kiwi"
 cache="${XDG_CACHE_HOME:-${HOME}/.cache}/egsob/kiwi"
@@ -48,9 +52,20 @@ fetch_pi_binary() {
 	rmdir "${download}"
 }
 
+fetch_mpv_libs() {
+	local profile="$1" repo="$2" arch=aarch64
+	[[ "${profile}" == "VM" ]] && arch=x86_64
+	command -v createrepo_c >/dev/null || die "createrepo_c not found; run 'sudo dnf install createrepo_c'"
+	echo "Downloading mpv-libs (${arch}) from release ${mpv_release}"
+	mkdir -p "${repo}"
+	gh release download "${mpv_release}" -R "${github_repo}" -p "mpv-libs-*.${arch}.rpm" -D "${repo}"
+	createrepo_c --quiet "${repo}"
+}
+
 stage() {
 	local profile="$1" staged="$2" binary
 	cp -a "${description}/." "${staged}/"
+	fetch_mpv_libs "${profile}" "${staged}/mpv-libs"
 	binary="${staged}/root/usr/bin/egsob"
 	mkdir -p "$(dirname "${binary}")"
 	if [[ "${profile}" == "VM" ]]; then fetch_vm_binary "${binary}"; else fetch_pi_binary "${binary}"; fi
@@ -73,7 +88,7 @@ build() {
 
 main() {
 	local profile="${1:-}" out
-	[[ "${profile}" == "VM" || "${profile}" == "Pi" ]] || { sed -n '4,15p' "$0" >&2; exit 2; }
+	[[ "${profile}" == "VM" || "${profile}" == "Pi" ]] || { sed -n '4,17p' "$0" >&2; exit 2; }
 	[[ -f "${description}/egsob.kiwi" ]] || die "${description}/egsob.kiwi not found"
 	staged="$(mktemp -d)"
 	trap 'rm -rf "${staged}"' EXIT

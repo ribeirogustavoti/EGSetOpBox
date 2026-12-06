@@ -56,6 +56,10 @@
 			</oemconfig>
 		</type>
 	</preferences>
+	<!-- Patched mpv-libs, staged by os/build-image.sh; priority 1 beats Fedora's 99 (Chat Master D-217) -->
+	<repository type="rpm-md" alias="egsob-mpv" priority="1" package_gpgcheck="false">
+		<source path="this://mpv-libs"/>
+	</repository>
 	<repository type="rpm-md" alias="fedora" sourcetype="metalink">
 		<source path="https://mirrors.fedoraproject.org/metalink?repo=fedora-$releasever&amp;arch=$basearch">
 			<signing key="file:///usr/share/distribution-gpg-keys/fedora/RPM-GPG-KEY-fedora-$releasever-primary"/>
