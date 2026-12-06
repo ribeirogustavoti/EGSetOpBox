@@ -108,6 +108,12 @@ if [[ "${profiles}" == *"VM"* ]]; then
 	# without a password, for the smoke test (D-138)
 	echo 'admin ALL=(root) NOPASSWD: /usr/bin/cec-ctl, /usr/bin/v4l2-ctl' > /etc/sudoers.d/egsob-vm-cec
 	chmod 0440 /etc/sudoers.d/egsob-vm-cec
+	# VM only: 1920x1080 at any refresh rate; the virtual GPU may have no 60 Hz mode (D-202)
+	install -d -m 0755 /usr/lib/systemd/system/egsob.service.d
+	cat > /usr/lib/systemd/system/egsob.service.d/50-egsob-vm-mode.conf << 'EOF'
+[Service]
+Environment=SLINT_DRM_MODE=1920x1080
+EOF
 fi
 
 systemctl set-default multi-user.target
