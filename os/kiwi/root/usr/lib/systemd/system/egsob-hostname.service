@@ -1,12 +1,13 @@
 # SPDX-License-Identifier: GPL-3.0-only
-# initial-setup empties /etc/hostname on first boot; put egsob back (D-140)
+# initial-setup blanks /etc/hostname on first boot; put egsob back (D-140, D-207)
 [Unit]
 Description=Restore the egsob hostname after initial-setup
 After=initial-setup.service systemd-hostnamed.socket
-ConditionFileNotEmpty=!/etc/hostname
 
 [Service]
 Type=oneshot
+# Runs only when /etc/hostname is missing or holds nothing but whitespace (D-207)
+ExecCondition=/usr/bin/sh -c '! grep -qs "[^[:space:]]" /etc/hostname'
 ExecStart=/usr/bin/hostnamectl set-hostname egsob
 
 [Install]
