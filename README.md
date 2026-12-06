@@ -31,7 +31,7 @@ cargo run -p egsob-app    # prints "egsob 0.1.0 (<git hash>, <build time> UTC)"
 
 ## Images and releases
 
-Images are built on the laptop (the image host, with kiwi-ng and libvirt; Chat Master D-129, D-130), from copies of the repository's `os/` and `vm/` directories kept side by side.
+Images are built on the laptop (the image host, with kiwi-ng, libvirt, `gh` and `createrepo_c`; Chat Master D-129, D-130), from copies of the repository's `os/` and `vm/` directories kept side by side. Both image builds download the patched `mpv-libs` from the GitHub release `mpv-0.41.0-5.fc44.egsob1` (Chat Master D-217).
 
 1. Release: tag `main` as `vX.Y.Z` and push the tag. `.github/workflows/release.yml` builds the aarch64 `egsob` binary and uploads the artifact `egsob-aarch64`.
 2. Pi image: `os/build-image.sh Pi` downloads the newest successful `egsob-aarch64` artifact with `gh` and builds the image into `~/.cache/egsob/kiwi/pi/`.
