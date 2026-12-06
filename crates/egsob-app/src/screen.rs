@@ -113,13 +113,18 @@ fn toggle_pause(playback: Playback) {
     }
 }
 
-/// One tick: passes the player's events on, loads the next item when due, shows the screen
-/// and the OSD.
+/// One tick: passes the player's events on, stops a failed item, loads the next item when
+/// due, shows the screen and the OSD.
 fn step(state: &mut State, playback: Playback, window: &Placeholder) {
     let now = Instant::now();
     let autoplay = &mut state.autoplay;
     while let Some(event) = playback.next_event() {
         autoplay.report(report(event), now);
+    }
+    if autoplay.take_stop()
+        && let Err(error) = playback.stop()
+    {
+        eprintln!("egsob: stop: {error}");
     }
     autoplay.tick(now);
     if let Some(url) = autoplay.take_load()

@@ -89,3 +89,47 @@ fn next_and_previous_move_on_any_screen_and_wrap() {
     assert_eq!(autoplay.take_load().as_deref(), Some("/srv/a.mp4"));
     assert_eq!(autoplay.screen(start + SPLASH_TIME), Screen::Splash);
 }
+
+#[test]
+fn repeated_failures_keep_the_first_error_time() {
+    let start = Instant::now();
+    let mut autoplay = AutoPlay::new(items(), start).unwrap();
+    autoplay.take_load();
+    autoplay.report(Report::Failed("first".to_owned()), start);
+    autoplay.report(
+        Report::Failed("again".to_owned()),
+        start + Duration::from_secs(5),
+    );
+    assert_eq!(
+        autoplay.screen(start + Duration::from_secs(5)),
+        Screen::Error {
+            title: "Title a".to_owned(),
+            reason: "first".to_owned(),
+        }
+    );
+    autoplay.tick(start + ERROR_TIME);
+    assert_eq!(autoplay.take_load().as_deref(), Some("/srv/b.mp4"));
+}
+
+#[test]
+fn the_first_failure_asks_once_to_stop_the_player() {
+    let start = Instant::now();
+    let mut autoplay = AutoPlay::new(items(), start).unwrap();
+    autoplay.take_load();
+    assert!(!autoplay.take_stop());
+    autoplay.report(Report::Failed("first".to_owned()), start);
+    autoplay.report(Report::Failed("again".to_owned()), start);
+    assert!(autoplay.take_stop());
+    assert!(!autoplay.take_stop());
+}
+
+#[test]
+fn moving_on_cancels_a_pending_stop() {
+    let start = Instant::now();
+    let mut autoplay = AutoPlay::new(items(), start).unwrap();
+    autoplay.take_load();
+    autoplay.report(Report::Failed("first".to_owned()), start);
+    autoplay.next();
+    assert!(!autoplay.take_stop());
+    assert_eq!(autoplay.take_load().as_deref(), Some("/srv/b.mp4"));
+}
