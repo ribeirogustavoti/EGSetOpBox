@@ -185,7 +185,7 @@ Act as a senior software engineer experienced in embedded Linux, TV/set-top-box 
 | D-152 | Project copies | After wave G merges, the claude.ai project copies of the three masters are replaced with the files on `main`. |
 | D-153 | M1 milestone | GitHub milestone **`M1 — Player core`**, **no due date**. Implemented by **Claude Code** (as D-54). |
 | D-154 | M1 exit | All M1 items closed **and an exit run on tag `v0.2.0`** on the Pi and the VM, like D-146. On the Pi it also checks smooth playback of all four test items (D-211), sound on the Bravia (D-209), Blender HLS playing (D-210), hostname `egsob` (D-207) and live items moving on after 5 minutes (D-206); **no keys** are checked on the Pi (D-208). The VM runs `vm/smoke.sh` with the D-169 and D-212 checks. The engineer closes the milestone by hand. |
-| D-155 | libmpv packages | From the **Fedora 44 repositories** (no RPM Fusion), installed by the build, never by hand on the running box: **`mpv-libs`** in the package list shared by both images (`os/kiwi/egsob.kiwi`, M1-02); **`mpv-devel`** in the `gate` job of `ci.yml` and the `aarch64` job of `release.yml`, and in the README Build `dnf` line for fedora-devel (M1-03). |
+| D-155 | libmpv packages | Installed by the build, never by hand on the running box (no RPM Fusion): **`mpv-libs`** in the package list shared by both images (`os/kiwi/egsob.kiwi`, M1-02), taken from the **patched build of D-217**; **`mpv-devel`** from the **Fedora 44 repositories** in the `gate` job of `ci.yml` and the `aarch64` job of `release.yml`, and in the README Build `dnf` line for fedora-devel (M1-03). |
 | D-156 | Rust binding | **`libmpv2` 7.0.1** in `egsob-player`, declared in the crate's own `Cargo.toml` (like `chrono` and `slint` in `egsob-app`). Licence **LGPL-2.1**, usable in this GPL-3.0-only program (D-10). It builds with 1.100.0 (checked by the wave 2 creation prompt, D-127). |
 | D-157 | Render risk | libmpv rendering into Slint's FemtoVG context (D-43) is **built on without a dedicated check**; problems are fixed when they show (as D-119). |
 | D-158 | Decoding | **Software decoding only in M1** (`hwdec=no`); revisited in the M9 performance pass, or in wave 6b if the wave 6a logs show the decoder is the limit (O-26). |
@@ -245,6 +245,10 @@ Act as a senior software engineer experienced in embedded Linux, TV/set-top-box 
 | D-212 | Smoke check (M1-16) | Besides D-169, `vm/smoke.sh` checks that the journal shows `Rendering at 1920x1080` (wave 7). |
 | D-213 | Player and core additions | `PlayerConfig` gains **`log_level`** (`tv()`: `warn`) and `Player::new` sets the D-203 options (M1-32). `egsob-player` adds **`FrameStats { decoder_dropped, output_dropped, fps }`** (`i64`, `i64`, `Option<f64>`) and **`Player::frame_stats()`**, `None` when no video plays (M1-33). `egsob-core` reads `EGSOB_MPV_LOG` in `Playback::start`, and adds **`Playback::stop()`** and **`Playback::frame_stats()`** with its own `FrameStats` (D-178) (M1-34). |
 | D-214 | Waves 6a, 6b and 7 | The rest of M1 is split in three waves, so **M1 has 9 waves**. **Wave 6a** (measure and quick fixes), each after the previous one merges: **M1-29 → M1-30 → M1-31 → M1-32 → M1-33 → M1-34 → M1-35 → M1-36 → M1-37**, created at once by one creation prompt in fedora-devel (D-74) that first builds and tests the samples (D-127); each issue that changes the box is checked on the **VM** before merge, and the Pi is checked once after M1-37 merges, which also gives the logs for wave 6b. **Wave 6b**: the fixes for the stutter, the HLS `Raw(-17)` and the missing sound, planned from those logs. **Wave 7**: YouTube items through core and the app, the `@euronewspt` test-list entry, the `egsob: playing: <title>` line and the smoke checks (M1-16, D-169, D-212). |
+| D-215 | mpv fence leak | Video froze about 35 s after it started (VM, 2026-12-06): **mpv 0.41.0's render API leaks one GL sync object per frame** (`ra_gl_ctx_submit_frame` calls `glFenceSync`; only `ra_gl_ctx_swap_buffers` deletes them, and libmpv never calls it). On virgl each one holds a `sync_file`, so egsob reaches its 1024 open files and Mesa logs `got error from kernel - expect bad rendering 24`. Upstream mpv issue **#17217**, fixed by commit **`f74adc4243`** (mpv 0.42.0); every Fedora release ships 0.41.0 without it. The wave 5 binary leaks the same way and the output mode does not change it, so no egsob change caused it. The Pi probably leaks the same way (checked at the wave 6a Pi run). |
+| D-216 | Open-file stopgap | Until D-217 is in the images, `egsob.service` sets **`LimitNOFILE=524288`** (about 4.8 h of playback at 30 fps before the freeze); M1-41 removes it (M1-39). |
+| D-217 | Patched mpv-libs | `.github/workflows/mpv.yml` (manual dispatch) builds Fedora 44's `mpv` source RPM with the upstream patch `f74adc4243` in a `fedora:44` container, on `ubuntu-24.04` (x86_64) and `ubuntu-24.04-arm` (aarch64), and uploads the `mpv-libs` RPMs to the GitHub release **`mpv-<version>-<release>.egsob<n>`** (M1-40). `os/build-image.sh` downloads the RPM for the image's architecture into a local directory that `egsob.kiwi` uses as an `rpm-dir` repository with a higher priority than Fedora's, so the images install the patched `mpv-libs` (M1-41). It is dropped when Fedora ships mpv 0.42 or the patch. |
+| D-218 | Fence-leak fix order | After M1-37 merges, each after the previous one merges: **M1-38 → M1-39 → M1-40 → M1-41**, drafted just in time (M1-40 and M1-41 after M1-39 merges). The wave 6a Pi run (D-214) can start once M1-39 merges. |
  
 ---
  
@@ -382,6 +386,7 @@ net_allow = ["example-broadcaster.tld"]   # network allowlist for the script
 - At 1080p60 (D-202) the Pi still stutters with software decoding while about 69 % of the CPU is idle; the wave 6a frame statistics (D-204) measure it. `MESA: error: Export failed` is logged about once per video frame, and libinput reports its event processing lagging 30–39 ms.
 - The Pi has 2 GB RAM (D-201), with a 256 MiB CMA pool.
 - With `terminal=yes` (D-203) mpv opens `/dev/tty` (tty1) and installs terminal signal handlers; `input-terminal=no` keeps it from reading the terminal.
+- The images carry a patched `mpv-libs` (D-217) until Fedora ships the fence-leak fix (D-215); each Fedora mpv update needs a rebuild of it.
 ---
  
 ## 7. Open decisions (resolve with the engineer — do not assume)
@@ -514,7 +519,7 @@ Release step (engineer, not an issue): the M0 exit run on tag `v0.1.0` (D-146), 
 
 ### M1 — Player core
 
-Exit criteria: D-154. No due date. Decisions: D-153…D-214. Items are listed **in implementation order**; titles are a starting backlog and can be split or merged when drafted. Items that cross crate boundaries (e.g. M1-06, M1-08) are split or get a recorded waiver when drafted.
+Exit criteria: D-154. No due date. Decisions: D-153…D-218. Items are listed **in implementation order**; titles are a starting backlog and can be split or merged when drafted. Items that cross crate boundaries (e.g. M1-06, M1-08) are split or get a recorded waiver when drafted.
 
 | ID | Title | Epic | Deps |
 |---|---|---|---|
@@ -564,6 +569,10 @@ Exit criteria: D-154. No due date. Decisions: D-153…D-214. Items are listed **
 | M1-35 | `App — stop a failed item and ignore repeated failures` (D-205) | E1.2 | 34 |
 | M1-36 | `App — live items move on after 5 minutes` (D-206) | E1.2 | 35 |
 | M1-37 | `App — frame statistics in the journal` (D-204) | E1.2 | 36 |
+| M1-38 | `Docs — record the mpv fence-leak decisions` (D-215…D-218) | E1.0 | 37 |
+| M1-39 | `KIWI — raise egsob's open-file limit` (D-216) | E1.1 | 38 |
+| M1-40 | `CI — build patched mpv-libs RPMs` (D-217) | E1.1 | 39 |
+| M1-41 | `KIWI — patched mpv-libs in both images` (D-155, D-216, D-217) | E1.1 | 40 |
 | M1-16 | `VM — smoke checks for libmpv, yt-dlp and playback` (D-169, D-212; wave 7 with the YouTube items, D-214) | E1.5 | 37 |
 
 Epics: E1.0 Setup · E1.1 Player · E1.2 Player UI · E1.3 Keyboard · E1.4 yt-dlp · E1.5 Smoke test. `Player — play URL from command line on the TV` is dropped (D-160).
@@ -706,3 +715,4 @@ when the session ends.
 - **v23 (2026-11-29):** M1 wave 4 planning. Added D-190…D-194 (keys from Slint key events, O-18 resolved; key rules; OSD look with a centred pause icon; core playback controls; wave 4 order). D-164 and D-165 point to them; O-23 updated. §8 M1: M1-23 and M1-24 added; M1-09 split into M1-09a and M1-09b; M1-10 retitled.
 - **v24 (2026-11-29):** M1 wave 5 planning. Added D-195…D-200 (Deno as yt-dlp's JavaScript runtime, managed like yt-dlp; `egsob --update-tools` with its service and timer, O-22 resolved; self-test and rollback rule; the live resolve command; `ureq`, `sha2` and `zip`; waves 5 and 6, M1 now 7 waves). D-49 and D-168 point to them; O-23 updated. §8 M1: M1-25…M1-28 added, M1-12…M1-15 retitled and reordered, M1-13 split into M1-13a…M1-13c; M1-16 moves to wave 6.
 - **v25 (2026-12-01):** M1 wave 6a planning after the Pi playback run of 2026-11-30/12-01. Added D-201…D-214 (2 GB board; 1920×1080 output mode, 60 Hz on the Pi; mpv messages on stderr with `EGSOB_MPV_LOG`; frame-statistics lines; stop and ignore repeated failures; 5-minute live timeout; hostname `ExecCondition`; keyboard crash fixed after M1; sound and HLS stay in M1; smooth playback as an exit criterion; smoke check for the mode; player and core additions; waves 6a, 6b and 7, M1 now 9 waves). D-01, D-68, D-140, D-154, D-158, D-159, D-160, D-164, D-170, D-188 and D-200 rewritten to match; §1 says 2 GB. §6: the 4K30 risk replaced by the 1080p60 stutter, the 2 GB board and mpv's terminal use. §7: O-23 updated; O-24…O-26 added. §8 M1: M1-29…M1-37 added; M1-16 moves to wave 7.
+- **v26 (2026-12-06):** mpv fence leak found on the VM during the M1-37 check. Added D-215…D-218 (mpv 0.41.0 render-API fence leak, upstream #17217; `LimitNOFILE` stopgap; patched `mpv-libs` built by GitHub Actions and installed from a local `rpm-dir` repository; order). D-155 rewritten: `mpv-libs` from the patched build. §6: patched `mpv-libs` risk added. §8 M1: M1-38…M1-41 added.
