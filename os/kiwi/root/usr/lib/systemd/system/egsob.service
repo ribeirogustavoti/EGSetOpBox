@@ -20,6 +20,8 @@ StateDirectory=egsob
 Environment=EGSOB_UI=1
 # 1920x1080 at 60 Hz; the Bravia upscales (D-202). The VM image overrides it in a drop-in.
 Environment=SLINT_DRM_MODE=1920x1080@60
+# mpv 0.41 leaks one open file per video frame until the patched mpv-libs is in the image (D-215, D-216)
+LimitNOFILE=524288
 ExecStart=/usr/bin/egsob
 Restart=always
 RestartSec=2
