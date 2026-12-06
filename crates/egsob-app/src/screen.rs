@@ -10,16 +10,18 @@ use egsob_core::{Playback, PlaybackEvent, TEST_MEDIA_PATH, load_test_media};
 use slint::{ComponentHandle, Timer, TimerMode};
 
 use crate::autoplay::{AutoPlay, Report, Screen};
+use crate::frames::FrameLog;
 use crate::osd::{self, Osd};
 use crate::ui::{Placeholder, PlayerAction};
 
 /// How often the player is polled and the screen updated.
 const TICK: Duration = Duration::from_millis(250);
 
-/// Auto-play and the OSD, shared by the timer and the key callback.
+/// Auto-play, the OSD and the frame statistics, shared by the timer and the key callback.
 struct State {
     autoplay: AutoPlay,
     osd: Osd,
+    frames: FrameLog,
 }
 
 /// Starts auto-play of the test list on `playback`, handles the keys of `window` and shows
@@ -50,6 +52,7 @@ pub fn start(window: &Placeholder, playback: Playback) -> Timer {
     let state = Rc::new(RefCell::new(State {
         autoplay,
         osd: Osd::default(),
+        frames: FrameLog::default(),
     }));
     let keys = Rc::clone(&state);
     window.on_action(move |action| on_key(&mut keys.borrow_mut(), playback, action));
@@ -114,7 +117,8 @@ fn toggle_pause(playback: Playback) {
 }
 
 /// One tick: passes the player's events on, stops a failed item, loads the next item when
-/// due (after an error, or a live item's 5 minutes), shows the screen and the OSD.
+/// due (after an error, or a live item's 5 minutes), shows the screen and the OSD, and writes
+/// the frame statistics.
 fn step(state: &mut State, playback: Playback, window: &Placeholder) {
     let now = Instant::now();
     let autoplay = &mut state.autoplay;
@@ -138,6 +142,16 @@ fn step(state: &mut State, playback: Playback, window: &Placeholder) {
     }
     show(window, &screen);
     show_osd(window, state, playback, now);
+    log_frames(state, playback, &screen, now);
+}
+
+/// Writes the frame-statistics lines (D-204) to stderr (journald).
+fn log_frames(state: &mut State, playback: Playback, screen: &Screen, now: Instant) {
+    let showing = (*screen == Screen::Video).then(|| state.autoplay.title());
+    let reading = showing.and_then(|_| playback.frame_stats());
+    for line in state.frames.tick(now, showing, reading) {
+        eprintln!("egsob: {line}");
+    }
 }
 
 /// Sets the OSD and pause-icon properties (D-192); they only show over the video.
