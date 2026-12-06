@@ -12,6 +12,9 @@ pub const SPLASH_TIME: Duration = Duration::from_secs(3);
 /// How long an error stays on screen before the next item.
 pub const ERROR_TIME: Duration = Duration::from_secs(10);
 
+/// How long a live item plays before the next item (D-206).
+pub const LIVE_TIME: Duration = Duration::from_mins(5);
+
 /// What the TV shows.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Screen {
@@ -42,7 +45,7 @@ pub enum Report {
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum Phase {
     Loading,
-    Playing,
+    Playing { since: Instant },
     Failed { until: Instant, reason: String },
 }
 
@@ -86,7 +89,9 @@ impl AutoPlay {
     /// ignored, so the error stays [`ERROR_TIME`] from the first one (D-205).
     pub fn report(&mut self, report: Report, now: Instant) {
         match report {
-            Report::Started if self.phase == Phase::Loading => self.phase = Phase::Playing,
+            Report::Started if self.phase == Phase::Loading => {
+                self.phase = Phase::Playing { since: now };
+            }
             Report::Started => {}
             Report::Ended => self.advance(),
             Report::Failed(_) if matches!(self.phase, Phase::Failed { .. }) => {}
@@ -100,11 +105,15 @@ impl AutoPlay {
         }
     }
 
-    /// Moves to the next item once an error has been shown for [`ERROR_TIME`].
-    pub fn tick(&mut self, now: Instant) {
-        if let Phase::Failed { until, .. } = &self.phase
-            && now >= *until
-        {
+    /// Moves to the next item once an error has been shown for [`ERROR_TIME`], or once a
+    /// `live` item (no duration) has played for [`LIVE_TIME`].
+    pub fn tick(&mut self, now: Instant, live: bool) {
+        let due = match &self.phase {
+            Phase::Loading => false,
+            Phase::Playing { since } => live && now >= *since + LIVE_TIME,
+            Phase::Failed { until, .. } => now >= *until,
+        };
+        if due {
             self.advance();
         }
     }
@@ -117,8 +126,8 @@ impl AutoPlay {
                 title: self.title().to_owned(),
                 reason: reason.clone(),
             },
-            Phase::Playing if now >= self.splash_until => Screen::Video,
-            Phase::Loading | Phase::Playing => Screen::Splash,
+            Phase::Playing { .. } if now >= self.splash_until => Screen::Video,
+            Phase::Loading | Phase::Playing { .. } => Screen::Splash,
         }
     }
 
