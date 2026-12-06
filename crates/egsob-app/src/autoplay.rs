@@ -54,6 +54,7 @@ pub struct AutoPlay {
     phase: Phase,
     splash_until: Instant,
     pending: Option<String>,
+    stop: bool,
 }
 
 impl AutoPlay {
@@ -67,6 +68,7 @@ impl AutoPlay {
             phase: Phase::Loading,
             splash_until: now + SPLASH_TIME,
             pending: Some(first),
+            stop: false,
         })
     }
 
@@ -75,17 +77,25 @@ impl AutoPlay {
         self.pending.take()
     }
 
-    /// Records what the player reported at `now`.
+    /// Whether the player must be stopped now, once: after an item's first failure (D-205).
+    pub fn take_stop(&mut self) -> bool {
+        std::mem::take(&mut self.stop)
+    }
+
+    /// Records what the player reported at `now`. Failures reported while the error shows are
+    /// ignored, so the error stays [`ERROR_TIME`] from the first one (D-205).
     pub fn report(&mut self, report: Report, now: Instant) {
         match report {
             Report::Started if self.phase == Phase::Loading => self.phase = Phase::Playing,
             Report::Started => {}
             Report::Ended => self.advance(),
+            Report::Failed(_) if matches!(self.phase, Phase::Failed { .. }) => {}
             Report::Failed(reason) => {
                 self.phase = Phase::Failed {
                     until: now + ERROR_TIME,
                     reason,
                 };
+                self.stop = true;
             }
         }
     }
@@ -137,6 +147,7 @@ impl AutoPlay {
     fn load_current(&mut self) {
         self.phase = Phase::Loading;
         self.pending = Some(self.items[self.index].url.clone());
+        self.stop = false;
     }
 }
 
