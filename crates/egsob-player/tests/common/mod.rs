@@ -18,6 +18,7 @@ pub fn headless() -> Player {
     let config = PlayerConfig {
         video_output: "null".to_owned(),
         audio_output: "null".to_owned(),
+        log_level: "warn".to_owned(),
     };
     match Player::new(&config) {
         Ok(player) => player,

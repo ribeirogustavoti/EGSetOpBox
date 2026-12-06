@@ -22,22 +22,37 @@ const LUA_SCRIPT_OPTIONS: [&str; 11] = [
     "load-context-menu",
 ];
 
-/// Output drivers for a new player (mpv `vo` and `ao`).
+/// mpv options that write mpv's own messages to stderr (the journal) without reading the
+/// terminal or printing the status line (Chat Master D-203).
+const MESSAGE_OPTIONS: [(&str, &str); 5] = [
+    ("terminal", "yes"),
+    ("input-terminal", "no"),
+    ("quiet", "yes"),
+    ("msg-color", "no"),
+    ("msg-module", "yes"),
+];
+
+/// Output drivers and message level for a new player (mpv `vo`, `ao` and `msg-level`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PlayerConfig {
     /// mpv `vo` value, e.g. `libmpv` or `null`.
     pub video_output: String,
     /// mpv `ao` value, e.g. `alsa` or `null`.
     pub audio_output: String,
+    /// Lowest level of mpv's messages written to stderr: `no`, `fatal`, `error`, `warn`,
+    /// `info`, `status`, `v`, `debug` or `trace`.
+    pub log_level: String,
 }
 
 impl PlayerConfig {
-    /// Outputs for the TV: video drawn by the UI (`vo=libmpv`), audio to ALSA (`ao=alsa`).
+    /// Outputs for the TV: video drawn by the UI (`vo=libmpv`), audio to ALSA (`ao=alsa`),
+    /// and mpv's warnings and errors on stderr (`warn`).
     #[must_use]
     pub fn tv() -> Self {
         Self {
             video_output: "libmpv".to_owned(),
             audio_output: "alsa".to_owned(),
+            log_level: "warn".to_owned(),
         }
     }
 }
@@ -48,12 +63,14 @@ pub struct Player {
 }
 
 impl Player {
-    /// Creates a player with the outputs of `config`.
+    /// Creates a player with the outputs and message level of `config`.
     ///
     /// # Errors
     ///
-    /// [`PlayerError::Init`] when libmpv cannot be created or rejects an option.
+    /// [`PlayerError::Init`] when libmpv cannot be created or rejects an option, e.g. an
+    /// unknown `log_level`.
     pub fn new(config: &PlayerConfig) -> Result<Self, PlayerError> {
+        let msg_level = format!("all={}", config.log_level);
         let mpv = Mpv::with_initializer(|init| {
             init.set_option("vo", config.video_output.as_str())?;
             init.set_option("ao", config.audio_output.as_str())?;
@@ -61,6 +78,10 @@ impl Player {
             for script in LUA_SCRIPT_OPTIONS {
                 init.set_option(script, "no")?;
             }
+            for (name, value) in MESSAGE_OPTIONS {
+                init.set_option(name, value)?;
+            }
+            init.set_option("msg-level", msg_level.as_str())?;
             Ok(())
         })
         .map_err(PlayerError::Init)?;
