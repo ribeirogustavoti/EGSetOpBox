@@ -1,14 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! Pause, seek, position, duration, stop and frame statistics through core (TV player,
-//! nothing loaded).
+//! Pause, seek, position, duration, live state, stop and frame statistics through core (TV
+//! player, nothing loaded).
 
 use egsob_core::Playback;
 
 #[test]
-fn nothing_loaded_has_no_position_or_duration() {
+fn nothing_loaded_has_no_position_or_duration_and_is_not_live() {
     let playback = Playback::start().unwrap();
     assert_eq!(playback.position(), None);
     assert_eq!(playback.duration(), None);
+    assert!(!playback.is_live());
 }
 
 #[test]
