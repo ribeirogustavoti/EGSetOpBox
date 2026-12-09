@@ -38,6 +38,11 @@ echo 'egsob' > /etc/hostname
 systemctl mask systemd-repart.service
 
 #--------------------------------------
+# No dnf on the box: packages come only with the image (D-219, D-225)
+#--------------------------------------
+systemctl mask dnf-makecache.timer
+
+#--------------------------------------
 # Accounts (D-104): root locked, admin created by initial-setup
 #--------------------------------------
 passwd -d root
