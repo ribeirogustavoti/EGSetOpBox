@@ -8,4 +8,6 @@ After=network-online.target
 [Service]
 Type=oneshot
 User=egsob
+# Creates /var/lib/egsob when egsob.service has not run yet (D-226)
+StateDirectory=egsob
 ExecStart=/usr/bin/egsob --update-tools
