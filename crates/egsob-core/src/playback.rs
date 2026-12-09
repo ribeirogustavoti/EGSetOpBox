@@ -127,10 +127,17 @@ impl Playback {
         self.player.time_pos()
     }
 
-    /// Duration in seconds; `None` for live streams or when nothing is loaded.
+    /// Duration in seconds; `None` when nothing is loaded or mpv does not know it. Live
+    /// streams can have one too: tell them with [`Playback::is_live`].
     #[must_use]
     pub fn duration(self) -> Option<f64> {
         self.player.duration()
+    }
+
+    /// Whether the current item is a live stream, in which mpv cannot seek (Chat Master D-239).
+    #[must_use]
+    pub fn is_live(self) -> bool {
+        self.player.is_live()
     }
 
     /// Stops playback and clears the current item.
