@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! The live stream URL of a video channel, with yt-dlp and Deno (Chat Master D-168, D-198).
+//! The live stream URLs of a video channel, with yt-dlp and Deno (Chat Master D-168, D-198,
+//! D-231).
 
 use std::path::Path;
 use std::time::Duration;
@@ -7,8 +8,19 @@ use std::time::Duration;
 use crate::error::ResolverError;
 use crate::process::run_with_timeout;
 
-/// yt-dlp format: H.264 up to 1080p in one stream, else the best single stream (D-168).
-pub const LIVE_FORMAT: &str = "b[vcodec^=avc1][height<=1080]/b";
+/// yt-dlp format: H.264 video up to 1080p with the best audio, as two streams or one, else the
+/// best video with the best audio (D-231).
+pub const LIVE_FORMAT: &str =
+    "bv*[vcodec^=avc1][height<=1080]+ba/b[vcodec^=avc1][height<=1080]/bv*+ba/b";
+
+/// The URLs of a live stream: the video, and the audio when it is a separate stream.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LiveStream {
+    /// The video stream, with the audio when `audio` is `None`.
+    pub video: String,
+    /// The separate audio stream, if any.
+    pub audio: Option<String>,
+}
 
 /// The page of a channel's live stream, e.g. `@euronewspt` → `https://www.youtube.com/@euronewspt/live`.
 #[must_use]
@@ -16,8 +28,9 @@ pub fn live_page_url(handle: &str) -> String {
     format!("https://www.youtube.com/{handle}/live")
 }
 
-/// Resolves the live stream of channel `handle` to a URL that mpv can play, running
-/// `yt_dlp` with `deno` as its JavaScript runtime, for at most `timeout`.
+/// Resolves the live stream of channel `handle` to URLs that mpv can play, running
+/// `yt_dlp` with `deno` as its JavaScript runtime, for at most `timeout`. yt-dlp prints the
+/// video URL first and the separate audio URL, if any, on the next line.
 ///
 /// # Errors
 ///
@@ -28,7 +41,7 @@ pub fn resolve_live(
     deno: &Path,
     handle: &str,
     timeout: Duration,
-) -> Result<String, ResolverError> {
+) -> Result<LiveStream, ResolverError> {
     let runtime = format!("deno:{}", deno.display());
     let page = live_page_url(handle);
     let args = [
@@ -41,13 +54,16 @@ pub fn resolve_live(
         page.as_str(),
     ];
     let output = run_with_timeout(yt_dlp, &args, timeout)?;
-    output
+    let mut urls = output
         .lines()
         .map(str::trim)
-        .find(|line| !line.is_empty())
-        .map(str::to_owned)
-        .ok_or_else(|| ResolverError::Tool {
-            command: "yt-dlp".to_owned(),
-            message: format!("no stream URL for {handle}"),
-        })
+        .filter(|line| !line.is_empty());
+    let video = urls.next().ok_or_else(|| ResolverError::Tool {
+        command: "yt-dlp".to_owned(),
+        message: format!("no stream URL for {handle}"),
+    })?;
+    Ok(LiveStream {
+        video: video.to_owned(),
+        audio: urls.next().map(str::to_owned),
+    })
 }
