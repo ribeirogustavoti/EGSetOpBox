@@ -6,6 +6,7 @@ use std::time::Duration;
 
 mod autoplay;
 mod frames;
+mod loader;
 mod osd;
 mod screen;
 mod tools;
