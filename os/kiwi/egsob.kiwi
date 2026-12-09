@@ -82,6 +82,7 @@
 		<ignore name="kernel-*debug*"/>
 		<ignore name="initial-setup-gui"/>
 		<ignore name="plymouth"/>
+		<ignore name="pipewire-alsa"/>
 		<package name="kernel"/>
 		<package name="kernel-modules"/>
 		<package name="kernel-modules-extra"/>
