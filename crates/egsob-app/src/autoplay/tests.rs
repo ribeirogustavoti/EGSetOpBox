@@ -3,7 +3,7 @@
 
 use std::time::{Duration, Instant};
 
-use egsob_core::TestItem;
+use egsob_core::{TestItem, TestSource};
 
 use super::{AutoPlay, ERROR_TIME, LIVE_TIME, Report, SPLASH_TIME, Screen};
 
@@ -12,9 +12,13 @@ fn items() -> Vec<TestItem> {
         .iter()
         .map(|name| TestItem {
             title: format!("Title {name}"),
-            url: format!("/srv/{name}.mp4"),
+            source: TestSource::Url(format!("/srv/{name}.mp4")),
         })
         .collect()
+}
+
+fn url(path: &str) -> TestSource {
+    TestSource::Url(path.to_owned())
 }
 
 #[test]
@@ -25,7 +29,7 @@ fn an_empty_list_has_no_auto_play() {
 #[test]
 fn loads_the_first_item_once() {
     let mut autoplay = AutoPlay::new(items(), Instant::now()).unwrap();
-    assert_eq!(autoplay.take_load().as_deref(), Some("/srv/a.mp4"));
+    assert_eq!(autoplay.take_load(), Some(url("/srv/a.mp4")));
     assert_eq!(autoplay.take_load(), None);
 }
 
@@ -53,7 +57,7 @@ fn an_ended_item_is_followed_by_the_next_and_the_last_by_the_first() {
     for expected in ["/srv/b.mp4", "/srv/c.mp4", "/srv/a.mp4"] {
         autoplay.report(Report::Started, start);
         autoplay.report(Report::Ended, start);
-        assert_eq!(autoplay.take_load().as_deref(), Some(expected));
+        assert_eq!(autoplay.take_load(), Some(url(expected)));
         assert_eq!(autoplay.screen(start + SPLASH_TIME), Screen::Splash);
     }
 }
@@ -72,7 +76,7 @@ fn an_error_shows_for_ten_seconds_then_the_next_item_loads() {
     assert_eq!(autoplay.screen(start + ERROR_TIME), error);
     assert_eq!(autoplay.take_load(), None);
     autoplay.tick(start + ERROR_TIME, false);
-    assert_eq!(autoplay.take_load().as_deref(), Some("/srv/b.mp4"));
+    assert_eq!(autoplay.take_load(), Some(url("/srv/b.mp4")));
     assert_eq!(autoplay.screen(start + ERROR_TIME), Screen::Splash);
 }
 
@@ -82,11 +86,11 @@ fn next_and_previous_move_on_any_screen_and_wrap() {
     let mut autoplay = AutoPlay::new(items(), start).unwrap();
     autoplay.take_load();
     autoplay.previous();
-    assert_eq!(autoplay.take_load().as_deref(), Some("/srv/c.mp4"));
+    assert_eq!(autoplay.take_load(), Some(url("/srv/c.mp4")));
     assert_eq!(autoplay.title(), "Title c");
     autoplay.report(Report::Failed("loading failed".to_owned()), start);
     autoplay.next();
-    assert_eq!(autoplay.take_load().as_deref(), Some("/srv/a.mp4"));
+    assert_eq!(autoplay.take_load(), Some(url("/srv/a.mp4")));
     assert_eq!(autoplay.screen(start + SPLASH_TIME), Screen::Splash);
 }
 
@@ -108,7 +112,7 @@ fn repeated_failures_keep_the_first_error_time() {
         }
     );
     autoplay.tick(start + ERROR_TIME, false);
-    assert_eq!(autoplay.take_load().as_deref(), Some("/srv/b.mp4"));
+    assert_eq!(autoplay.take_load(), Some(url("/srv/b.mp4")));
 }
 
 #[test]
@@ -131,7 +135,7 @@ fn moving_on_cancels_a_pending_stop() {
     autoplay.report(Report::Failed("first".to_owned()), start);
     autoplay.next();
     assert!(!autoplay.take_stop());
-    assert_eq!(autoplay.take_load().as_deref(), Some("/srv/b.mp4"));
+    assert_eq!(autoplay.take_load(), Some(url("/srv/b.mp4")));
 }
 
 #[test]
@@ -143,7 +147,7 @@ fn a_live_item_moves_on_after_five_minutes() {
     autoplay.tick(start + Duration::from_secs(299), true);
     assert_eq!(autoplay.take_load(), None);
     autoplay.tick(start + LIVE_TIME, true);
-    assert_eq!(autoplay.take_load().as_deref(), Some("/srv/b.mp4"));
+    assert_eq!(autoplay.take_load(), Some(url("/srv/b.mp4")));
 }
 
 #[test]
@@ -167,5 +171,5 @@ fn the_live_time_counts_from_the_start_of_the_item() {
     autoplay.tick(start + LIVE_TIME, true);
     assert_eq!(autoplay.take_load(), None);
     autoplay.tick(started + LIVE_TIME, true);
-    assert_eq!(autoplay.take_load().as_deref(), Some("/srv/b.mp4"));
+    assert_eq!(autoplay.take_load(), Some(url("/srv/b.mp4")));
 }

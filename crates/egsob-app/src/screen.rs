@@ -6,7 +6,7 @@ use std::path::Path;
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
-use egsob_core::{Playback, PlaybackEvent, TEST_MEDIA_PATH, load_test_media};
+use egsob_core::{Playback, PlaybackEvent, TEST_MEDIA_PATH, TestSource, load_test_media};
 use slint::{ComponentHandle, Timer, TimerMode};
 
 use crate::autoplay::{AutoPlay, Report, Screen};
@@ -135,10 +135,10 @@ fn step(state: &mut State, playback: Playback, window: &Placeholder) {
         eprintln!("egsob: stop: {error}");
     }
     autoplay.tick(now, playback.duration().is_none());
-    if let Some(url) = autoplay.take_load()
-        && let Err(error) = playback.load(&url)
+    if let Some(source) = autoplay.take_load()
+        && let Err(reason) = load(playback, source)
     {
-        autoplay.report(Report::Failed(error.to_string()), now);
+        autoplay.report(Report::Failed(reason), now);
     }
     let screen = autoplay.screen(now);
     if screen != Screen::Video {
@@ -147,6 +147,15 @@ fn step(state: &mut State, playback: Playback, window: &Placeholder) {
     show(window, &screen);
     show_osd(window, state, playback, now);
     log_frames(state, playback, &screen, now);
+}
+
+/// Gives the player an item's source; the reason when it cannot start. [`TestSource::YouTube`]
+/// items are not played yet.
+fn load(playback: Playback, source: TestSource) -> Result<(), String> {
+    match source {
+        TestSource::Url(url) => playback.load(&url).map_err(|error| error.to_string()),
+        TestSource::YouTube(_) => Err("YouTube items are not played yet".to_owned()),
+    }
 }
 
 /// Writes the frame-statistics lines (D-204) to stderr (journald).

@@ -4,7 +4,7 @@
 
 use std::time::{Duration, Instant};
 
-use egsob_core::TestItem;
+use egsob_core::{TestItem, TestSource};
 
 /// Shortest time the splash stays at start.
 pub const SPLASH_TIME: Duration = Duration::from_secs(3);
@@ -56,7 +56,7 @@ pub struct AutoPlay {
     index: usize,
     phase: Phase,
     splash_until: Instant,
-    pending: Option<String>,
+    pending: Option<TestSource>,
     stop: bool,
 }
 
@@ -64,7 +64,7 @@ impl AutoPlay {
     /// Starts with the first item at `now`; `None` when `items` is empty.
     #[must_use]
     pub fn new(items: Vec<TestItem>, now: Instant) -> Option<Self> {
-        let first = items.first()?.url.clone();
+        let first = items.first()?.source.clone();
         Some(Self {
             items,
             index: 0,
@@ -75,8 +75,8 @@ impl AutoPlay {
         })
     }
 
-    /// The URL to give the player now, once; `None` when nothing is to be loaded.
-    pub fn take_load(&mut self) -> Option<String> {
+    /// The source to give the player now, once; `None` when nothing is to be loaded.
+    pub fn take_load(&mut self) -> Option<TestSource> {
         self.pending.take()
     }
 
@@ -155,7 +155,7 @@ impl AutoPlay {
 
     fn load_current(&mut self) {
         self.phase = Phase::Loading;
-        self.pending = Some(self.items[self.index].url.clone());
+        self.pending = Some(self.items[self.index].source.clone());
         self.stop = false;
     }
 }

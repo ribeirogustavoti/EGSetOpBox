@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! The M1 test list in `/etc/egsob/test-media.toml` (Chat Master D-161, D-186).
+//! The M1 test list in `/etc/egsob/test-media.toml` (Chat Master D-161, D-186, D-233).
 
 use std::fs;
 use std::path::Path;
@@ -11,21 +11,39 @@ use crate::error::CoreError;
 /// Where the image installs the test list.
 pub const TEST_MEDIA_PATH: &str = "/etc/egsob/test-media.toml";
 
+/// Where an item's stream comes from.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum TestSource {
+    /// A file path, or an HTTP or HLS URL, given to the player as it is.
+    Url(String),
+    /// The live stream of a video channel, by its handle (e.g. `@euronewspt`), resolved each time
+    /// it plays.
+    YouTube(String),
+}
+
 /// One entry of the test list.
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
-#[serde(deny_unknown_fields)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TestItem {
     /// Title shown on screen.
     pub title: String,
-    /// File path, or HTTP or HLS URL, given to the player.
-    pub url: String,
+    /// What the player plays.
+    pub source: TestSource,
+}
+
+/// One `[[item]]` table as written: a title and exactly one of `url` and `youtube`.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ItemTable {
+    title: String,
+    url: Option<String>,
+    youtube: Option<String>,
 }
 
 /// The file's layout: a list of `[[item]]` tables.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct TestMediaFile {
-    item: Vec<TestItem>,
+    item: Vec<ItemTable>,
 }
 
 /// Reads and parses the test list at `path`.
@@ -42,11 +60,30 @@ pub fn load_test_media(path: &Path) -> Result<Vec<TestItem>, CoreError> {
 ///
 /// # Errors
 ///
-/// When `text` is not a test list (invalid TOML, a missing or unknown field), or lists no item.
+/// When `text` is not a test list (invalid TOML, a missing or unknown field, an item with both
+/// or neither of `url` and `youtube`), or lists no item.
 pub fn parse_test_media(text: &str) -> Result<Vec<TestItem>, CoreError> {
     let file: TestMediaFile = toml::from_str(text).map_err(CoreError::service)?;
     if file.item.is_empty() {
         return Err(CoreError::message("the test list has no item"));
     }
-    Ok(file.item)
+    file.item.into_iter().map(test_item).collect()
+}
+
+/// Turns a table into an item; it must give exactly one of `url` and `youtube`.
+fn test_item(table: ItemTable) -> Result<TestItem, CoreError> {
+    let source = match (table.url, table.youtube) {
+        (Some(url), None) => TestSource::Url(url),
+        (None, Some(handle)) => TestSource::YouTube(handle),
+        _ => {
+            return Err(CoreError::message(&format!(
+                "test item \"{}\": give exactly one of url and youtube",
+                table.title
+            )));
+        }
+    };
+    Ok(TestItem {
+        title: table.title,
+        source,
+    })
 }
