@@ -97,6 +97,27 @@ if [[ "${profiles}" == *"Pi"* ]]; then
 fi
 
 #--------------------------------------
+# Sound: ALSA's default device is the HDMI output, not PipeWire, which does
+# not run for egsob's session (D-67, D-222). /etc/asound.conf is read after
+# /etc/alsa/conf.d, so pcm.!default replaces any default set there.
+#--------------------------------------
+if [[ "${profiles}" == *"Pi"* ]]; then
+	# The TV on HDMI 0, by card name: card numbers change between boots, and
+	# the hdmi: device converts to the IEC958 frames vc4-hdmi needs
+	cat > /etc/asound.conf << 'EOF'
+pcm.!default "hdmi:CARD=vc4hdmi0,DEV=0"
+ctl.!default { type hw card vc4hdmi0 }
+EOF
+fi
+if [[ "${profiles}" == *"VM"* ]]; then
+	# The VM's only sound card
+	cat > /etc/asound.conf << 'EOF'
+pcm.!default { type plug slave.pcm "hw:0,0" }
+ctl.!default { type hw card 0 }
+EOF
+fi
+
+#--------------------------------------
 # VM: CEC emulation for the smoke test (D-107, D-134)
 #--------------------------------------
 if [[ "${profiles}" == *"VM"* ]]; then
