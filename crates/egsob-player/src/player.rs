@@ -57,7 +57,8 @@ impl PlayerConfig {
     }
 }
 
-/// A libmpv player that always decodes in software (`hwdec=no`).
+/// A libmpv player that always decodes in software (`hwdec=no`) and renders with mpv's `fast`
+/// profile (Chat Master D-158, D-228).
 pub struct Player {
     mpv: Mpv,
 }
@@ -72,6 +73,8 @@ impl Player {
     pub fn new(config: &PlayerConfig) -> Result<Self, PlayerError> {
         let msg_level = format!("all={}", config.log_level);
         let mpv = Mpv::with_initializer(|init| {
+            // First, so that the options below override the profile's values
+            init.set_option("profile", "fast")?;
             init.set_option("vo", config.video_output.as_str())?;
             init.set_option("ao", config.audio_output.as_str())?;
             init.set_option("hwdec", "no")?;
