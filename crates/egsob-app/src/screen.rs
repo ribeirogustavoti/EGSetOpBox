@@ -6,20 +6,23 @@ use std::path::Path;
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
-use egsob_core::{Playback, PlaybackEvent, TEST_MEDIA_PATH, TestSource, load_test_media};
+use egsob_core::{Playback, PlaybackEvent, TEST_MEDIA_PATH, load_test_media};
 use slint::{ComponentHandle, Timer, TimerMode};
 
 use crate::autoplay::{AutoPlay, Report, Screen};
 use crate::frames::FrameLog;
+use crate::loader::Loader;
 use crate::osd::{self, Osd};
 use crate::ui::{Placeholder, PlayerAction};
 
 /// How often the player is polled and the screen updated.
 const TICK: Duration = Duration::from_millis(250);
 
-/// Auto-play, the OSD and the frame statistics, shared by the timer and the key callback.
+/// Auto-play, the loader, the OSD and the frame statistics, shared by the timer and the key
+/// callback.
 struct State {
     autoplay: AutoPlay,
+    loader: Loader,
     osd: Osd,
     frames: FrameLog,
 }
@@ -51,6 +54,7 @@ pub fn start(window: &Placeholder, playback: Playback) -> Timer {
     };
     let state = Rc::new(RefCell::new(State {
         autoplay,
+        loader: Loader::default(),
         osd: Osd::default(),
         frames: FrameLog::default(),
     }));
@@ -116,9 +120,9 @@ fn toggle_pause(playback: Playback) {
     }
 }
 
-/// One tick: passes the player's events on, stops a failed item, loads the next item when
-/// due (after an error, or a live item's 5 minutes), shows the screen and the OSD, and writes
-/// the frame statistics.
+/// One tick: passes the player's events on, stops a failed item, starts the next item when
+/// due (after an error, or a live item's 5 minutes), loads a resolved live stream, shows the
+/// screen and the OSD, and writes the frame statistics.
 fn step(state: &mut State, playback: Playback, window: &Placeholder) {
     let now = Instant::now();
     let autoplay = &mut state.autoplay;
@@ -136,8 +140,11 @@ fn step(state: &mut State, playback: Playback, window: &Placeholder) {
     }
     autoplay.tick(now, playback.duration().is_none());
     if let Some(source) = autoplay.take_load()
-        && let Err(reason) = load(playback, source)
+        && let Err(reason) = state.loader.start(source, playback)
     {
+        autoplay.report(Report::Failed(reason), now);
+    }
+    if let Err(reason) = state.loader.poll(playback) {
         autoplay.report(Report::Failed(reason), now);
     }
     let screen = autoplay.screen(now);
@@ -147,15 +154,6 @@ fn step(state: &mut State, playback: Playback, window: &Placeholder) {
     show(window, &screen);
     show_osd(window, state, playback, now);
     log_frames(state, playback, &screen, now);
-}
-
-/// Gives the player an item's source; the reason when it cannot start. [`TestSource::YouTube`]
-/// items are not played yet.
-fn load(playback: Playback, source: TestSource) -> Result<(), String> {
-    match source {
-        TestSource::Url(url) => playback.load(&url).map_err(|error| error.to_string()),
-        TestSource::YouTube(_) => Err("YouTube items are not played yet".to_owned()),
-    }
 }
 
 /// Writes the frame-statistics lines (D-204) to stderr (journald).
