@@ -97,6 +97,21 @@ impl Player {
     ///
     /// [`PlayerError::Command`] when libmpv rejects the command.
     pub fn load(&self, url: &str) -> Result<(), PlayerError> {
+        self.load_with_audio(url, None)
+    }
+
+    /// Starts playing `url` with the separate audio stream `audio`, if given, as an external
+    /// audio track, replacing the current item. A previous item's audio is never kept
+    /// (Chat Master D-232).
+    ///
+    /// # Errors
+    ///
+    /// [`PlayerError::Command`] when libmpv rejects a command.
+    pub fn load_with_audio(&self, url: &str, audio: Option<&str>) -> Result<(), PlayerError> {
+        self.command("change-list", &["audio-files", "clr", ""])?;
+        if let Some(audio) = audio {
+            self.command("change-list", &["audio-files", "append", audio])?;
+        }
         self.command("loadfile", &[url])
     }
 

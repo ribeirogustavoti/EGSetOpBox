@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! Time, duration, pause state and track list against real libmpv (headless).
+//! Time, duration, pause state and track list against real libmpv (headless), with and
+//! without a separate audio stream.
 
 mod common;
 
@@ -41,6 +42,32 @@ fn lists_the_audio_track_and_skips_video() {
     assert_eq!(tracks.len(), 1);
     assert_eq!(tracks[0].kind, TrackKind::Audio);
     assert!(tracks[0].selected);
+
+    player.load(common::TEST_VIDEO).unwrap();
+    let tracks = common::wait_for(|| player.tracks().ok().filter(Vec::is_empty));
+    assert_eq!(tracks, Vec::<Track>::new());
+}
+
+#[test]
+fn plays_a_separate_audio_stream_as_an_audio_track() {
+    let player = common::headless();
+    player
+        .load_with_audio(common::TEST_VIDEO, Some(common::TEST_AUDIO))
+        .unwrap();
+    let tracks = common::wait_for(|| player.tracks().ok().filter(|list| !list.is_empty()));
+    assert_eq!(tracks.len(), 1);
+    assert_eq!(tracks[0].kind, TrackKind::Audio);
+    assert!(tracks[0].selected);
+}
+
+#[test]
+fn a_new_item_drops_the_previous_audio_stream() {
+    let player = common::headless();
+    player
+        .load_with_audio(common::TEST_VIDEO, Some(common::TEST_AUDIO))
+        .unwrap();
+    let tracks = common::wait_for(|| player.tracks().ok().filter(|list| !list.is_empty()));
+    assert_eq!(tracks.len(), 1);
 
     player.load(common::TEST_VIDEO).unwrap();
     let tracks = common::wait_for(|| player.tracks().ok().filter(Vec::is_empty));
