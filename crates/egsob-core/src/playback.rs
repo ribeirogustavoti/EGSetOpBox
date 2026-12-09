@@ -4,6 +4,7 @@
 use egsob_player::{Player, PlayerConfig, PlayerEvent, VideoRenderer};
 
 use crate::error::CoreError;
+use crate::live::Stream;
 
 /// Environment variable with the lowest level of mpv's messages written to the journal
 /// (Chat Master D-203).
@@ -67,6 +68,18 @@ impl Playback {
     /// When libmpv rejects the command.
     pub fn load(self, url: &str) -> Result<(), CoreError> {
         self.player.load(url).map_err(CoreError::service)
+    }
+
+    /// Starts playing a resolved live `stream`, with its separate audio when it has one,
+    /// replacing the current item (Chat Master D-232, D-234).
+    ///
+    /// # Errors
+    ///
+    /// When libmpv rejects the command.
+    pub fn load_stream(self, stream: &Stream) -> Result<(), CoreError> {
+        self.player
+            .load_with_audio(&stream.video, stream.audio.as_deref())
+            .map_err(CoreError::service)
     }
 
     /// Returns the next playback event without waiting, or `None` when there is none.
