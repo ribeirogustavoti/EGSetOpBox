@@ -151,6 +151,13 @@ impl Player {
         self.mpv.get_property("duration").ok()
     }
 
+    /// Whether the current item is a live stream: mpv has loaded it and cannot seek in it
+    /// (Chat Master D-239). `false` while nothing is loaded or mpv does not know yet.
+    #[must_use]
+    pub fn is_live(&self) -> bool {
+        self.mpv.get_property::<bool>("seekable") == Ok(false)
+    }
+
     /// Whether playback is paused.
     ///
     /// # Errors
