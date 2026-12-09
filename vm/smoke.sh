@@ -3,7 +3,7 @@
 #
 # VM smoke test against the libvirt VM "egsob" (Chat Master D-51, D-134).
 # Run on the laptop (image host), as a member of the libvirt group, from the
-# copied repository files:
+# copied repository files (M1 checks: Chat Master D-169, D-212, D-237):
 #   vm/smoke.sh
 # Needs the VM from docs/vm-libvirt.md with initial-setup done. Starts the VM
 # if it is off, runs the checks (no screenshot: QEMU cannot capture the 3D
@@ -18,6 +18,7 @@ domain="${EGSOB_VM:-egsob}"
 virsh=(virsh -c qemu:///system)
 out="${XDG_CACHE_HOME:-${HOME}/.cache}/egsob/smoke/$(date -u +%Y%m%dT%H%M%SZ)"
 keys=(up down left right select)
+first_item="Big Buck Bunny (H.264 1080p file)"
 failures=0
 ip=""
 
@@ -89,6 +90,48 @@ check_cec() {
 	if ((pressed >= ${#keys[@]})); then result cec-keys yes; else result cec-keys no; fi
 }
 
+check_mpv() {
+	local package
+	package="$(vm_ssh rpm -q mpv-libs 2>&1 || true)"
+	echo "mpv-libs: ${package}"
+	if [[ "${package}" == mpv-libs-* ]]; then result mpv-libs yes; else result mpv-libs no; fi
+}
+
+# Runs "$@" in the VM every 5 s until it succeeds, for at most $1 seconds.
+vm_wait() {
+	local timeout="$1" waited=0
+	shift
+	until vm_ssh "$@" > /dev/null 2>&1; do
+		((waited += 5))
+		((waited < timeout)) || return 1
+		sleep 5
+	done
+}
+
+check_tools() {
+	local timer
+	timer="$(vm_ssh systemctl is-active egsob-tools-update.timer 2>&1 || true)"
+	echo "egsob-tools-update.timer: ${timer}"
+	# The first update runs 2 min after boot (OnBootSec=2min).
+	if [[ "${timer}" == "active" ]] && vm_wait 300 test -x /var/lib/egsob/yt-dlp/yt-dlp; then
+		result yt-dlp yes
+	else
+		result yt-dlp no
+	fi
+}
+
+# Passes when egsob's journal lines of this boot (tag egsob) have the line $2 within 180 s.
+check_journal() {
+	local name="$1" line="$2"
+	if vm_wait 180 "journalctl -b -t egsob --no-pager | grep -qF '${line}'"; then
+		echo "journal has: ${line}"
+		result "${name}" yes
+	else
+		echo "journal lacks: ${line}"
+		result "${name}" no
+	fi
+}
+
 collect() {
 	vm_ssh journalctl -b --no-pager > "${out}/journal.txt" 2>&1 || true
 	vm_ssh journalctl -b -u egsob --no-pager > "${out}/journal-egsob.txt" 2>&1 || true
@@ -100,6 +143,10 @@ main() {
 	check_version
 	check_service
 	check_cec
+	check_mpv
+	check_tools
+	check_journal playing "egsob: playing: ${first_item}"
+	check_journal mode "Rendering at 1920x1080"
 	collect
 	echo "Failures: ${failures}"
 	((failures == 0))
