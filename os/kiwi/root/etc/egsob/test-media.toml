@@ -1,7 +1,9 @@
 # SPDX-License-Identifier: GPL-3.0-only
-# Test media for M1 auto-play (Chat Master D-160, D-162, D-186).
+# Test media for M1 auto-play (Chat Master D-160, D-162, D-186, D-233).
 # Played in this order after the splash. Each [[item]] needs a title (shown on
-# screen) and a url (a file path, or an HTTP or HLS URL). Other fields are rejected.
+# screen) and exactly one of url (a file path, or an HTTP or HLS URL) and youtube
+# (a channel handle whose live stream is resolved when it plays, D-233). Other
+# fields are rejected.
 
 [[item]]
 title = "Big Buck Bunny (H.264 1080p file)"
@@ -14,3 +16,7 @@ url = "https://ireplay.tv/test/blender.m3u8"
 [[item]]
 title = "Big Buck Bunny (local file)"
 url = "/srv/egsob-media/bbb_sunflower_1080p_30fps_normal.mp4"
+
+[[item]]
+title = "Euronews em Português (YouTube live)"
+youtube = "@euronewspt"

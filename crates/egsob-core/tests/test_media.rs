@@ -9,7 +9,7 @@ use egsob_core::{TestItem, TestSource, load_test_media, parse_test_media};
 const SHIPPED: &str = include_str!("../../../os/kiwi/root/etc/egsob/test-media.toml");
 
 #[test]
-fn the_shipped_list_has_the_three_test_items_in_order() {
+fn the_shipped_list_has_the_four_test_items_in_order() {
     let items = parse_test_media(SHIPPED).unwrap();
     let sources: Vec<&TestSource> = items.iter().map(|item| &item.source).collect();
     assert_eq!(
@@ -21,6 +21,7 @@ fn the_shipped_list_has_the_three_test_items_in_order() {
             ),
             &TestSource::Url("https://ireplay.tv/test/blender.m3u8".to_owned()),
             &TestSource::Url("/srv/egsob-media/bbb_sunflower_1080p_30fps_normal.mp4".to_owned()),
+            &TestSource::YouTube("@euronewspt".to_owned()),
         ]
     );
     assert!(items.iter().all(|item| !item.title.is_empty()));
