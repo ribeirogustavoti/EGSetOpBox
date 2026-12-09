@@ -2,11 +2,13 @@
 //! Core: services, navigation state and event bus.
 
 mod error;
+mod live;
 mod playback;
 mod test_media;
 mod tools;
 
 pub use error::CoreError;
+pub use live::{LiveResolve, Stream};
 pub use playback::{FrameStats, Playback, PlaybackEvent, VideoSurface};
 pub use test_media::{TEST_MEDIA_PATH, TestItem, TestSource, load_test_media, parse_test_media};
 pub use tools::{STATE_DIR, ToolReport, update_tools};
