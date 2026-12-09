@@ -100,9 +100,9 @@ fn seek_seconds(action: PlayerAction) -> Option<f64> {
     }
 }
 
-/// Seeks by `seconds` in an item with a duration; live streams are not seeked (D-165).
+/// Seeks by `seconds` in an item with a duration; live streams are not seeked (D-165, D-239).
 fn seek(playback: Playback, seconds: f64) {
-    if playback.duration().is_none() {
+    if playback.is_live() || playback.duration().is_none() {
         return;
     }
     if let Err(error) = playback.seek_relative(seconds) {
@@ -138,7 +138,7 @@ fn step(state: &mut State, playback: Playback, window: &Placeholder) {
     {
         eprintln!("egsob: stop: {error}");
     }
-    autoplay.tick(now, playback.duration().is_none());
+    autoplay.tick(now, playback.is_live());
     if let Some(source) = autoplay.take_load()
         && let Err(reason) = state.loader.start(source, playback)
     {
@@ -165,14 +165,16 @@ fn log_frames(state: &mut State, playback: Playback, screen: &Screen, now: Insta
     }
 }
 
-/// Sets the OSD and pause-icon properties (D-192); they only show over the video.
+/// Sets the OSD and pause-icon properties (D-192); they only show over the video. A live
+/// stream shows LIVE even when mpv gives it a duration (D-239).
 fn show_osd(window: &Placeholder, state: &State, playback: Playback, now: Instant) {
     let visible = state.osd.is_visible(now);
     let paused = playback.is_paused().unwrap_or(false);
     window.set_osd_visible(visible);
     window.set_pause_icon_visible(paused && !visible);
     if visible {
-        let content = osd::content(playback.position(), playback.duration());
+        let duration = playback.duration().filter(|_| !playback.is_live());
+        let content = osd::content(playback.position(), duration);
         window.set_osd_title(state.autoplay.title().into());
         window.set_osd_live(content.live);
         window.set_osd_paused(paused);

@@ -106,7 +106,7 @@ impl AutoPlay {
     }
 
     /// Moves to the next item once an error has been shown for [`ERROR_TIME`], or once a
-    /// `live` item (no duration) has played for [`LIVE_TIME`].
+    /// `live` item (a stream mpv cannot seek in, D-239) has played for [`LIVE_TIME`].
     pub fn tick(&mut self, now: Instant, live: bool) {
         let due = match &self.phase {
             Phase::Loading => false,
