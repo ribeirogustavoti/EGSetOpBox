@@ -123,7 +123,11 @@ fn step(state: &mut State, playback: Playback, window: &Placeholder) {
     let now = Instant::now();
     let autoplay = &mut state.autoplay;
     while let Some(event) = playback.next_event() {
-        autoplay.report(report(event), now);
+        let report = report(event);
+        if report == Report::Started {
+            eprintln!("egsob: {}", playing_line(autoplay.title()));
+        }
+        autoplay.report(report, now);
     }
     if autoplay.take_stop()
         && let Err(error) = playback.stop()
@@ -168,6 +172,11 @@ fn show_osd(window: &Placeholder, state: &State, playback: Playback, now: Instan
         window.set_osd_progress(content.progress);
         window.set_osd_time(content.time_text.into());
     }
+}
+
+/// The journal line for an item that starts playing (Chat Master D-236).
+fn playing_line(title: &str) -> String {
+    format!("playing: {title}")
 }
 
 /// Turns core's event into auto-play's report; failures also go to stderr (journald).
