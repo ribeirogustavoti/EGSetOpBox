@@ -73,3 +73,13 @@ fn a_new_item_drops_the_previous_audio_stream() {
     let tracks = common::wait_for(|| player.tracks().ok().filter(Vec::is_empty));
     assert_eq!(tracks, Vec::<Track>::new());
 }
+
+#[test]
+fn a_seekable_video_is_not_live() {
+    let player = common::headless();
+    assert!(!player.is_live());
+    player.load(common::TEST_VIDEO).unwrap();
+    let duration = common::wait_for(|| player.duration());
+    assert!(duration > 0.0, "duration {duration}");
+    assert!(!player.is_live());
+}
