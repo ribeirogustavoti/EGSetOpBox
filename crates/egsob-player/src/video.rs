@@ -57,6 +57,13 @@ impl<'a> VideoRenderer<'a> {
             .render::<Egl>(0, width, height, true)
             .map_err(PlayerError::Render)
     }
+
+    /// Tells mpv that the frame drawn last went to the display (Chat Master D-242).
+    ///
+    /// Call it after every buffer swap, or never: mpv expects regular reports once it gets one.
+    pub fn report_swap(&self) {
+        self.context.report_swap();
+    }
 }
 
 /// Looks up an OpenGL or EGL function for libmpv; null when EGL does not know it.
