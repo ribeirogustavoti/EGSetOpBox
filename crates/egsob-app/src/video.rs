@@ -7,7 +7,8 @@ use slint::{ComponentHandle, GraphicsAPI, RenderingState, SetRenderingNotifierEr
 /// Draws `playback`'s video under every frame of `component`'s window.
 ///
 /// The video surface is created when the window's OpenGL context is set up and dropped at
-/// teardown; mpv asks for a redraw when it has a new frame. Errors go to stderr (journald).
+/// teardown; mpv asks for a redraw when it has a new frame, and is told when each frame goes to
+/// the display (Chat Master D-242). Errors go to stderr (journald).
 ///
 /// # Errors
 ///
@@ -23,6 +24,7 @@ pub fn attach<C: ComponentHandle + 'static>(
         .set_rendering_notifier(move |state, api| match state {
             RenderingState::RenderingSetup => surface = create_surface(playback, api, weak.clone()),
             RenderingState::BeforeRendering => draw(surface.as_ref(), &weak),
+            RenderingState::AfterRendering => report_swap(surface.as_ref()),
             RenderingState::RenderingTeardown => surface = None,
             _ => {}
         })
@@ -62,5 +64,13 @@ fn draw<C: ComponentHandle + 'static>(surface: Option<&VideoSurface>, weak: &Wea
     let size = component.window().size();
     if let Err(error) = surface.draw(size.width, size.height) {
         eprintln!("egsob: video frame: {error}");
+    }
+}
+
+/// Tells mpv that the frame goes to the display. Slint has no hook after the buffer swap;
+/// `AfterRendering` comes just before it, for every frame the window presents.
+fn report_swap(surface: Option<&VideoSurface>) {
+    if let Some(surface) = surface {
+        surface.report_swap();
     }
 }
