@@ -57,8 +57,9 @@ impl PlayerConfig {
     }
 }
 
-/// A libmpv player that always decodes in software (`hwdec=no`) and renders with mpv's `fast`
-/// profile (Chat Master D-158, D-228).
+/// A libmpv player that always decodes in software (`hwdec=no`), renders with mpv's `fast`
+/// profile and draws frames without waiting for their display time (Chat Master D-158, D-228,
+/// D-241).
 pub struct Player {
     mpv: Mpv,
 }
@@ -75,6 +76,8 @@ impl Player {
         let mpv = Mpv::with_initializer(|init| {
             // First, so that the options below override the profile's values
             init.set_option("profile", "fast")?;
+            // Drawing a frame must not wait on the UI thread for its display time
+            init.set_option("video-timing-offset", "0")?;
             init.set_option("vo", config.video_output.as_str())?;
             init.set_option("ao", config.audio_output.as_str())?;
             init.set_option("hwdec", "no")?;
