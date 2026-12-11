@@ -194,4 +194,10 @@ impl VideoSurface {
             .render(width, height)
             .map_err(CoreError::service)
     }
+
+    /// Tells mpv that the window's frame went to the display (Chat Master D-242). Call it for
+    /// every frame the window presents, or never.
+    pub fn report_swap(&self) {
+        self.renderer.report_swap();
+    }
 }
