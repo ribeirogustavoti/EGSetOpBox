@@ -9,6 +9,7 @@ use std::thread;
 use egsob_input::{Cec, CecInput};
 
 use crate::action::Action;
+use crate::log;
 
 /// The CEC adapter used when `EGSOB_CEC_DEVICE` is not set: the Pi's HDMI 0 (D-68, D-124).
 pub const CEC_DEVICE: &str = "/dev/cec0";
@@ -40,7 +41,7 @@ impl Remote {
     /// Starts a thread that claims a playback address on the adapter at `path` and reads it;
     /// `notify` is called after each event is queued, so the caller can take it with
     /// [`Remote::try_next`]. Each time the adapter gets an address the box becomes the TV's
-    /// source. If the adapter cannot be opened or read, a line goes to stderr and no events
+    /// source. If the adapter cannot be opened or read, a warning is logged and no events
     /// come.
     #[must_use]
     pub fn start_on(path: &Path, notify: impl Fn() + Send + 'static) -> Self {
@@ -62,7 +63,7 @@ fn run(path: &Path, sender: &Sender<RemoteEvent>, notify: &dyn Fn()) {
     let cec = match Cec::open(path) {
         Ok(cec) => cec,
         Err(error) => {
-            eprintln!("egsob: cec: {error}; no remote");
+            log::warn(&format!("cec: {error}; no remote"));
             return;
         }
     };
@@ -71,7 +72,7 @@ fn run(path: &Path, sender: &Sender<RemoteEvent>, notify: &dyn Fn()) {
         let input = match cec.next() {
             Ok(input) => input,
             Err(error) => {
-                eprintln!("egsob: cec: {error}; no remote");
+                log::warn(&format!("cec: {error}; no remote"));
                 return;
             }
         };
@@ -91,14 +92,14 @@ fn handle(cec: &Cec, input: CecInput, claimed: &mut bool) -> Option<RemoteEvent>
         CecInput::Key(code) => {
             let action = Action::from_cec_key(code);
             if action.is_none() {
-                eprintln!("egsob: cec: key {code:#04x} not mapped");
+                log::info(&format!("cec: key {code:#04x} not mapped"));
             }
             action.map(RemoteEvent::Action)
         }
         CecInput::Standby => Some(RemoteEvent::Standby),
         CecInput::Claimed { physical, logical } => {
             if !*claimed && let Err(error) = cec.announce(physical, logical) {
-                eprintln!("egsob: cec: {error}");
+                log::warn(&format!("cec: {error}"));
             }
             *claimed = true;
             None
