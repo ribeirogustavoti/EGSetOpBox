@@ -21,6 +21,8 @@ use crate::logging::Logging;
 use crate::osd::Osd;
 use crate::ui::Placeholder;
 
+mod entry_screen;
+mod keyboard;
 mod keys;
 mod list;
 mod pointer;
