@@ -62,6 +62,8 @@ export component Placeholder inherits Window {
     callback settings-row-hover(int);
     // The mouse is over key `index` of `entry-keys` (D-251).
     callback entry-key-hover(int);
+    // A USB keyboard typed `text` on the text-entry screen (D-270): every key but the arrows.
+    callback typed(string);
 
     property <bool> error-visible: root.error-title != "";
     property <bool> splash-visible: !root.error-visible && !root.video-visible && !root.list-visible && !root.settings-visible && !root.entry-visible;
@@ -79,6 +81,11 @@ export component Placeholder inherits Window {
             self.focus();
         }
         key-pressed(event) => {
+            if root.entry-visible && event.text != Key.UpArrow && event.text != Key.DownArrow
+                && event.text != Key.LeftArrow && event.text != Key.RightArrow {
+                root.typed(event.text);
+                return accept;
+            }
             root.action(
                 event.text == Key.UpArrow ? KeyAction.up
                 : event.text == Key.DownArrow ? KeyAction.down
