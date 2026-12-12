@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// The TV screen: splash (name, build line and clock), video, or error (Chat Master D-126, D-188).
+// The TV screen: splash (name, build line and clock), test list, video, or error
+// (Chat Master D-126, D-188, D-250).
 
 import { Osd, PauseIcon } from "osd.slint";
+import { TestList } from "list.slint";
 
 // What a key asks for (Chat Master D-190, D-248); `other` is any other key.
 export enum KeyAction { up, down, left, right, ok, back, play-pause, channel-up, channel-down, other }
@@ -23,6 +25,12 @@ export component Placeholder inherits Window {
     in property <string> osd-time;
     // The large pause icon: shown only together with `video-visible`.
     in property <bool> pause-icon-visible: false;
+    // true: the test list (D-250); the error and the video win over it.
+    in property <bool> list-visible: false;
+    in property <[string]> list-titles;
+    in property <int> list-focus;
+    // `IP <address>` or `no network`, shown on the list (D-258).
+    in property <string> address;
 
     // Called for every key press, with the key's action.
     callback action(KeyAction);
@@ -30,7 +38,8 @@ export component Placeholder inherits Window {
     callback remote();
 
     property <bool> error-visible: root.error-title != "";
-    property <bool> splash-visible: !root.error-visible && !root.video-visible;
+    property <bool> splash-visible: !root.error-visible && !root.video-visible && !root.list-visible;
+    property <bool> test-list-visible: !root.error-visible && !root.video-visible && root.list-visible;
     property <bool> playing-visible: !root.error-visible && root.video-visible;
 
     background: root.error-visible ? #000000 : (root.video-visible ? transparent : #101010);
@@ -85,6 +94,16 @@ export component Placeholder inherits Window {
         text: root.clock;
         color: #ffffff;
         font-size: 72px;
+    }
+
+    if root.test-list-visible: TestList {
+        width: parent.width;
+        height: parent.height;
+        titles: root.list-titles;
+        focused: root.list-focus;
+        clock: root.clock;
+        build-line: root.build-line;
+        address: root.address;
     }
 
     if root.error-visible: Text {
