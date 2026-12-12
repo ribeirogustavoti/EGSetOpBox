@@ -102,7 +102,7 @@ check_select() {
 check_data() {
 	local key
 	check_journal database "egsob: database ready (schema 1)"
-	key="$(vm_ssh stat -c '%a %U' /var/lib/egsob/secret.key 2>&1 || true)"
+	key="$(vm_ssh "stat -c '%a %U' /var/lib/egsob/secret.key" 2>&1 || true)"
 	echo "secret.key: ${key}"
 	if [[ "${key}" == "600 egsob" ]] && vm_ssh test -f /var/lib/egsob/egsob.db; then
 		result data yes
