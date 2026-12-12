@@ -11,6 +11,10 @@
 #       (egsob-aarch64) with gh, then kiwi-ng system boxbuild (aarch64 raw)
 # Both download the patched mpv-libs RPM for the image's architecture from the
 # GitHub release mpv_release into a local repository (Chat Master D-217).
+# Both write initial-setup's answers (timezone, root locked, user admin) with
+# admin's password hash from ~/.config/egsob/admin.hash, kept outside the
+# repository (Chat Master D-273); create it once with
+#   openssl passwd -6 > ~/.config/egsob/admin.hash
 # Settings: EGSOB_DEV (SSH target of the dev box), EGSOB_DEV_REPO (repository
 # path on the dev box, relative to its home directory).
 # Output: ~/.cache/egsob/kiwi/vm or ~/.cache/egsob/kiwi/pi
@@ -25,6 +29,7 @@ mpv_release="mpv-0.41.0-5.fc44.egsob1"
 here="$(cd "$(dirname "$0")" && pwd)"
 description="${here}/kiwi"
 cache="${XDG_CACHE_HOME:-${HOME}/.cache}/egsob/kiwi"
+admin_hash="${XDG_CONFIG_HOME:-${HOME}/.config}/egsob/admin.hash"
 # Temporary copy of the description; global so the EXIT trap can still see it.
 staged=""
 
@@ -62,9 +67,27 @@ fetch_mpv_libs() {
 	createrepo_c --quiet "${repo}"
 }
 
+# Writes the kickstart initial-setup reads on first boot (D-273), so only "c"
+# is left to press.
+write_kickstart() {
+	local dest="$1" hash
+	[[ -s "${admin_hash}" ]] || die "no ${admin_hash}; create it once with: openssl passwd -6 > ${admin_hash}"
+	hash="$(head -n 1 "${admin_hash}")"
+	[[ "${hash}" == "\$6\$"* ]] || die "${admin_hash} must hold a SHA-512 crypt hash (openssl passwd -6)"
+	mkdir -p "$(dirname "${dest}")"
+	(
+		umask 077
+		printf '%s\n' \
+			'timezone Europe/Brussels --utc' \
+			'rootpw --lock' \
+			"user --name=admin --groups=wheel --iscrypted --password=${hash}" > "${dest}"
+	)
+}
+
 stage() {
 	local profile="$1" staged="$2" binary
 	cp -a "${description}/." "${staged}/"
+	write_kickstart "${staged}/root/root/anaconda-ks.cfg"
 	fetch_mpv_libs "${profile}" "${staged}/mpv-libs"
 	binary="${staged}/root/usr/bin/egsob"
 	mkdir -p "$(dirname "${binary}")"
@@ -88,7 +111,7 @@ build() {
 
 main() {
 	local profile="${1:-}" out
-	[[ "${profile}" == "VM" || "${profile}" == "Pi" ]] || { sed -n '4,17p' "$0" >&2; exit 2; }
+	[[ "${profile}" == "VM" || "${profile}" == "Pi" ]] || { sed -n '4,20p' "$0" >&2; exit 2; }
 	[[ -f "${description}/egsob.kiwi" ]] || die "${description}/egsob.kiwi not found"
 	staged="$(mktemp -d)"
 	trap 'rm -rf "${staged}"' EXIT

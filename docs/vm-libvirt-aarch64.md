@@ -41,9 +41,7 @@ virt-install --connect qemu:///system --name egsob-pi \
 
 The Pi image uses `console=tty1`, so initial-setup appears in virt-manager's **graphical console**, not on a serial console. Open the VM `egsob-pi` there.
 
-1. In **5) User creation**, set `3` (User name) to `admin`, then `5` (Password), and keep `6` (Administrator) at `[x]`.
-2. In **2) Time settings**, choose Europe/Brussels.
-3. Press `c` once items 2 and 5 both show `[x]`.
+The image already answers it (Chat Master D-273): **2) Time settings** shows Europe/Brussels and **5) User creation** the administrator `admin` with the password from `~/.config/egsob/admin.hash` on the laptop. Press `c`.
 
 After setup, `egsob` takes over tty1. Without 3D acceleration it may not draw anything; that is expected here.
 

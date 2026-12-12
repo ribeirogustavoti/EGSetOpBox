@@ -49,6 +49,11 @@ passwd -d root
 passwd -l root
 systemctl enable initial-setup.service
 touch /etc/reconfigSys
+# initial-setup's answers, written by os/build-image.sh with admin's password
+# hash (D-273): root only
+chown root:root /root/anaconda-ks.cfg
+chmod 0600 /root/anaconda-ks.cfg
+chmod 0550 /root
 
 #--------------------------------------
 # SSH: keys only, no root, engineer keys preset for admin (D-66, D-104, D-135):

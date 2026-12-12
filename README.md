@@ -31,7 +31,7 @@ cargo run -p egsob-app    # prints "egsob 0.1.0 (<git hash>, <build time> UTC)"
 
 ## Images and releases
 
-Images are built on the laptop (the image host, with kiwi-ng, libvirt, `gh` and `createrepo_c`; Chat Master D-129, D-130), from copies of the repository's `os/` and `vm/` directories kept side by side. Both image builds download the patched `mpv-libs` from the GitHub release `mpv-0.41.0-5.fc44.egsob1` (Chat Master D-217).
+Images are built on the laptop (the image host, with kiwi-ng, libvirt, `gh` and `createrepo_c`; Chat Master D-129, D-130), from copies of the repository's `os/` and `vm/` directories kept side by side. Both image builds download the patched `mpv-libs` from the GitHub release `mpv-0.41.0-5.fc44.egsob1` (Chat Master D-217). They also need admin's password hash, kept on the laptop and never in the repository (Chat Master D-273); create it once with `openssl passwd -6 > ~/.config/egsob/admin.hash` (after `mkdir -p ~/.config/egsob`).
 
 1. Release: tag `main` as `vX.Y.Z` and push the tag. `.github/workflows/release.yml` builds the aarch64 `egsob` binary and uploads the artifact `egsob-aarch64`.
 2. Pi image: `os/build-image.sh Pi` downloads the newest successful `egsob-aarch64` artifact with `gh` and builds the image into `~/.cache/egsob/kiwi/pi/`.
@@ -47,7 +47,7 @@ Images are built on the laptop (the image host, with kiwi-ng, libvirt, `gh` and 
    ```
 
 3. Mount the card's first partition (FAT, `/dev/mmcblk0p1`) and create `egsob-wifi.txt` in its root with two lines, `SSID=<name>` and `PSK=<passphrase>`. At boot the box imports it into NetworkManager and deletes it (Chat Master D-106). Unmount the card.
-4. Boot the Pi on the Bravia (HDMI0) with a USB keyboard. Text initial-setup creates the user `admin` (Chat Master D-104); afterwards the placeholder screen appears.
+4. Boot the Pi on the Bravia (HDMI0) with a USB keyboard. Text initial-setup shows the timezone and the user `admin` already set (Chat Master D-104, D-273); press `c`. Afterwards the placeholder screen appears.
 5. Log in with `ssh admin@egsob` (keys only; use the Pi's IP if the name does not resolve).
 
 ## VMs and smoke test
