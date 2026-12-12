@@ -12,14 +12,13 @@ use egsob_core::{
     Action, Playback, PlaybackEvent, Remote, RemoteEvent, Store, TEST_MEDIA_PATH, load_test_media,
     log,
 };
-use slint::platform::WindowEvent;
 use slint::{ComponentHandle, ModelRc, SharedString, Timer, TimerMode, VecModel, Weak};
 
 use crate::autoplay::{AutoPlay, Report, Screen};
 use crate::frames::FrameLog;
 use crate::loader::Loader;
 use crate::logging::Logging;
-use crate::osd::{self, Osd};
+use crate::osd::Osd;
 use crate::ui::Placeholder;
 
 mod keys;
@@ -27,6 +26,7 @@ mod list;
 mod pointer;
 mod settings;
 mod settings_screen;
+mod tick;
 
 use list::{ListFocus, ROWS};
 use pointer::Pointer;
@@ -249,26 +249,9 @@ fn step(state: &mut State, playback: Playback, window: &Placeholder) {
     }
     show(window, &screen);
     show_list(window, state, &screen);
-    hide_pointer(window, state, now);
-    show_osd(window, state, playback, now);
-    log_frames(state, playback, &screen, now);
-}
-
-/// Writes the frame-statistics lines (D-204) to stderr (journald).
-fn log_frames(state: &mut State, playback: Playback, screen: &Screen, now: Instant) {
-    let showing = (*screen == Screen::Video).then(|| state.autoplay.title());
-    let reading = showing.and_then(|_| playback.frame_stats());
-    for line in state.frames.tick(now, showing, reading) {
-        log::info(&line);
-    }
-}
-
-/// Hides the mouse pointer 3 s after it last moved (D-251): the window is told the pointer
-/// left, so the renderer stops drawing it until it moves again.
-fn hide_pointer(window: &Placeholder, state: &mut State, now: Instant) {
-    if state.pointer.take_hide(now) {
-        window.window().dispatch_event(WindowEvent::PointerExited);
-    }
+    tick::hide_pointer(window, state, now);
+    tick::show_osd(window, state, playback, now);
+    tick::log_frames(state, playback, &screen, now);
 }
 
 /// Shows the screen and the list at once after a key, so the focus does not wait for the
@@ -305,24 +288,6 @@ fn show_list(window: &Placeholder, state: &mut State, screen: &Screen) {
     }
     let focus = state.list.focus() - top;
     window.set_list_focus(i32::try_from(focus).unwrap_or_default());
-}
-
-/// Sets the OSD and pause-icon properties (D-192); they only show over the video. A live
-/// stream shows LIVE even when mpv gives it a duration (D-239).
-fn show_osd(window: &Placeholder, state: &State, playback: Playback, now: Instant) {
-    let visible = state.osd.is_visible(now);
-    let paused = playback.is_paused().unwrap_or(false);
-    window.set_osd_visible(visible);
-    window.set_pause_icon_visible(paused && !visible);
-    if visible {
-        let duration = playback.duration().filter(|_| !playback.is_live());
-        let content = osd::content(playback.position(), duration);
-        window.set_osd_title(state.autoplay.title().into());
-        window.set_osd_live(content.live);
-        window.set_osd_paused(paused);
-        window.set_osd_progress(content.progress);
-        window.set_osd_time(content.time_text.into());
-    }
 }
 
 /// The journal line for an item that starts playing (Chat Master D-236).
