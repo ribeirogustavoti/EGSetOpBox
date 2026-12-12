@@ -73,6 +73,13 @@ impl SettingsScreen {
         }
     }
 
+    /// The mouse is over key `index` of the text-entry screen (D-251).
+    pub fn hover_key(&mut self, index: i32) {
+        if let (Some(entry), Ok(index)) = (&mut self.entry, usize::try_from(index)) {
+            entry.hover(index);
+        }
+    }
+
     /// Takes what a USB keyboard typed on the text-entry screen (D-270).
     pub fn typed(&mut self, text: &str) {
         if let Some(entry) = &mut self.entry {

@@ -76,3 +76,12 @@ fn up_and_down_go_to_the_nearest_key() {
     focus.step(Action::Up);
     assert_eq!(key(&focus), Key::Char('m'));
 }
+
+#[test]
+fn the_mouse_focuses_keys_on_screen_only() {
+    let mut focus = KeyboardFocus::default();
+    focus.set(45);
+    assert_eq!(focus.key(), Key::Cancel);
+    focus.set(46);
+    assert_eq!(focus.key(), Key::Cancel);
+}
