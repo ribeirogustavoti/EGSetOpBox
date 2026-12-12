@@ -7,6 +7,7 @@ mod live;
 mod network;
 mod playback;
 mod remote;
+mod store;
 mod test_media;
 mod tools;
 
@@ -16,5 +17,6 @@ pub use live::{LiveResolve, Stream};
 pub use network::local_ipv4;
 pub use playback::{FrameStats, Playback, PlaybackEvent, VideoSurface};
 pub use remote::{CEC_DEVICE, Remote, RemoteEvent};
+pub use store::{SecretStatus, Store};
 pub use test_media::{TEST_MEDIA_PATH, TestItem, TestSource, load_test_media, parse_test_media};
 pub use tools::{STATE_DIR, ToolReport, update_tools};
