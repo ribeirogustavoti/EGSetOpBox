@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // The test list (Chat Master D-250, D-257): the box's name and the clock at the top, the
 // visible titles in a centred column with the focused row highlighted, and the build line
-// with the box's address at the bottom.
+// with the box's address at the bottom. The mouse focuses the row under it, a left click is
+// OK and a right click Back (D-251).
 
 export component TestList inherits Rectangle {
     // The titles on screen: at most 8, the rows that fit (D-257).
@@ -12,6 +13,25 @@ export component TestList inherits Rectangle {
     in property <string> build-line;
     // `IP <address>` or `no network` (D-258).
     in property <string> address;
+
+    // The pointer is over row `row` of `titles`.
+    callback hovered(int);
+    // The pointer moved.
+    callback moved();
+    // A left click.
+    callback ok();
+    // A right click.
+    callback back();
+
+    // The row of `titles` at (`x`, `y`), or -1 outside the rows.
+    pure function row-at(x: length, y: length) -> int {
+        let row = Math.floor((y - 220px) / 90px);
+        if x < (root.width - 1200px) / 2 || x > (root.width + 1200px) / 2 || y < 220px
+            || row >= root.titles.length || y - 220px - row * 90px > 80px {
+            return -1;
+        }
+        return row;
+    }
 
     background: #101010;
 
@@ -61,5 +81,31 @@ export component TestList inherits Rectangle {
         text: root.build-line + "   ·   " + root.address;
         color: #9a9a9a;
         font-size: 40px;
+    }
+
+    TouchArea {
+        width: parent.width;
+        height: parent.height;
+        changed mouse-x => {
+            root.pointer-at(self.mouse-x, self.mouse-y);
+        }
+        changed mouse-y => {
+            root.pointer-at(self.mouse-x, self.mouse-y);
+        }
+        clicked => {
+            root.ok();
+        }
+        pointer-event(event) => {
+            if event.button == PointerEventButton.right && event.kind == PointerEventKind.up {
+                root.back();
+            }
+        }
+    }
+
+    function pointer-at(x: length, y: length) {
+        root.moved();
+        if root.row-at(x, y) >= 0 {
+            root.hovered(root.row-at(x, y));
+        }
     }
 }

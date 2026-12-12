@@ -36,6 +36,10 @@ export component Placeholder inherits Window {
     callback action(KeyAction);
     // Called on the UI thread when the TV remote has events to take (Chat Master D-247).
     callback remote();
+    // The mouse moved (D-251).
+    callback pointer-moved();
+    // The mouse is over row `row` of `list-titles` (D-251).
+    callback list-hover(int);
 
     property <bool> error-visible: root.error-title != "";
     property <bool> splash-visible: !root.error-visible && !root.video-visible && !root.list-visible;
@@ -96,6 +100,26 @@ export component Placeholder inherits Window {
         font-size: 72px;
     }
 
+    // The mouse off the list: a left click is OK, a right click Back (D-251).
+    TouchArea {
+        width: parent.width;
+        height: parent.height;
+        changed mouse-x => {
+            root.pointer-moved();
+        }
+        changed mouse-y => {
+            root.pointer-moved();
+        }
+        clicked => {
+            root.action(KeyAction.ok);
+        }
+        pointer-event(event) => {
+            if event.button == PointerEventButton.right && event.kind == PointerEventKind.up {
+                root.action(KeyAction.back);
+            }
+        }
+    }
+
     if root.test-list-visible: TestList {
         width: parent.width;
         height: parent.height;
@@ -104,6 +128,18 @@ export component Placeholder inherits Window {
         clock: root.clock;
         build-line: root.build-line;
         address: root.address;
+        hovered(row) => {
+            root.list-hover(row);
+        }
+        moved => {
+            root.pointer-moved();
+        }
+        ok => {
+            root.action(KeyAction.ok);
+        }
+        back => {
+            root.action(KeyAction.back);
+        }
     }
 
     if root.error-visible: Text {

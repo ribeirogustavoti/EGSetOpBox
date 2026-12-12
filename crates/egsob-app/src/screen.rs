@@ -10,6 +10,7 @@ use std::time::{Duration, Instant};
 use egsob_core::{
     Action, Playback, PlaybackEvent, Remote, RemoteEvent, TEST_MEDIA_PATH, load_test_media,
 };
+use slint::platform::WindowEvent;
 use slint::{ComponentHandle, ModelRc, SharedString, Timer, TimerMode, VecModel, Weak};
 
 use crate::autoplay::{AutoPlay, Report, Screen};
@@ -20,8 +21,10 @@ use crate::ui::Placeholder;
 
 mod keys;
 mod list;
+mod pointer;
 
 use list::{ListFocus, ROWS};
+use pointer::Pointer;
 
 /// How often the player is polled and the screen updated.
 const TICK: Duration = Duration::from_millis(250);
@@ -33,6 +36,7 @@ struct State {
     list: ListFocus,
     /// The first row the list shows, while it shows.
     shown_top: Option<usize>,
+    pointer: Pointer,
     loader: Loader,
     osd: Osd,
     frames: FrameLog,
@@ -68,6 +72,7 @@ pub fn start(window: &Placeholder, playback: Playback, remote: Remote) -> Timer 
         autoplay,
         list,
         shown_top: None,
+        pointer: Pointer::default(),
         loader: Loader::default(),
         osd: Osd::default(),
         frames: FrameLog::default(),
@@ -87,6 +92,15 @@ pub fn start(window: &Placeholder, playback: Playback, remote: Remote) -> Timer 
             on_remote(state, playback, event);
         }
         refresh(&remote_window, state);
+    });
+    let pointer_state = Rc::clone(&state);
+    window.on_pointer_moved(move || pointer_state.borrow_mut().pointer.moved(Instant::now()));
+    let hover_state = Rc::clone(&state);
+    let hover_window = window.as_weak();
+    window.on_list_hover(move |row| {
+        let state = &mut hover_state.borrow_mut();
+        on_hover(state, row);
+        refresh(&hover_window, state);
     });
     let weak = window.as_weak();
     timer.start(TimerMode::Repeated, TICK, move || {
@@ -132,6 +146,15 @@ fn on_key(state: &mut State, playback: Playback, action: Option<Action>) {
     }
     if screen == Screen::Video {
         state.osd.show(now);
+    }
+}
+
+/// The mouse over row `row` of the visible titles focuses that item, on the list (D-251).
+fn on_hover(state: &mut State, row: i32) {
+    if state.autoplay.screen(Instant::now()) == Screen::List
+        && let Ok(row) = usize::try_from(row)
+    {
+        state.list.set(state.list.top() + row);
     }
 }
 
@@ -183,6 +206,7 @@ fn step(state: &mut State, playback: Playback, window: &Placeholder) {
     }
     show(window, &screen);
     show_list(window, state, &screen);
+    hide_pointer(window, state, now);
     show_osd(window, state, playback, now);
     log_frames(state, playback, &screen, now);
 }
@@ -193,6 +217,14 @@ fn log_frames(state: &mut State, playback: Playback, screen: &Screen, now: Insta
     let reading = showing.and_then(|_| playback.frame_stats());
     for line in state.frames.tick(now, showing, reading) {
         eprintln!("egsob: {line}");
+    }
+}
+
+/// Hides the mouse pointer 3 s after it last moved (D-251): the window is told the pointer
+/// left, so the renderer stops drawing it until it moves again.
+fn hide_pointer(window: &Placeholder, state: &mut State, now: Instant) {
+    if state.pointer.take_hide(now) {
+        window.window().dispatch_event(WindowEvent::PointerExited);
     }
 }
 
