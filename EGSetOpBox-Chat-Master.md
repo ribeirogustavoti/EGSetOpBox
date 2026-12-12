@@ -712,13 +712,14 @@ Exit criteria: D-261. No due date. Decisions: D-260…D-273. Items are listed **
 | M3-12 | `App — log through tracing instead of eprintln` (D-268) | E3.3 | 11 |
 | M3-13 | `Core — log through tracing instead of eprintln` (D-268) | E3.3 | 12 |
 | M3-14 | `VM — smoke check for the database and the key` (D-271) | E3.4 | 13 |
+| M3-15 | `VM — smoke data check passes the stat format whole` (D-271) | E3.4 | 14 |
 
 Wave 2 (D-269), drafted after wave 1 merges: `UI — Settings row on the list`, `UI — settings screen with categories`, `App — Logging category changes the level`, `App — About category`.
 Wave 3 (D-270), drafted after wave 2 merges: `UI — text field`, `UI — QWERTY on-screen keyboard`, `App — text entry with the remote and a USB keyboard`, `App — API keys category`, `App — OpenSubtitles account category`.
 
 Epics: E3.0 Setup · E3.1 Database · E3.2 Secrets · E3.3 Logging · E3.4 Smoke test · E3.5 Settings UI (waves 2–3).
 
-Wave 1: M3-01…M3-14 (D-272). Release step (engineer, not an issue): the M3 exit run on tag `v0.4.0` (D-261), after wave 3.
+Wave 1: M3-01…M3-15 (D-272). Release step (engineer, not an issue): the M3 exit run on tag `v0.4.0` (D-261), after wave 3.
 
 ### M4 — Add-on system
 - **E4.1 Manifest & packages**
@@ -844,3 +845,4 @@ when the session ends.
 - **v32 (2026-12-12):** M2 planning. Added D-244…D-256 (M2 milestone built while the M1 exit is pending, merged on green CI; M2 exit on `v0.3.0`; CEC adapter through `cec_linux` with `EGSOB_CEC_DEVICE`; core's action bus; key map; Image View On and Active Source on each new address, pause on TV standby; test-list screen, mouse, smoke CEC Select and no live timeout for wave 2; VM CEC adapter `/dev/cec1`; unmapped CEC keys logged; M2 waves). D-107, D-124, D-138, D-154 (tag `v0.2.0` on `0844093`), D-160, D-164, D-188, D-190, D-191 and D-206 rewritten to match. §6: Bravia CEC codes risk. §7: O-29 and O-30 added. §8 M2 rewritten with M2-01…M2-09, the wave 2 titles and epic E2.0/E2.4.
 - **v33 (2026-12-12):** M2 wave 2 planning after wave 1 merged. Added D-257 (list look), D-258 (box address on the list) and D-259 (wave 2 order). D-248, D-250, D-251, D-252 and D-253 rewritten with the wave 2 details. §8 M2 lists M2-10…M2-17.
 - **v34 (2026-12-12):** M3 planning. Added D-260…D-273 (M3 milestone and exit on `v0.4.0`; SQLite from Fedora; database, migration runner and schema 1 with every §4.4 table; key file; XChaCha20-Poly1305 secret store; core `Store`; logging through `tracing` with core's `log` helpers and the level from settings; settings screen and text entry for waves 2 and 3; smoke check; M3 waves; first boot answered from a kickstart with admin's hash from the laptop). D-37, D-66, D-104, D-182, D-188 and D-236 rewritten to match. §6: admin's hash in the built image. §8 M3 rewritten with M3-01…M3-14 and the wave 2 and 3 titles.
+- **v35 (2026-12-12):** §8 M3: added M3-15, the fix of the smoke data check found by the first M3 VM run (`ssh` split the `stat` format, so the owner was never checked).
