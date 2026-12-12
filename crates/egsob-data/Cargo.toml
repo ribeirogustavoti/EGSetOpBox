@@ -13,3 +13,4 @@ workspace = true
 
 [dependencies]
 rusqlite = "0.44"
+getrandom = "0.4"
