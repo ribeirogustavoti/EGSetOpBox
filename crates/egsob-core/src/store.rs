@@ -1,0 +1,150 @@
+// SPDX-License-Identifier: GPL-3.0-only
+//! Settings and secrets for the app (Chat Master D-267), kept in `egsob-data`'s database
+//! and encrypted with its key file, both in the state directory.
+
+use std::path::Path;
+
+use egsob_data::{Database, KeyOrigin, Secret, SecretKey, Secrets, Settings};
+
+use crate::error::CoreError;
+use crate::tools::STATE_DIR;
+
+/// The database file in the state directory (D-263).
+const DATABASE_FILE: &str = "egsob.db";
+
+/// The key file in the state directory (D-265).
+const KEY_FILE: &str = "secret.key";
+
+/// Characters of a secret shown to tell which one is stored (D-269).
+const HINT_LEN: usize = 4;
+
+/// Whether a secret is stored.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum SecretStatus {
+    /// No value is stored.
+    NotSet,
+    /// A value is stored; `hint` holds its last 4 characters.
+    Set {
+        /// The value's last 4 characters (all of it when shorter).
+        hint: String,
+    },
+}
+
+/// The open database and the key of its secrets.
+#[derive(Debug)]
+pub struct Store {
+    database: Database,
+    key: SecretKey,
+    schema: u32,
+    key_created: bool,
+}
+
+impl Store {
+    /// Opens the store in the state directory, `/var/lib/egsob`.
+    ///
+    /// # Errors
+    ///
+    /// As [`Store::open_in`].
+    pub fn open() -> Result<Self, CoreError> {
+        Self::open_in(Path::new(STATE_DIR))
+    }
+
+    /// Opens or creates `egsob.db` and `secret.key` in `dir`.
+    ///
+    /// # Errors
+    ///
+    /// When the database or the key file cannot be opened or created, or the database was
+    /// written by a newer egsob.
+    pub fn open_in(dir: &Path) -> Result<Self, CoreError> {
+        let database = Database::open(&dir.join(DATABASE_FILE)).map_err(CoreError::service)?;
+        let (key, origin) =
+            SecretKey::load_or_create(&dir.join(KEY_FILE)).map_err(CoreError::service)?;
+        let schema = database.schema_version().map_err(CoreError::service)?;
+        Ok(Self {
+            database,
+            key,
+            schema,
+            key_created: origin == KeyOrigin::Created,
+        })
+    }
+
+    /// The database's schema version.
+    #[must_use]
+    pub fn schema_version(&self) -> u32 {
+        self.schema
+    }
+
+    /// Whether the key file was created by this open (none was there).
+    #[must_use]
+    pub fn key_created(&self) -> bool {
+        self.key_created
+    }
+
+    /// The setting `key`, or `None` when it is not set.
+    ///
+    /// # Errors
+    ///
+    /// When it cannot be read.
+    pub fn setting(&self, key: &str) -> Result<Option<String>, CoreError> {
+        Settings::new(&self.database)
+            .get(key)
+            .map_err(CoreError::service)
+    }
+
+    /// Sets the setting `key` to `value`.
+    ///
+    /// # Errors
+    ///
+    /// When it cannot be written.
+    pub fn set_setting(&self, key: &str, value: &str) -> Result<(), CoreError> {
+        Settings::new(&self.database)
+            .set(key, value)
+            .map_err(CoreError::service)
+    }
+
+    /// Whether the secret `name` is stored. One that cannot be decrypted is removed, with
+    /// `egsob: secret <name> cannot be read; removed` on stderr, and reads as not set (D-266).
+    ///
+    /// # Errors
+    ///
+    /// When it cannot be read.
+    pub fn secret_status(&self, name: &str) -> Result<SecretStatus, CoreError> {
+        let secret = self.secrets().get(name).map_err(CoreError::service)?;
+        Ok(match secret {
+            Secret::Set(value) => SecretStatus::Set { hint: hint(&value) },
+            Secret::NotSet => SecretStatus::NotSet,
+            Secret::Removed => {
+                eprintln!("egsob: secret {name} cannot be read; removed");
+                SecretStatus::NotSet
+            }
+        })
+    }
+
+    /// Stores `value` as the secret `name`.
+    ///
+    /// # Errors
+    ///
+    /// When it cannot be encrypted or written.
+    pub fn set_secret(&self, name: &str, value: &str) -> Result<(), CoreError> {
+        self.secrets().set(name, value).map_err(CoreError::service)
+    }
+
+    /// Deletes the secret `name`.
+    ///
+    /// # Errors
+    ///
+    /// When it cannot be deleted.
+    pub fn clear_secret(&self, name: &str) -> Result<(), CoreError> {
+        self.secrets().clear(name).map_err(CoreError::service)
+    }
+
+    fn secrets(&self) -> Secrets<'_> {
+        Secrets::new(&self.database, &self.key)
+    }
+}
+
+/// The last [`HINT_LEN`] characters of `value`.
+fn hint(value: &str) -> String {
+    let skip = value.chars().count().saturating_sub(HINT_LEN);
+    value.chars().skip(skip).collect()
+}
