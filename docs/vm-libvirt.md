@@ -39,9 +39,7 @@ virt-install --connect qemu:///system --name egsob \
 
 Open the VM in virt-manager and choose **View → Consoles → Serial 1**, or run `virsh -c qemu:///system console egsob`.
 
-1. In **5) User creation**, set `3` (User name) to `admin`, then `5` (Password), and keep `6` (Administrator) at `[x]`.
-2. In **2) Time settings**, choose Europe/Brussels.
-3. Press `c` once items 2 and 5 both show `[x]`.
+The image already answers it (Chat Master D-273): **2) Time settings** shows Europe/Brussels and **5) User creation** the administrator `admin` with the password from `~/.config/egsob/admin.hash` on the laptop. Press `c`.
 
 ## 5. Use it
 
