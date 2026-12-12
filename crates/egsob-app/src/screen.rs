@@ -106,8 +106,8 @@ fn on_key(state: &mut State, playback: Playback, action: Option<Action>) {
 }
 
 /// One tick: passes the player's events on, stops a failed item, starts the next item when
-/// due (after an error, or a live item's 5 minutes), loads a resolved live stream, shows the
-/// screen and the OSD, and writes the frame statistics.
+/// due (after an error), loads a resolved live stream, shows the screen and the OSD, and
+/// writes the frame statistics.
 fn step(state: &mut State, playback: Playback, window: &Placeholder) {
     let now = Instant::now();
     let autoplay = &mut state.autoplay;
@@ -123,7 +123,7 @@ fn step(state: &mut State, playback: Playback, window: &Placeholder) {
     {
         eprintln!("egsob: stop: {error}");
     }
-    autoplay.tick(now, playback.is_live());
+    autoplay.tick(now);
     if let Some(source) = autoplay.take_load()
         && let Err(reason) = state.loader.start(source, playback)
     {
