@@ -2,11 +2,11 @@
 //! The settings screen on the window: opened from the list's last row, its actions and its
 //! rows (Chat Master D-269, D-274).
 
-use egsob_core::{Action, Store};
+use egsob_core::{Action, Store, log};
 use slint::{ModelRc, SharedString, VecModel};
 
 use super::settings::{CATEGORIES, Category, Outcome, SettingsFocus};
-use crate::logging::Logging;
+use crate::logging::{LOG_LEVEL_SETTING, Logging};
 use crate::ui::{Placeholder, SettingsRow};
 
 /// The list's last row, which opens the settings screen (D-269).
@@ -41,11 +41,33 @@ impl SettingsScreen {
 
     /// Does `action` on the open screen; Back on the categories closes it.
     pub fn act(&mut self, action: Action) {
-        if let Some(focus) = &mut self.focus
-            && focus.act(action) == Outcome::Close
-        {
-            self.focus = None;
+        let Some(focus) = &mut self.focus else {
+            return;
+        };
+        match focus.act(action) {
+            Outcome::Close => self.focus = None,
+            Outcome::Row {
+                category: Category::Logging,
+                action,
+                ..
+            } => self.step_level(action == Action::Left),
+            // Editing the other rows comes with text entry (D-270).
+            Outcome::Stay | Outcome::Row { .. } => {}
         }
+    }
+
+    /// Moves the log level one step, back when `back`, applies and stores it, and writes
+    /// `warning: log level <name>` (D-268, D-274).
+    fn step_level(&self, back: bool) {
+        let level = self.logging.level();
+        let level = if back { level.previous() } else { level.next() };
+        self.logging.set_level(level);
+        if let Ok(store) = &self.store
+            && let Err(error) = store.set_setting(LOG_LEVEL_SETTING, level.name())
+        {
+            log::warn(&format!("{LOG_LEVEL_SETTING}: {error}"));
+        }
+        log::warn(&format!("log level {}", level.name()));
     }
 
     /// The mouse is over category `index` (D-251).

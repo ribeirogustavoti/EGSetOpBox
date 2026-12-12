@@ -23,6 +23,19 @@ fn the_four_levels_parse_and_others_do_not() {
 }
 
 #[test]
+fn levels_cycle_both_ways() {
+    let mut level = LogLevel::Error;
+    let mut names = Vec::new();
+    for _ in 0..5 {
+        names.push(level.name());
+        level = level.next();
+    }
+    assert_eq!(names, ["error", "warn", "info", "debug", "error"]);
+    assert_eq!(LogLevel::Error.previous(), LogLevel::Debug);
+    assert_eq!(LogLevel::Info.previous(), LogLevel::Warn);
+}
+
+#[test]
 fn the_logger_tells_its_level() {
     let logging = Logging::init();
     assert_eq!(logging.level(), LogLevel::Info);

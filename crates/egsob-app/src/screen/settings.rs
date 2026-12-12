@@ -53,6 +53,15 @@ pub enum Outcome {
     Stay,
     /// Back on the categories: return to the list.
     Close,
+    /// OK, Left or Right on row `row` of `category`: the app acts on that row.
+    Row {
+        /// The focused category.
+        category: Category,
+        /// The focused row.
+        row: usize,
+        /// OK, Left or Right.
+        action: Action,
+    },
 }
 
 /// The focused category, and the focused row once the category is entered.
@@ -79,14 +88,11 @@ impl SettingsFocus {
     }
 
     /// Does `action` (D-269): Up/Down move, Right or OK enter the category, Back goes up a
-    /// level and finally closes the screen.
+    /// level and finally closes the screen; OK, Left and Right on a row are the app's.
     pub fn act(&mut self, action: Action) -> Outcome {
         match self.row {
             None => self.on_categories(action),
-            Some(row) => {
-                self.on_rows(row, action);
-                Outcome::Stay
-            }
+            Some(row) => self.on_rows(row, action),
         }
     }
 
@@ -116,14 +122,22 @@ impl SettingsFocus {
         Outcome::Stay
     }
 
-    fn on_rows(&mut self, row: usize, action: Action) {
+    fn on_rows(&mut self, row: usize, action: Action) -> Outcome {
         let last = self.category().labels().len() - 1;
         match action {
             Action::Up => self.row = Some(row.saturating_sub(1)),
             Action::Down => self.row = Some((row + 1).min(last)),
             Action::Back => self.row = None,
+            Action::Ok | Action::Left | Action::Right => {
+                return Outcome::Row {
+                    category: self.category(),
+                    row,
+                    action,
+                };
+            }
             _ => {}
         }
+        Outcome::Stay
     }
 }
 

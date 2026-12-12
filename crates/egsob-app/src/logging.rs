@@ -46,6 +46,16 @@ impl LogLevel {
         }
     }
 
+    /// The next level with more lines, after `debug` again `error` (D-269).
+    pub fn next(self) -> Self {
+        Self::ALL[(self as usize + 1) % Self::ALL.len()]
+    }
+
+    /// The level before, with fewer lines, before `error` again `debug` (D-269).
+    pub fn previous(self) -> Self {
+        Self::ALL[(self as usize + Self::ALL.len() - 1) % Self::ALL.len()]
+    }
+
     /// The level's name, as in the setting.
     pub fn name(self) -> &'static str {
         match self {
