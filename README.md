@@ -22,7 +22,7 @@ In fedora-devel, the x86_64 Fedora 44 dev box (Chat Master D-129):
 sudo dnf install rustup gcc clang pkgconf-pkg-config \
     mpv-devel libdrm-devel mesa-libgbm-devel mesa-libEGL-devel \
     libinput-devel libseat-devel libxkbcommon-devel systemd-devel \
-    fontconfig-devel freetype-devel
+    fontconfig-devel freetype-devel sqlite-devel
 rustup-init -y
 cargo build --workspace
 cargo test --workspace
