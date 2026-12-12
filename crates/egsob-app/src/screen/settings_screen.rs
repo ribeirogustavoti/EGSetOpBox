@@ -5,6 +5,7 @@
 use egsob_core::{Action, SecretStatus, Store, log};
 use slint::{ModelRc, SharedString, VecModel};
 
+use super::entry_screen::EntryScreen;
 use super::settings::{CATEGORIES, Category, Outcome, SettingsFocus};
 use crate::logging::{LOG_LEVEL_SETTING, Logging};
 use crate::ui::{Placeholder, SettingsRow};
@@ -15,9 +16,11 @@ pub const SETTINGS_TITLE: &str = "Settings";
 /// The secret shown without its last characters (D-269).
 const PASSWORD: &str = "opensubtitles.password";
 
-/// The settings screen's focus while it is open, and what its rows show.
+/// The settings screen's focus while it is open, the text-entry screen over it, and what
+/// its rows show.
 pub struct SettingsScreen {
     focus: Option<SettingsFocus>,
+    entry: Option<EntryScreen>,
     store: Result<Store, String>,
     logging: Logging,
 }
@@ -27,6 +30,7 @@ impl SettingsScreen {
     pub fn new(store: Result<Store, String>, logging: Logging) -> Self {
         Self {
             focus: None,
+            entry: None,
             store,
             logging,
         }
@@ -42,8 +46,16 @@ impl SettingsScreen {
         self.focus = Some(SettingsFocus::default());
     }
 
-    /// Does `action` on the open screen; Back on the categories closes it.
+    /// Does `action` on the open screen, or on the text-entry screen over it; Back on the
+    /// categories closes it.
     pub fn act(&mut self, action: Action) {
+        if self.entry.is_some() {
+            // Back is Cancel (D-270).
+            if action == Action::Back {
+                self.entry = None;
+            }
+            return;
+        }
         let Some(focus) = &mut self.focus else {
             return;
         };
@@ -54,8 +66,23 @@ impl SettingsScreen {
                 action,
                 ..
             } => self.step_level(action == Action::Left),
-            // Editing the other rows comes with text entry (D-270).
+            Outcome::Row {
+                category,
+                row,
+                action: Action::Ok,
+            } => self.edit(category, row),
             Outcome::Stay | Outcome::Row { .. } => {}
+        }
+    }
+
+    /// OK on a secret's row opens the text-entry screen for it, with a database (D-270).
+    fn edit(&mut self, category: Category, row: usize) {
+        if let (Some(_), Some(title), Ok(_)) = (
+            category.secret(row),
+            category.labels().get(row),
+            &self.store,
+        ) {
+            self.entry = Some(EntryScreen::new(title));
         }
     }
 
@@ -91,6 +118,11 @@ impl SettingsScreen {
     pub fn show(&self, window: &Placeholder, listing: bool) {
         let focus = self.focus.as_ref().filter(|_| listing);
         window.set_settings_visible(focus.is_some());
+        let entry = self.entry.as_ref().filter(|_| focus.is_some());
+        window.set_entry_visible(entry.is_some());
+        if let Some(entry) = entry {
+            entry.show(window);
+        }
         let Some(focus) = focus else {
             return;
         };
