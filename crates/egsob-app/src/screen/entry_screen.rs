@@ -2,6 +2,7 @@
 //! The text-entry screen on the window: the row being edited, the field and the on-screen
 //! keyboard (Chat Master D-270, D-276).
 
+use egsob_core::Action;
 use slint::{ModelRc, VecModel};
 
 use super::keyboard::{KeyboardFocus, layout};
@@ -22,6 +23,17 @@ impl EntryScreen {
             title,
             keyboard: KeyboardFocus::default(),
         }
+    }
+
+    /// Does `action`: the arrows move on the keyboard. Returns true when the screen closes:
+    /// Back is Cancel (D-270).
+    pub fn act(&mut self, action: Action) -> bool {
+        match action {
+            Action::Back => return true,
+            Action::Up | Action::Down | Action::Left | Action::Right => self.keyboard.step(action),
+            _ => {}
+        }
+        false
     }
 
     /// Shows the screen on `window`.
