@@ -200,7 +200,8 @@ fn on_settings_hover(window: &Placeholder, state: &Rc<RefCell<State>>) {
     });
 }
 
-/// A USB keyboard types on the text-entry screen (D-270).
+/// A USB keyboard types on the text-entry screen, and the mouse over a key focuses it
+/// (D-251, D-270).
 fn on_entry_input(window: &Placeholder, state: &Rc<RefCell<State>>) {
     let typed_state = Rc::clone(state);
     let typed_window = window.as_weak();
@@ -208,6 +209,13 @@ fn on_entry_input(window: &Placeholder, state: &Rc<RefCell<State>>) {
         let state = &mut typed_state.borrow_mut();
         state.settings.typed(&text);
         refresh(&typed_window, state);
+    });
+    let hover_state = Rc::clone(state);
+    let hover_window = window.as_weak();
+    window.on_entry_key_hover(move |index| {
+        let state = &mut hover_state.borrow_mut();
+        state.settings.hover_key(index);
+        refresh(&hover_window, state);
     });
 }
 

@@ -54,6 +54,11 @@ impl EntryScreen {
         EntryOutcome::Stay
     }
 
+    /// The mouse is over key `index` of the keyboard (D-251).
+    pub fn hover(&mut self, index: usize) {
+        self.keyboard.set(index);
+    }
+
     /// Takes what a USB keyboard typed (D-270): Enter is Done, Escape Cancel, Backspace
     /// deletes, and printable characters are typed; other keys do nothing.
     pub fn typed(&mut self, text: &str) -> EntryOutcome {

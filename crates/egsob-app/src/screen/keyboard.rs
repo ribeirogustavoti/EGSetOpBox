@@ -129,6 +129,13 @@ impl KeyboardFocus {
         self.index
     }
 
+    /// Focuses the key at `index` in [`layout`]; past the end, nothing changes.
+    pub fn set(&mut self, index: usize) {
+        if index < layout().len() {
+            self.index = index;
+        }
+    }
+
     /// The focused key.
     pub fn key(&self) -> Key {
         layout()[self.index].key
