@@ -3,7 +3,8 @@
 #
 # VM smoke test against the libvirt VM "egsob" (Chat Master D-51, D-134).
 # Run on the laptop (image host), as a member of the libvirt group, from the
-# copied repository files (M1 checks: Chat Master D-169, D-212, D-237; M2: D-252):
+# copied repository files (M1 checks: Chat Master D-169, D-212, D-237; M2: D-252;
+# M3: D-271):
 #   vm/smoke.sh
 # Needs the VM from docs/vm-libvirt.md with initial-setup done. Starts the VM
 # if it is off, runs the checks (no screenshot: QEMU cannot capture the 3D
@@ -97,6 +98,19 @@ check_select() {
 	vivid send select
 }
 
+# egsob's database and key file in its state directory (D-271).
+check_data() {
+	local key
+	check_journal database "egsob: database ready (schema 1)"
+	key="$(vm_ssh stat -c '%a %U' /var/lib/egsob/secret.key 2>&1 || true)"
+	echo "secret.key: ${key}"
+	if [[ "${key}" == "600 egsob" ]] && vm_ssh test -f /var/lib/egsob/egsob.db; then
+		result data yes
+	else
+		result data no
+	fi
+}
+
 check_mpv() {
 	local package
 	package="$(vm_ssh rpm -q mpv-libs 2>&1 || true)"
@@ -149,6 +163,7 @@ main() {
 	if wait_ready 180; then result boot yes; else result boot no; exit 1; fi
 	check_version
 	check_service
+	check_data
 	check_cec
 	check_select
 	check_mpv
