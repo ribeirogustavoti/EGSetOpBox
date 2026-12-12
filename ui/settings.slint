@@ -1,0 +1,154 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// The settings screen (Chat Master D-269, D-274): `Settings` and the clock at the top, the
+// categories on the left, the focused category's rows on the right (label and value), and
+// the build line with the box's address at the bottom. The mouse focuses the row under it,
+// a left click is OK and a right click Back (D-251).
+
+// One row of a category: its name and its value.
+export struct SettingsRow {
+    label: string,
+    value: string,
+}
+
+export component SettingsScreen inherits Rectangle {
+    in property <[string]> categories;
+    // Index in `categories` of the focused category, whose rows show on the right.
+    in property <int> focused-category;
+    in property <[SettingsRow]> rows;
+    // true: the focus is on row `focused-row` of `rows`; false: on the categories.
+    in property <bool> in-rows;
+    in property <int> focused-row;
+    in property <string> clock;
+    in property <string> build-line;
+    // `IP <address>` or `no network` (D-258).
+    in property <string> address;
+
+    // The pointer is over category `index` or over row `index` of the rows.
+    callback category-hovered(int);
+    callback row-hovered(int);
+    // The pointer moved.
+    callback moved();
+    // A left click.
+    callback ok();
+    // A right click.
+    callback back();
+
+    // The row at `y` of a column, or -1 outside the rows.
+    pure function row-at(y: length, count: int) -> int {
+        let row = Math.floor((y - 220px) / 90px);
+        if y < 220px || row >= count || y - 220px - row * 90px > 80px {
+            return -1;
+        }
+        return row;
+    }
+
+    background: #101010;
+
+    Text {
+        x: 80px;
+        y: 60px;
+        text: "Settings";
+        color: #ffffff;
+        font-size: 72px;
+    }
+
+    Text {
+        x: 0;
+        y: 60px;
+        width: parent.width - 80px;
+        horizontal-alignment: right;
+        text: root.clock;
+        color: #ffffff;
+        font-size: 72px;
+    }
+
+    for name[index] in root.categories: Rectangle {
+        x: 80px;
+        y: 220px + index * 90px;
+        width: 560px;
+        height: 80px;
+        border-radius: 12px;
+        background: index != root.focused-category ? transparent : (root.in-rows ? #333333 : #2a6ad8);
+
+        Text {
+            x: 40px;
+            width: parent.width - 80px;
+            height: parent.height;
+            vertical-alignment: center;
+            overflow: elide;
+            text: name;
+            color: #ffffff;
+            font-size: 48px;
+        }
+    }
+
+    for item[index] in root.rows: Rectangle {
+        x: 720px;
+        y: 220px + index * 90px;
+        width: parent.width - 800px;
+        height: 80px;
+        border-radius: 12px;
+        background: root.in-rows && index == root.focused-row ? #2a6ad8 : transparent;
+
+        Text {
+            x: 40px;
+            width: parent.width - 80px;
+            height: parent.height;
+            vertical-alignment: center;
+            overflow: elide;
+            text: item.label;
+            color: #ffffff;
+            font-size: 48px;
+        }
+
+        Text {
+            x: 40px;
+            width: parent.width - 80px;
+            height: parent.height;
+            horizontal-alignment: right;
+            vertical-alignment: center;
+            overflow: elide;
+            text: item.value;
+            color: #9a9a9a;
+            font-size: 48px;
+        }
+    }
+
+    Text {
+        x: 0;
+        y: parent.height - 110px;
+        width: parent.width;
+        horizontal-alignment: center;
+        text: root.build-line + "   ·   " + root.address;
+        color: #9a9a9a;
+        font-size: 40px;
+    }
+
+    TouchArea {
+        width: parent.width;
+        height: parent.height;
+        changed mouse-x => {
+            root.pointer-at(self.mouse-x, self.mouse-y);
+        }
+        changed mouse-y => {
+            root.pointer-at(self.mouse-x, self.mouse-y);
+        }
+        clicked => {
+            root.ok();
+        }
+        pointer-event(event) => {
+            if event.button == PointerEventButton.right && event.kind == PointerEventKind.up {
+                root.back();
+            }
+        }
+    }
+
+    function pointer-at(x: length, y: length) {
+        root.moved();
+        if x >= 80px && x <= 640px && root.row-at(y, root.categories.length) >= 0 {
+            root.category-hovered(root.row-at(y, root.categories.length));
+        } else if x >= 720px && x <= root.width - 80px && root.row-at(y, root.rows.length) >= 0 {
+            root.row-hovered(root.row-at(y, root.rows.length));
+        }
+    }
+}
