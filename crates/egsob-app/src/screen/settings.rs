@@ -16,6 +16,12 @@ pub enum Category {
     About,
 }
 
+/// The TMDB key's name in the store (D-274).
+const TMDB_KEY: Option<&str> = Some("tmdb.api_key");
+
+/// The subtitle service's key's name in the store (D-274).
+const OPENSUBTITLES_KEY: Option<&str> = Some("opensubtitles.api_key");
+
 /// The categories, top to bottom.
 pub const CATEGORIES: [Category; 4] = [
     Category::ApiKeys,
@@ -38,7 +44,12 @@ impl Category {
     /// The names of its rows, top to bottom.
     pub fn labels(self) -> &'static [&'static str] {
         match self {
-            Self::ApiKeys => &["TMDB API key", "OpenSubtitles API key"],
+            Self::ApiKeys => &[
+                "TMDB API key",
+                "Clear TMDB API key",
+                "OpenSubtitles API key",
+                "Clear OpenSubtitles API key",
+            ],
             Self::OpenSubtitles => &["Username", "Password"],
             Self::Logging => &["Log level"],
             Self::About => &["Version", "Address", "Database", "Secret key"],
@@ -47,12 +58,24 @@ impl Category {
 
     /// The name in the store of the secret row `row` holds, if it holds one (D-274).
     pub fn secret(self, row: usize) -> Option<&'static str> {
-        let names: &[&str] = match self {
-            Self::ApiKeys => &["tmdb.api_key", "opensubtitles.api_key"],
-            Self::OpenSubtitles => &["opensubtitles.username", "opensubtitles.password"],
+        let names: &[Option<&str>] = match self {
+            Self::ApiKeys => &[TMDB_KEY, None, OPENSUBTITLES_KEY, None],
+            Self::OpenSubtitles => &[
+                Some("opensubtitles.username"),
+                Some("opensubtitles.password"),
+            ],
             Self::Logging | Self::About => &[],
         };
-        names.get(row).copied()
+        names.get(row).copied().flatten()
+    }
+
+    /// The name in the store of the secret a Clear row `row` removes, if it is one (D-277).
+    pub fn cleared(self, row: usize) -> Option<&'static str> {
+        let names: &[Option<&str>] = match self {
+            Self::ApiKeys => &[None, TMDB_KEY, None, OPENSUBTITLES_KEY],
+            Self::OpenSubtitles | Self::Logging | Self::About => &[],
+        };
+        names.get(row).copied().flatten()
     }
 }
 

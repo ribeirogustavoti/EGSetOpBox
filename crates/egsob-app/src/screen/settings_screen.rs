@@ -68,7 +68,10 @@ impl SettingsScreen {
                 category,
                 row,
                 action: Action::Ok,
-            } => self.edit(category, row),
+            } => {
+                self.edit(category, row);
+                self.clear(category, row);
+            }
             Outcome::Stay | Outcome::Row { .. } => {}
         }
     }
@@ -110,6 +113,16 @@ impl SettingsScreen {
             &self.store,
         ) {
             self.entry = Some(EntryScreen::new(name, title, name == PASSWORD));
+        }
+    }
+
+    /// OK on a Clear row removes its key and writes `secret <name> cleared` (D-277).
+    fn clear(&self, category: Category, row: usize) {
+        if let (Some(name), Ok(store)) = (category.cleared(row), &self.store) {
+            match store.clear_secret(name) {
+                Ok(()) => log::info(&format!("secret {name} cleared")),
+                Err(error) => log::warn(&format!("secret {name}: {error}")),
+            }
         }
     }
 

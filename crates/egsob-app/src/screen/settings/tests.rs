@@ -22,9 +22,10 @@ fn right_or_ok_enters_and_back_goes_up_then_closes() {
     let mut focus = SettingsFocus::default();
     assert_eq!(focus.act(Action::Right), Outcome::Stay);
     assert_eq!(focus.row(), Some(0));
-    focus.act(Action::Down);
-    focus.act(Action::Down);
-    assert_eq!(focus.row(), Some(1));
+    for _ in 0..5 {
+        focus.act(Action::Down);
+    }
+    assert_eq!(focus.row(), Some(3));
     assert_eq!(focus.act(Action::Back), Outcome::Stay);
     assert_eq!(focus.row(), None);
     focus.act(Action::Ok);
@@ -84,14 +85,34 @@ fn the_account_and_key_rows_name_their_secrets() {
         .flat_map(|category| (0..category.labels().len()).map(|row| category.secret(row)))
         .collect();
     assert_eq!(
-        secrets[..5],
+        secrets[..7],
         [
             Some("tmdb.api_key"),
+            None,
             Some("opensubtitles.api_key"),
+            None,
             Some("opensubtitles.username"),
             Some("opensubtitles.password"),
             None
         ]
     );
-    assert!(secrets[5..].iter().all(Option::is_none));
+    assert!(secrets[7..].iter().all(Option::is_none));
+}
+
+#[test]
+fn the_clear_rows_name_the_key_they_remove() {
+    let keys = Category::ApiKeys;
+    let cleared: Vec<Option<&str>> = (0..5).map(|row| keys.cleared(row)).collect();
+    assert_eq!(
+        cleared,
+        [
+            None,
+            Some("tmdb.api_key"),
+            None,
+            Some("opensubtitles.api_key"),
+            None
+        ]
+    );
+    assert_eq!(keys.labels()[1], "Clear TMDB API key");
+    assert_eq!(Category::OpenSubtitles.cleared(1), None);
 }
