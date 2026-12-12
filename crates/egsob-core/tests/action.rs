@@ -1,0 +1,40 @@
+// SPDX-License-Identifier: GPL-3.0-only
+//! The CEC key map (Chat Master D-248).
+
+use egsob_core::Action;
+
+#[test]
+fn arrows_select_and_exit() {
+    assert_eq!(Action::from_cec_key(0x00), Some(Action::Ok));
+    assert_eq!(Action::from_cec_key(0x01), Some(Action::Up));
+    assert_eq!(Action::from_cec_key(0x02), Some(Action::Down));
+    assert_eq!(Action::from_cec_key(0x03), Some(Action::Left));
+    assert_eq!(Action::from_cec_key(0x04), Some(Action::Right));
+    assert_eq!(Action::from_cec_key(0x0d), Some(Action::Back));
+}
+
+#[test]
+fn playback_keys() {
+    assert_eq!(Action::from_cec_key(0x44), Some(Action::Play));
+    assert_eq!(Action::from_cec_key(0x45), Some(Action::Stop));
+    assert_eq!(Action::from_cec_key(0x46), Some(Action::Pause));
+    assert_eq!(Action::from_cec_key(0x48), Some(Action::Rewind));
+    assert_eq!(Action::from_cec_key(0x49), Some(Action::FastForward));
+}
+
+#[test]
+fn channels_and_numbers() {
+    assert_eq!(Action::from_cec_key(0x30), Some(Action::ChannelUp));
+    assert_eq!(Action::from_cec_key(0x31), Some(Action::ChannelDown));
+    assert_eq!(Action::from_cec_key(0x20), Some(Action::Digit(0)));
+    assert_eq!(Action::from_cec_key(0x29), Some(Action::Digit(9)));
+}
+
+#[test]
+fn other_keys_are_not_used() {
+    for code in [
+        0x05, 0x09, 0x0a, 0x2a, 0x2b, 0x40, 0x41, 0x42, 0x43, 0x47, 0x61, 0xff,
+    ] {
+        assert_eq!(Action::from_cec_key(code), None, "code {code:#04x}");
+    }
+}

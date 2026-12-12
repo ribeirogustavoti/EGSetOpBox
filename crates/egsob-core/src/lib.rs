@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! Core: services, navigation state and event bus.
 
+mod action;
 mod error;
 mod live;
 mod playback;
 mod test_media;
 mod tools;
 
+pub use action::Action;
 pub use error::CoreError;
 pub use live::{LiveResolve, Stream};
 pub use playback::{FrameStats, Playback, PlaybackEvent, VideoSurface};
