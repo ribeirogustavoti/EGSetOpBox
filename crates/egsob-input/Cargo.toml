@@ -8,5 +8,8 @@ rust-version.workspace = true
 license.workspace = true
 publish.workspace = true
 
+[dependencies]
+cec_linux = { version = "0.2.2", features = ["poll"] }
+
 [lints]
 workspace = true
