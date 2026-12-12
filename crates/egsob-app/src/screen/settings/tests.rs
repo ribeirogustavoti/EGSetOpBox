@@ -77,3 +77,21 @@ fn every_category_has_rows() {
             .all(|category| !category.labels().is_empty())
     );
 }
+
+#[test]
+fn the_account_and_key_rows_name_their_secrets() {
+    let secrets: Vec<Option<&str>> = (CATEGORIES.iter())
+        .flat_map(|category| (0..category.labels().len()).map(|row| category.secret(row)))
+        .collect();
+    assert_eq!(
+        secrets[..5],
+        [
+            Some("tmdb.api_key"),
+            Some("opensubtitles.api_key"),
+            Some("opensubtitles.username"),
+            Some("opensubtitles.password"),
+            None
+        ]
+    );
+    assert!(secrets[5..].iter().all(Option::is_none));
+}

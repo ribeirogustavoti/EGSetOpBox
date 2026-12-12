@@ -44,6 +44,16 @@ impl Category {
             Self::About => &["Version", "Address", "Database", "Secret key"],
         }
     }
+
+    /// The name in the store of the secret row `row` holds, if it holds one (D-274).
+    pub fn secret(self, row: usize) -> Option<&'static str> {
+        let names: &[&str] = match self {
+            Self::ApiKeys => &["tmdb.api_key", "opensubtitles.api_key"],
+            Self::OpenSubtitles => &["opensubtitles.username", "opensubtitles.password"],
+            Self::Logging | Self::About => &[],
+        };
+        names.get(row).copied()
+    }
 }
 
 /// What an action on the settings screen asks of the app.
