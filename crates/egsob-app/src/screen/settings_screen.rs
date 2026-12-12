@@ -37,6 +37,20 @@ impl SettingsScreen {
         }
     }
 
+    /// The mouse is over category `index` (D-251).
+    pub fn hover_category(&mut self, index: i32) {
+        if let (Some(focus), Ok(index)) = (&mut self.focus, usize::try_from(index)) {
+            focus.hover_category(index);
+        }
+    }
+
+    /// The mouse is over row `row` of the focused category (D-251).
+    pub fn hover_row(&mut self, row: i32) {
+        if let (Some(focus), Ok(row)) = (&mut self.focus, usize::try_from(row)) {
+            focus.hover_row(row);
+        }
+    }
+
     /// Shows the screen on `window` when it is open and `listing` (the list would show).
     pub fn show(&self, window: &Placeholder, listing: bool) {
         let focus = self.focus.as_ref().filter(|_| listing);

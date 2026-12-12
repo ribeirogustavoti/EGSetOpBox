@@ -34,6 +34,20 @@ fn right_or_ok_enters_and_back_goes_up_then_closes() {
 }
 
 #[test]
+fn the_mouse_focuses_categories_and_rows_on_screen_only() {
+    let mut focus = SettingsFocus::default();
+    focus.hover_category(3);
+    focus.hover_row(2);
+    assert_eq!((focus.category(), focus.row()), (Category::About, Some(2)));
+    focus.hover_row(4);
+    assert_eq!(focus.row(), Some(2));
+    focus.hover_category(4);
+    assert_eq!((focus.category_index(), focus.row()), (3, Some(2)));
+    focus.hover_category(2);
+    assert_eq!((focus.category(), focus.row()), (Category::Logging, None));
+}
+
+#[test]
 fn every_category_has_rows() {
     let names: Vec<&str> = CATEGORIES.iter().map(|category| category.name()).collect();
     assert_eq!(
