@@ -5,7 +5,7 @@ use std::time::{Duration, Instant};
 
 use egsob_core::{TestItem, TestSource};
 
-use super::{AutoPlay, ERROR_TIME, LIVE_TIME, Report, SPLASH_TIME, Screen};
+use super::{AutoPlay, ERROR_TIME, Report, SPLASH_TIME, Screen};
 
 fn items() -> Vec<TestItem> {
     ["a", "b", "c"]
@@ -72,10 +72,10 @@ fn an_error_shows_for_ten_seconds_then_the_next_item_loads() {
         title: "Title a".to_owned(),
         reason: "loading failed".to_owned(),
     };
-    autoplay.tick(start + Duration::from_millis(9_999), false);
+    autoplay.tick(start + Duration::from_millis(9_999));
     assert_eq!(autoplay.screen(start + ERROR_TIME), error);
     assert_eq!(autoplay.take_load(), None);
-    autoplay.tick(start + ERROR_TIME, false);
+    autoplay.tick(start + ERROR_TIME);
     assert_eq!(autoplay.take_load(), Some(url("/srv/b.mp4")));
     assert_eq!(autoplay.screen(start + ERROR_TIME), Screen::Splash);
 }
@@ -111,7 +111,7 @@ fn repeated_failures_keep_the_first_error_time() {
             reason: "first".to_owned(),
         }
     );
-    autoplay.tick(start + ERROR_TIME, false);
+    autoplay.tick(start + ERROR_TIME);
     assert_eq!(autoplay.take_load(), Some(url("/srv/b.mp4")));
 }
 
@@ -139,37 +139,13 @@ fn moving_on_cancels_a_pending_stop() {
 }
 
 #[test]
-fn a_live_item_moves_on_after_five_minutes() {
+fn a_playing_item_has_no_time_limit() {
     let start = Instant::now();
     let mut autoplay = AutoPlay::new(items(), start).unwrap();
     autoplay.take_load();
     autoplay.report(Report::Started, start);
-    autoplay.tick(start + Duration::from_secs(299), true);
+    let later = start + Duration::from_hours(2);
+    autoplay.tick(later);
     assert_eq!(autoplay.take_load(), None);
-    autoplay.tick(start + LIVE_TIME, true);
-    assert_eq!(autoplay.take_load(), Some(url("/srv/b.mp4")));
-}
-
-#[test]
-fn an_item_with_a_duration_has_no_time_limit() {
-    let start = Instant::now();
-    let mut autoplay = AutoPlay::new(items(), start).unwrap();
-    autoplay.take_load();
-    autoplay.report(Report::Started, start);
-    autoplay.tick(start + LIVE_TIME * 2, false);
-    assert_eq!(autoplay.take_load(), None);
-    assert_eq!(autoplay.screen(start + LIVE_TIME * 2), Screen::Video);
-}
-
-#[test]
-fn the_live_time_counts_from_the_start_of_the_item() {
-    let start = Instant::now();
-    let mut autoplay = AutoPlay::new(items(), start).unwrap();
-    autoplay.take_load();
-    let started = start + Duration::from_secs(20);
-    autoplay.report(Report::Started, started);
-    autoplay.tick(start + LIVE_TIME, true);
-    assert_eq!(autoplay.take_load(), None);
-    autoplay.tick(started + LIVE_TIME, true);
-    assert_eq!(autoplay.take_load(), Some(url("/srv/b.mp4")));
+    assert_eq!(autoplay.screen(later), Screen::Video);
 }
