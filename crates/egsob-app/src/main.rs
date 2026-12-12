@@ -18,13 +18,16 @@ mod ui {
     slint::include_modules!();
 }
 
-use egsob_core::{Playback, Remote};
+use egsob_core::{Playback, Remote, local_ipv4};
 use slint::ComponentHandle;
 use ui::Placeholder;
 
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 const GIT_HASH: &str = env!("EGSOB_GIT_HASH");
 const BUILD_TIME: &str = env!("EGSOB_BUILD_TIME");
+
+/// How often the box's address on the list is read again (D-258).
+const ADDRESS_REFRESH: Duration = Duration::from_secs(10);
 
 /// `egsob --update-tools` updates the tools (D-196); with `EGSOB_UI=1` the TV interface runs
 /// (D-121); otherwise the version line is printed.
@@ -54,14 +57,22 @@ fn clock_text() -> String {
 }
 
 /// Shows the placeholder screen on KMS and refreshes the clock every second (D-126),
-/// with the player's video drawn under it (D-182), auto-play of the test list (D-188) and
-/// the TV remote (D-247).
+/// with the player's video drawn under it (D-182), auto-play of the test list (D-188), the
+/// TV remote (D-247) and the box's address, read every 10 s (D-258).
 fn run_ui() -> Result<(), slint::PlatformError> {
     let window = Placeholder::new()?;
     let remote = Remote::start(remote_notify(&window));
     let _autoplay = start_video(&window).map(|playback| screen::start(&window, playback, remote));
     window.set_build_line(build_line().into());
     window.set_clock(clock_text().into());
+    window.set_address(address_text().into());
+    let address_weak = window.as_weak();
+    let address_timer = slint::Timer::default();
+    address_timer.start(slint::TimerMode::Repeated, ADDRESS_REFRESH, move || {
+        if let Some(window) = address_weak.upgrade() {
+            window.set_address(address_text().into());
+        }
+    });
     let weak = window.as_weak();
     let timer = slint::Timer::default();
     timer.start(
@@ -74,6 +85,14 @@ fn run_ui() -> Result<(), slint::PlatformError> {
         },
     );
     window.run()
+}
+
+/// The box's address line on the list (D-258): `IP <address>`, or `no network`.
+fn address_text() -> String {
+    local_ipv4().map_or_else(
+        || "no network".to_owned(),
+        |address| format!("IP {address}"),
+    )
 }
 
 /// Asks the UI thread to take the remote's events, through the window's `remote` callback.
