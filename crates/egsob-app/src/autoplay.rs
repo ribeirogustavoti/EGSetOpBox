@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! Auto-play of the test list (Chat Master D-160, D-188): order, timing and the screen to show.
+//! Auto-play of the test list (Chat Master D-188, D-250): order, timing and the screen to show.
 //! Pure state with the time passed in, so it is tested without a player or a clock.
 
 use std::time::{Duration, Instant};
 
 use egsob_core::{TestItem, TestSource};
 
-/// Shortest time the splash stays at start.
+/// How long the splash stays at start, before the list.
 pub const SPLASH_TIME: Duration = Duration::from_secs(3);
 
 /// How long an error stays on screen before the next item.
@@ -17,6 +17,8 @@ pub const ERROR_TIME: Duration = Duration::from_secs(10);
 pub enum Screen {
     /// The placeholder: at start and while an item loads.
     Splash,
+    /// The test list (D-250).
+    List,
     /// The video, with the window transparent.
     Video,
     /// The item's title and the reason it failed, on black.
@@ -41,12 +43,13 @@ pub enum Report {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum Phase {
+    Listing,
     Loading,
     Playing,
     Failed { until: Instant, reason: String },
 }
 
-/// Plays the test items in order, one after the other, forever.
+/// Shows the list, then plays the picked item and the ones after it, in order, forever.
 #[derive(Debug)]
 pub struct AutoPlay {
     items: Vec<TestItem>,
@@ -58,18 +61,46 @@ pub struct AutoPlay {
 }
 
 impl AutoPlay {
-    /// Starts with the first item at `now`; `None` when `items` is empty.
+    /// Starts on the splash at `now`, then the list; `None` when `items` is empty.
     #[must_use]
     pub fn new(items: Vec<TestItem>, now: Instant) -> Option<Self> {
-        let first = items.first()?.source.clone();
+        if items.is_empty() {
+            return None;
+        }
         Some(Self {
             items,
             index: 0,
-            phase: Phase::Loading,
+            phase: Phase::Listing,
             splash_until: now + SPLASH_TIME,
-            pending: Some(first),
+            pending: None,
             stop: false,
         })
+    }
+
+    /// Plays item `index` (OK on the list, D-250); the last item when past the end.
+    pub fn play(&mut self, index: usize) {
+        self.index = index.min(self.items.len() - 1);
+        self.load_current();
+    }
+
+    /// Goes back to the list (Back or Stop, D-250) and asks once to stop the player.
+    pub fn back(&mut self) {
+        if self.phase != Phase::Listing {
+            self.phase = Phase::Listing;
+            self.pending = None;
+            self.stop = true;
+        }
+    }
+
+    /// Index of the current item: the one to focus on the list after [`Self::back`].
+    #[must_use]
+    pub fn index(&self) -> usize {
+        self.index
+    }
+
+    /// Titles of all items, in order.
+    pub fn titles(&self) -> impl Iterator<Item = &str> {
+        self.items.iter().map(|item| item.title.as_str())
     }
 
     /// The source to give the player now, once; `None` when nothing is to be loaded.
@@ -83,9 +114,11 @@ impl AutoPlay {
     }
 
     /// Records what the player reported at `now`. Failures reported while the error shows are
-    /// ignored, so the error stays [`ERROR_TIME`] from the first one (D-205).
+    /// ignored, so the error stays [`ERROR_TIME`] from the first one (D-205); reports on the
+    /// list (a stopped item ending) are ignored too.
     pub fn report(&mut self, report: Report, now: Instant) {
         match report {
+            _ if self.phase == Phase::Listing => {}
             Report::Started if self.phase == Phase::Loading => self.phase = Phase::Playing,
             Report::Started => {}
             Report::Ended => self.advance(),
@@ -118,8 +151,9 @@ impl AutoPlay {
                 title: self.title().to_owned(),
                 reason: reason.clone(),
             },
-            Phase::Playing if now >= self.splash_until => Screen::Video,
-            Phase::Loading | Phase::Playing => Screen::Splash,
+            Phase::Listing if now >= self.splash_until => Screen::List,
+            Phase::Playing => Screen::Video,
+            Phase::Listing | Phase::Loading => Screen::Splash,
         }
     }
 
@@ -129,15 +163,20 @@ impl AutoPlay {
         &self.items[self.index].title
     }
 
-    /// Skips to the next item (N), on any screen.
+    /// Skips to the next item (channel up), on any screen but the splash and the list.
     pub fn next(&mut self) {
-        self.advance();
+        if self.phase != Phase::Listing {
+            self.advance();
+        }
     }
 
-    /// Goes back to the previous item (P), on any screen; before the first comes the last.
+    /// Goes back to the previous item (channel down), on any screen but the splash and the
+    /// list; before the first comes the last.
     pub fn previous(&mut self) {
-        self.index = (self.index + self.items.len() - 1) % self.items.len();
-        self.load_current();
+        if self.phase != Phase::Listing {
+            self.index = (self.index + self.items.len() - 1) % self.items.len();
+            self.load_current();
+        }
     }
 
     fn advance(&mut self) {
