@@ -1,0 +1,154 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// The text-entry screen (Chat Master D-270, D-276): the row's name and the clock at the
+// top, the field with a caret, the on-screen keyboard below it, and the build line with the
+// box's address at the bottom. The mouse focuses the key under it, a left click is OK and a
+// right click Back (D-251).
+
+// One key of the on-screen keyboard: its label, where it is and how wide.
+export struct EntryKey {
+    label: string,
+    // Left edge, from the middle of the screen.
+    x: length,
+    // Keyboard row, from 0 at the top.
+    row: int,
+    width: length,
+    // A word (Shift, Space, …): a smaller font.
+    small: bool,
+    // Shift while it is on.
+    active: bool,
+}
+
+export component TextEntry inherits Rectangle {
+    // The name of the row being edited.
+    in property <string> title;
+    // What the field shows (dots for a password).
+    in property <string> text;
+    in property <[EntryKey]> keys;
+    // Index in `keys` of the focused key.
+    in property <int> focused-key;
+    in property <string> clock;
+    in property <string> build-line;
+    // `IP <address>` or `no network` (D-258).
+    in property <string> address;
+
+    // The pointer is over key `index`.
+    callback key-hovered(int);
+    // The pointer moved.
+    callback moved();
+    // A left click.
+    callback ok();
+    // A right click.
+    callback back();
+
+    background: #101010;
+
+    Text {
+        x: 80px;
+        y: 60px;
+        width: parent.width - 600px;
+        overflow: elide;
+        text: root.title;
+        color: #ffffff;
+        font-size: 72px;
+    }
+
+    Text {
+        x: 0;
+        y: 60px;
+        width: parent.width - 80px;
+        horizontal-alignment: right;
+        text: root.clock;
+        color: #ffffff;
+        font-size: 72px;
+    }
+
+    TouchArea {
+        width: parent.width;
+        height: parent.height;
+        changed mouse-x => {
+            root.moved();
+        }
+        changed mouse-y => {
+            root.moved();
+        }
+        clicked => {
+            root.ok();
+        }
+        pointer-event(event) => {
+            if event.button == PointerEventButton.right && event.kind == PointerEventKind.up {
+                root.back();
+            }
+        }
+    }
+
+    // Text longer than the field shows its end.
+    Rectangle {
+        x: (parent.width - self.width) / 2;
+        y: 220px;
+        width: 1200px;
+        height: 80px;
+        border-radius: 12px;
+        background: #2a2a2a;
+        clip: true;
+
+        field := Text {
+            x: min(40px, parent.width - 40px - self.preferred-width);
+            height: parent.height;
+            vertical-alignment: center;
+            text: root.text + "|";
+            color: #ffffff;
+            font-size: 48px;
+        }
+    }
+
+    for key[index] in root.keys: Rectangle {
+        x: parent.width / 2 + key.x;
+        y: 360px + key.row * 90px;
+        width: key.width;
+        height: 80px;
+        border-radius: 12px;
+        background: index == root.focused-key ? #2a6ad8 : (key.active ? #555555 : #2a2a2a);
+
+        Text {
+            width: parent.width;
+            height: parent.height;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+            text: key.label;
+            color: #ffffff;
+            font-size: key.small ? 32px : 40px;
+        }
+
+        TouchArea {
+            changed has-hover => {
+                if self.has-hover {
+                    root.key-hovered(index);
+                }
+            }
+            changed mouse-x => {
+                root.moved();
+            }
+            changed mouse-y => {
+                root.moved();
+            }
+            clicked => {
+                root.ok();
+            }
+            pointer-event(event) => {
+                if event.button == PointerEventButton.right && event.kind == PointerEventKind.up {
+                    root.back();
+                }
+            }
+        }
+    }
+
+    Text {
+        x: 0;
+        y: parent.height - 110px;
+        width: parent.width;
+        horizontal-alignment: center;
+        text: root.build-line + "   ·   " + root.address;
+        color: #9a9a9a;
+        font-size: 40px;
+    }
+}
