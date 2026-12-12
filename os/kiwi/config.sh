@@ -128,8 +128,12 @@ fi
 if [[ "${profiles}" == *"VM"* ]]; then
 	# vivid emulates an HDMI input (TV side) and output (box side) with CEC (D-51)
 	echo 'vivid' > /etc/modules-load.d/vivid.conf
-	# VM only: admin (wheel) drives the CEC adapters without sudo (D-107)
-	echo 'SUBSYSTEM=="cec", GROUP="wheel", MODE="0660"' > /etc/udev/rules.d/60-egsob-vm-cec.rules
+	# VM only: admin (wheel) drives the CEC adapters without sudo (D-107); egsob
+	# owns cec1, vivid's HDMI output (box side), where it claims its address (D-254)
+	cat > /etc/udev/rules.d/60-egsob-vm-cec.rules << 'EOF'
+SUBSYSTEM=="cec", GROUP="wheel", MODE="0660"
+SUBSYSTEM=="cec", KERNEL=="cec1", OWNER="egsob"
+EOF
 	# VM only: admin runs v4l2-ctl (vivid link) and cec-ctl --monitor as root
 	# without a password, for the smoke test (D-138)
 	echo 'admin ALL=(root) NOPASSWD: /usr/bin/cec-ctl, /usr/bin/v4l2-ctl' > /etc/sudoers.d/egsob-vm-cec
@@ -139,6 +143,11 @@ if [[ "${profiles}" == *"VM"* ]]; then
 	cat > /usr/lib/systemd/system/egsob.service.d/50-egsob-vm-mode.conf << 'EOF'
 [Service]
 Environment=SLINT_DRM_MODE=1920x1080
+EOF
+	# VM only: egsob uses vivid's HDMI output adapter; cec0 is the TV side (D-254)
+	cat > /usr/lib/systemd/system/egsob.service.d/50-egsob-vm-cec.conf << 'EOF'
+[Service]
+Environment=EGSOB_CEC_DEVICE=/dev/cec1
 EOF
 fi
 

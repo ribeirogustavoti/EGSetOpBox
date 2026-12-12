@@ -6,8 +6,8 @@
 # file lets admin run v4l2-ctl (vivid link) and cec-ctl --monitor as root.
 # vm/smoke.sh pipes it over SSH: ssh admin@<VM> bash -s -- <command> < vm/vivid-cec.sh
 #   setup                 connect vivid's HDMI input to its HDMI output, make the
-#                         input adapter a TV and the output adapter a playback
-#                         device "EGSetOpBox", and record its logical address
+#                         input adapter a TV, and record the logical address egsob
+#                         claims on the output adapter (D-254)
 #   send KEY...           TV sends USER_CONTROL_PRESSED/RELEASED for each key
 #                         (cec-ctl ui-cmd names, e.g. up down left right select)
 #   monitor SECONDS       print what the playback adapter receives
@@ -81,8 +81,7 @@ cmd_setup() {
 		die "could not find the vivid HDMI input/output CEC adapters"
 	fi
 	cec-ctl -d "${tv}" --tv > /dev/null
-	cec-ctl -d "${box}" --playback --osd-name EGSetOpBox > /dev/null
-	box_la="$(wait_for_la "${box}")" || die "the playback adapter ${box} got no logical address"
+	box_la="$(wait_for_la "${box}")" || die "egsob claimed no logical address on ${box}"
 	printf 'TV=%s\nBOX=%s\nBOX_LA=%s\n' "${tv}" "${box}" "${box_la}" | tee "${map_file}"
 }
 
