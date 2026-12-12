@@ -7,9 +7,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::error::DataError;
-
-/// The schema migrations, in order: entry `n` brings the schema to version `n + 1`.
-const MIGRATIONS: &[&str] = &[];
+use crate::schema::MIGRATIONS;
 
 /// Records which migrations have been applied (D-263).
 const MIGRATIONS_TABLE: &str = "CREATE TABLE IF NOT EXISTS schema_migrations (
