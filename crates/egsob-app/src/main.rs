@@ -40,7 +40,7 @@ fn main() -> ExitCode {
     }
     if std::env::var("EGSOB_UI").as_deref() == Ok("1") {
         if let Err(error) = run_ui(&logging) {
-            eprintln!("egsob: {error}");
+            log::error(&error.to_string());
             return ExitCode::FAILURE;
         }
     } else {
@@ -135,7 +135,7 @@ fn remote_notify(window: &Placeholder) -> impl Fn() + Send + 'static {
     let weak = window.as_weak();
     move || {
         if let Err(error) = weak.upgrade_in_event_loop(|window| window.invoke_remote()) {
-            eprintln!("egsob: remote: {error}");
+            log::warn(&format!("remote: {error}"));
         }
     }
 }
@@ -145,13 +145,13 @@ fn start_video(window: &Placeholder) -> Option<Playback> {
     match Playback::start() {
         Ok(playback) => {
             if let Err(error) = video::attach(window, playback) {
-                eprintln!("egsob: video disabled: {error}");
+                log::warn(&format!("video disabled: {error}"));
                 return None;
             }
             Some(playback)
         }
         Err(error) => {
-            eprintln!("egsob: video disabled: {error}");
+            log::warn(&format!("video disabled: {error}"));
             None
         }
     }

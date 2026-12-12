@@ -8,7 +8,7 @@ use std::rc::Rc;
 use std::time::{Duration, Instant};
 
 use egsob_core::{
-    Action, Playback, PlaybackEvent, Remote, RemoteEvent, TEST_MEDIA_PATH, load_test_media,
+    Action, Playback, PlaybackEvent, Remote, RemoteEvent, TEST_MEDIA_PATH, load_test_media, log,
 };
 use slint::platform::WindowEvent;
 use slint::{ComponentHandle, ModelRc, SharedString, Timer, TimerMode, VecModel, Weak};
@@ -52,7 +52,7 @@ pub fn start(window: &Placeholder, playback: Playback, remote: Remote) -> Timer 
     let items = match load_test_media(Path::new(TEST_MEDIA_PATH)) {
         Ok(items) => items,
         Err(error) => {
-            eprintln!("egsob: test list {TEST_MEDIA_PATH}: {error}");
+            log::error(&format!("test list {TEST_MEDIA_PATH}: {error}"));
             let reason = error.to_string();
             show(
                 window,
@@ -181,14 +181,14 @@ fn step(state: &mut State, playback: Playback, window: &Placeholder) {
     while let Some(event) = playback.next_event() {
         let report = report(event);
         if report == Report::Started {
-            eprintln!("egsob: {}", playing_line(autoplay.title()));
+            log::info(&playing_line(autoplay.title()));
         }
         autoplay.report(report, now);
     }
     if autoplay.take_stop() {
         state.loader = Loader::default();
         if let Err(error) = playback.stop() {
-            eprintln!("egsob: stop: {error}");
+            log::warn(&format!("stop: {error}"));
         }
     }
     autoplay.tick(now);
@@ -216,7 +216,7 @@ fn log_frames(state: &mut State, playback: Playback, screen: &Screen, now: Insta
     let showing = (*screen == Screen::Video).then(|| state.autoplay.title());
     let reading = showing.and_then(|_| playback.frame_stats());
     for line in state.frames.tick(now, showing, reading) {
-        eprintln!("egsob: {line}");
+        log::info(&line);
     }
 }
 
@@ -247,7 +247,7 @@ fn show_list(window: &Placeholder, state: &mut State, screen: &Screen) {
     }
     let top = state.list.top();
     if state.shown_top.is_none() {
-        eprintln!("egsob: list shown");
+        log::info("list shown");
     }
     if state.shown_top != Some(top) {
         let titles: Vec<SharedString> = (state.autoplay.titles().skip(top).take(ROWS))
@@ -289,7 +289,7 @@ fn report(event: PlaybackEvent) -> Report {
         PlaybackEvent::Started => Report::Started,
         PlaybackEvent::Ended => Report::Ended,
         PlaybackEvent::Failed(error) => {
-            eprintln!("egsob: playback failed: {error}");
+            log::warn(&format!("playback failed: {error}"));
             Report::Failed(error.to_string())
         }
     }
