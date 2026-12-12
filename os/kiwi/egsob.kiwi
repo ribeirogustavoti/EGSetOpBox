@@ -101,6 +101,7 @@
 		<package name="fontconfig"/>
 		<package name="dejavu-sans-fonts"/>
 		<package name="mpv-libs"/>
+		<package name="sqlite-libs"/>
 		<package name="alsa-utils"/>
 		<package name="grub2-efi-aa64" arch="aarch64"/>
 		<package name="grub2-efi-aa64-modules" arch="aarch64"/>
