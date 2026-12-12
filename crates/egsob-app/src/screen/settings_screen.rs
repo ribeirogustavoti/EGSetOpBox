@@ -2,7 +2,7 @@
 //! The settings screen on the window: opened from the list's last row, its actions and its
 //! rows (Chat Master D-269, D-274).
 
-use egsob_core::{Action, Store, log};
+use egsob_core::{Action, SecretStatus, Store, log};
 use slint::{ModelRc, SharedString, VecModel};
 
 use super::settings::{CATEGORIES, Category, Outcome, SettingsFocus};
@@ -11,6 +11,9 @@ use crate::ui::{Placeholder, SettingsRow};
 
 /// The list's last row, which opens the settings screen (D-269).
 pub const SETTINGS_TITLE: &str = "Settings";
+
+/// The secret shown without its last characters (D-269).
+const PASSWORD: &str = "opensubtitles.password";
 
 /// The settings screen's focus while it is open, and what its rows show.
 pub struct SettingsScreen {
@@ -124,7 +127,26 @@ impl SettingsScreen {
                 Ok(_) => "present".to_owned(),
                 Err(_) => "unavailable".to_owned(),
             },
-            _ => String::new(),
+            (category, row) => category
+                .secret(row)
+                .map_or_else(String::new, |name| self.secret_value(name)),
+        }
+    }
+
+    /// A secret's row value (D-269, D-274): `not set`, or `set (…<last 4>)`; the password
+    /// only `set`.
+    fn secret_value(&self, name: &str) -> String {
+        let Ok(store) = &self.store else {
+            return "unavailable".to_owned();
+        };
+        match store.secret_status(name) {
+            Ok(SecretStatus::NotSet) => "not set".to_owned(),
+            Ok(SecretStatus::Set { .. }) if name == PASSWORD => "set".to_owned(),
+            Ok(SecretStatus::Set { hint }) => format!("set (…{hint})"),
+            Err(error) => {
+                log::warn(&format!("secret {name}: {error}"));
+                "unreadable".to_owned()
+            }
         }
     }
 }
