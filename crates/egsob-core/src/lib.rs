@@ -5,6 +5,7 @@ mod action;
 mod error;
 mod live;
 mod playback;
+mod remote;
 mod test_media;
 mod tools;
 
@@ -12,5 +13,6 @@ pub use action::Action;
 pub use error::CoreError;
 pub use live::{LiveResolve, Stream};
 pub use playback::{FrameStats, Playback, PlaybackEvent, VideoSurface};
+pub use remote::{CEC_DEVICE, Remote, RemoteEvent};
 pub use test_media::{TEST_MEDIA_PATH, TestItem, TestSource, load_test_media, parse_test_media};
 pub use tools::{STATE_DIR, ToolReport, update_tools};
