@@ -26,6 +26,8 @@ export component Placeholder inherits Window {
 
     // Called for every key press, with the key's action.
     callback action(KeyAction);
+    // Called on the UI thread when the TV remote has events to take (Chat Master D-247).
+    callback remote();
 
     property <bool> error-visible: root.error-title != "";
     property <bool> splash-visible: !root.error-visible && !root.video-visible;

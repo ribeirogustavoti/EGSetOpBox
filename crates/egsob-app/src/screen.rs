@@ -6,7 +6,9 @@ use std::path::Path;
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
-use egsob_core::{Action, Playback, PlaybackEvent, TEST_MEDIA_PATH, load_test_media};
+use egsob_core::{
+    Action, Playback, PlaybackEvent, Remote, RemoteEvent, TEST_MEDIA_PATH, load_test_media,
+};
 use slint::{ComponentHandle, Timer, TimerMode};
 
 use crate::autoplay::{AutoPlay, Report, Screen};
@@ -29,12 +31,12 @@ struct State {
     frames: FrameLog,
 }
 
-/// Starts auto-play of the test list on `playback`, handles the keys of `window` and shows
-/// its screens there.
+/// Starts auto-play of the test list on `playback`, handles the keys of `window` and the
+/// events of `remote`, and shows its screens there.
 ///
 /// Keep the returned timer alive as long as the UI runs. If the test list cannot be read,
-/// the error screen stays with the reason and nothing plays.
-pub fn start(window: &Placeholder, playback: Playback) -> Timer {
+/// the error screen stays with the reason, nothing plays and the remote is dropped.
+pub fn start(window: &Placeholder, playback: Playback, remote: Remote) -> Timer {
     let timer = Timer::default();
     let items = match load_test_media(Path::new(TEST_MEDIA_PATH)) {
         Ok(items) => items,
@@ -62,6 +64,12 @@ pub fn start(window: &Placeholder, playback: Playback) -> Timer {
     }));
     let key_state = Rc::clone(&state);
     window.on_action(move |key| on_key(&mut key_state.borrow_mut(), playback, keys::action(key)));
+    let remote_state = Rc::clone(&state);
+    window.on_remote(move || {
+        while let Some(event) = remote.try_next() {
+            on_remote(&mut remote_state.borrow_mut(), playback, event);
+        }
+    });
     let weak = window.as_weak();
     timer.start(TimerMode::Repeated, TICK, move || {
         if let Some(window) = weak.upgrade() {
@@ -69,6 +77,15 @@ pub fn start(window: &Placeholder, playback: Playback) -> Timer {
         }
     });
     timer
+}
+
+/// What a remote event does: an action as a key (D-248); TV standby pauses the player
+/// (D-249).
+fn on_remote(state: &mut State, playback: Playback, event: RemoteEvent) {
+    match event {
+        RemoteEvent::Action(action) => on_key(state, playback, Some(action)),
+        RemoteEvent::Standby => keys::set_pause(playback, true),
+    }
 }
 
 /// What a key or remote action does (Chat Master D-191, D-248): channel up/down on every

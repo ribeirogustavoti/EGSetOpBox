@@ -18,7 +18,7 @@ mod ui {
     slint::include_modules!();
 }
 
-use egsob_core::Playback;
+use egsob_core::{Playback, Remote};
 use slint::ComponentHandle;
 use ui::Placeholder;
 
@@ -54,10 +54,12 @@ fn clock_text() -> String {
 }
 
 /// Shows the placeholder screen on KMS and refreshes the clock every second (D-126),
-/// with the player's video drawn under it (D-182) and auto-play of the test list (D-188).
+/// with the player's video drawn under it (D-182), auto-play of the test list (D-188) and
+/// the TV remote (D-247).
 fn run_ui() -> Result<(), slint::PlatformError> {
     let window = Placeholder::new()?;
-    let _autoplay = start_video(&window).map(|playback| screen::start(&window, playback));
+    let remote = Remote::start(remote_notify(&window));
+    let _autoplay = start_video(&window).map(|playback| screen::start(&window, playback, remote));
     window.set_build_line(build_line().into());
     window.set_clock(clock_text().into());
     let weak = window.as_weak();
@@ -72,6 +74,16 @@ fn run_ui() -> Result<(), slint::PlatformError> {
         },
     );
     window.run()
+}
+
+/// Asks the UI thread to take the remote's events, through the window's `remote` callback.
+fn remote_notify(window: &Placeholder) -> impl Fn() + Send + 'static {
+    let weak = window.as_weak();
+    move || {
+        if let Err(error) = weak.upgrade_in_event_loop(|window| window.invoke_remote()) {
+            eprintln!("egsob: remote: {error}");
+        }
+    }
 }
 
 /// Starts the player and draws its video under `window`; on failure the UI runs without it.
