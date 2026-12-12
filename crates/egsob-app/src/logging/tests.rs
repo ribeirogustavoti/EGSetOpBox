@@ -1,0 +1,67 @@
+// SPDX-License-Identifier: GPL-3.0-only
+//! Log levels and the line format.
+
+use std::io;
+use std::sync::{Arc, Mutex};
+
+use egsob_core::log;
+use tracing_subscriber::fmt::MakeWriter;
+
+use super::{Line, LogLevel};
+
+#[test]
+fn the_four_levels_parse_and_others_do_not() {
+    assert_eq!(LogLevel::parse("error"), Some(LogLevel::Error));
+    assert_eq!(LogLevel::parse("warn"), Some(LogLevel::Warn));
+    assert_eq!(LogLevel::parse("info"), Some(LogLevel::Info));
+    assert_eq!(LogLevel::parse("debug"), Some(LogLevel::Debug));
+    assert_eq!(LogLevel::parse("trace"), None);
+    assert_eq!(LogLevel::default(), LogLevel::Info);
+}
+
+/// Collects what the formatter writes.
+#[derive(Clone, Default)]
+struct Captured(Arc<Mutex<Vec<u8>>>);
+
+impl io::Write for Captured {
+    fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+        self.0
+            .lock()
+            .map_err(|_| io::Error::other("poisoned"))?
+            .extend_from_slice(bytes);
+        Ok(bytes.len())
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        Ok(())
+    }
+}
+
+impl<'a> MakeWriter<'a> for Captured {
+    type Writer = Self;
+
+    fn make_writer(&'a self) -> Self::Writer {
+        self.clone()
+    }
+}
+
+#[test]
+fn lines_start_with_egsob_and_name_warnings_and_errors() {
+    let captured = Captured::default();
+    let subscriber = tracing_subscriber::fmt()
+        .event_format(Line)
+        .with_writer(captured.clone())
+        .with_max_level(LogLevel::Info.filter())
+        .finish();
+    tracing::subscriber::with_default(subscriber, || {
+        log::info("playing: Big Buck Bunny");
+        log::warn("seek: no duration");
+        log::error("database: locked");
+        log::debug("not shown at info");
+    });
+    let text = String::from_utf8(captured.0.lock().unwrap().clone()).unwrap();
+    assert_eq!(
+        text,
+        "egsob: playing: Big Buck Bunny\negsob: warning: seek: no duration\negsob: error: database: locked\n"
+    );
+}

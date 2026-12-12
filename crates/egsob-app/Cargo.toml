@@ -16,6 +16,8 @@ path = "src/main.rs"
 egsob-core.workspace = true
 chrono = { version = "0.4.45", default-features = false, features = ["clock"] }
 slint = { version = "1.18", default-features = false, features = ["compat-1-2", "std", "backend-linuxkms", "renderer-femtovg"] }
+tracing = { version = "0.1", default-features = false, features = ["std"] }
+tracing-subscriber = { version = "0.3", default-features = false, features = ["fmt", "std"] }
 
 [build-dependencies]
 slint-build = "1.18"
