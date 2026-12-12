@@ -1,0 +1,48 @@
+// SPDX-License-Identifier: GPL-3.0-only
+//! Settings categories, rows and focus.
+
+use egsob_core::Action;
+
+use super::{CATEGORIES, Category, Outcome, SettingsFocus};
+
+#[test]
+fn starts_on_the_first_category_and_stops_at_both_ends() {
+    let mut focus = SettingsFocus::default();
+    assert_eq!((focus.category(), focus.row()), (Category::ApiKeys, None));
+    focus.act(Action::Up);
+    assert_eq!(focus.category(), Category::ApiKeys);
+    for _ in 0..CATEGORIES.len() {
+        focus.act(Action::Down);
+    }
+    assert_eq!(focus.category(), Category::About);
+}
+
+#[test]
+fn right_or_ok_enters_and_back_goes_up_then_closes() {
+    let mut focus = SettingsFocus::default();
+    assert_eq!(focus.act(Action::Right), Outcome::Stay);
+    assert_eq!(focus.row(), Some(0));
+    focus.act(Action::Down);
+    focus.act(Action::Down);
+    assert_eq!(focus.row(), Some(1));
+    assert_eq!(focus.act(Action::Back), Outcome::Stay);
+    assert_eq!(focus.row(), None);
+    focus.act(Action::Ok);
+    assert_eq!(focus.row(), Some(0));
+    focus.act(Action::Back);
+    assert_eq!(focus.act(Action::Back), Outcome::Close);
+}
+
+#[test]
+fn every_category_has_rows() {
+    let names: Vec<&str> = CATEGORIES.iter().map(|category| category.name()).collect();
+    assert_eq!(
+        names,
+        ["API keys", "OpenSubtitles account", "Logging", "About"]
+    );
+    assert!(
+        CATEGORIES
+            .iter()
+            .all(|category| !category.labels().is_empty())
+    );
+}

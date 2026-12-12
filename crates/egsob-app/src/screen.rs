@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! Runs auto-play every 250 ms, handles the keys and shows the screen (Chat Master D-188,
-//! D-191, D-250).
+//! D-191, D-250, D-269).
 
 use std::cell::RefCell;
+use std::iter;
 use std::path::Path;
 use std::rc::Rc;
 use std::time::{Duration, Instant};
@@ -22,18 +23,22 @@ use crate::ui::Placeholder;
 mod keys;
 mod list;
 mod pointer;
+mod settings;
+mod settings_screen;
 
 use list::{ListFocus, ROWS};
 use pointer::Pointer;
+use settings_screen::{SETTINGS_TITLE, SettingsScreen};
 
 /// How often the player is polled and the screen updated.
 const TICK: Duration = Duration::from_millis(250);
 
-/// Auto-play, the list focus, the loader, the OSD and the frame statistics, shared by the
-/// timer and the key callback.
+/// Auto-play, the list focus, the settings screen, the loader, the OSD and the frame
+/// statistics, shared by the timer and the key callback.
 struct State {
     autoplay: AutoPlay,
     list: ListFocus,
+    settings: SettingsScreen,
     /// The first row the list shows, while it shows.
     shown_top: Option<usize>,
     pointer: Pointer,
@@ -67,10 +72,11 @@ pub fn start(window: &Placeholder, playback: Playback, remote: Remote) -> Timer 
     let Some(autoplay) = AutoPlay::new(items, Instant::now()) else {
         return timer;
     };
-    let list = ListFocus::new(autoplay.titles().count());
+    let list = ListFocus::new(autoplay.titles().count() + 1);
     let state = Rc::new(RefCell::new(State {
         autoplay,
         list,
+        settings: SettingsScreen::default(),
         shown_top: None,
         pointer: Pointer::default(),
         loader: Loader::default(),
@@ -130,6 +136,10 @@ fn on_key(state: &mut State, playback: Playback, action: Option<Action>) {
     let Some(action) = action else {
         return;
     };
+    if screen == Screen::List && state.settings.is_open() {
+        state.settings.act(action);
+        return;
+    }
     if screen == Screen::List {
         on_list(state, action);
         return;
@@ -152,6 +162,7 @@ fn on_key(state: &mut State, playback: Playback, action: Option<Action>) {
 /// The mouse over row `row` of the visible titles focuses that item, on the list (D-251).
 fn on_hover(state: &mut State, row: i32) {
     if state.autoplay.screen(Instant::now()) == Screen::List
+        && !state.settings.is_open()
         && let Ok(row) = usize::try_from(row)
     {
         state.list.set(state.list.top() + row);
@@ -159,7 +170,8 @@ fn on_hover(state: &mut State, row: i32) {
 }
 
 /// What an action does on the list (D-250): Up/Down move the focus by one row, channel
-/// up/down by one screen, OK plays the focused item.
+/// up/down by one screen, OK plays the focused item or, on the last row, opens the settings
+/// screen (D-269).
 fn on_list(state: &mut State, action: Action) {
     let page = ROWS.cast_signed();
     match action {
@@ -167,6 +179,9 @@ fn on_list(state: &mut State, action: Action) {
         Action::Down => state.list.step(1),
         Action::ChannelUp => state.list.step(page),
         Action::ChannelDown => state.list.step(-page),
+        Action::Ok if state.list.focus() == state.autoplay.titles().count() => {
+            state.settings.open();
+        }
         Action::Ok => state.autoplay.play(state.list.focus()),
         _ => {}
     }
@@ -229,19 +244,22 @@ fn hide_pointer(window: &Placeholder, state: &mut State, now: Instant) {
 }
 
 /// Shows the screen and the list at once after a key, so the focus does not wait for the
-/// next tick.
+/// next tick, and the settings screen, which only a key or the mouse changes (D-269).
 fn refresh(window: &Weak<Placeholder>, state: &mut State) {
     if let Some(window) = window.upgrade() {
         let screen = state.autoplay.screen(Instant::now());
         show(&window, &screen);
         show_list(&window, state, &screen);
+        state.settings.show(&window, screen == Screen::List);
     }
 }
 
-/// Shows the list's visible titles and focus (D-250, D-257); the titles are set again only
-/// when the list scrolls. Writes `list shown` (D-252) each time the list appears.
+/// Shows the list's visible titles, the last one `Settings`, and the focus (D-250, D-257,
+/// D-269); the titles are set again only when the list scrolls. Writes `list shown` (D-252)
+/// each time the list appears.
 fn show_list(window: &Placeholder, state: &mut State, screen: &Screen) {
-    if *screen != Screen::List {
+    window.set_list_visible(*screen == Screen::List && !state.settings.is_open());
+    if *screen != Screen::List || state.settings.is_open() {
         state.shown_top = None;
         return;
     }
@@ -250,7 +268,8 @@ fn show_list(window: &Placeholder, state: &mut State, screen: &Screen) {
         log::info("list shown");
     }
     if state.shown_top != Some(top) {
-        let titles: Vec<SharedString> = (state.autoplay.titles().skip(top).take(ROWS))
+        let titles = state.autoplay.titles().chain(iter::once(SETTINGS_TITLE));
+        let titles: Vec<SharedString> = (titles.skip(top).take(ROWS))
             .map(SharedString::from)
             .collect();
         window.set_list_titles(ModelRc::new(VecModel::from(titles)));
@@ -302,7 +321,6 @@ fn show(window: &Placeholder, screen: &Screen) {
         Screen::Video => (true, "", ""),
         Screen::Error { title, reason } => (false, title.as_str(), reason.as_str()),
     };
-    window.set_list_visible(*screen == Screen::List);
     window.set_video_visible(video);
     window.set_error_title(title.into());
     window.set_error_reason(reason.into());
