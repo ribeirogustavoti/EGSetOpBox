@@ -7,6 +7,7 @@ use std::path::Path;
 use egsob_data::{Database, KeyOrigin, Secret, SecretKey, Secrets, Settings};
 
 use crate::error::CoreError;
+use crate::log;
 use crate::tools::STATE_DIR;
 
 /// The database file in the state directory (D-263).
@@ -103,7 +104,7 @@ impl Store {
     }
 
     /// Whether the secret `name` is stored. One that cannot be decrypted is removed, with
-    /// `egsob: secret <name> cannot be read; removed` on stderr, and reads as not set (D-266).
+    /// the warning `secret <name> cannot be read; removed`, and reads as not set (D-266).
     ///
     /// # Errors
     ///
@@ -114,7 +115,7 @@ impl Store {
             Secret::Set(value) => SecretStatus::Set { hint: hint(&value) },
             Secret::NotSet => SecretStatus::NotSet,
             Secret::Removed => {
-                eprintln!("egsob: secret {name} cannot be read; removed");
+                log::warn(&format!("secret {name} cannot be read; removed"));
                 SecretStatus::NotSet
             }
         })
