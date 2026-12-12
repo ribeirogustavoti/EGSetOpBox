@@ -6,8 +6,10 @@ mod error;
 mod key;
 mod schema;
 mod secrets;
+mod settings;
 
 pub use database::Database;
 pub use error::DataError;
 pub use key::{KEY_LEN, KeyOrigin, SecretKey};
 pub use secrets::{Secret, Secrets};
+pub use settings::Settings;
