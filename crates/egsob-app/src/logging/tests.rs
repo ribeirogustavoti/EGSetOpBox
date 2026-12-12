@@ -7,7 +7,7 @@ use std::sync::{Arc, Mutex};
 use egsob_core::log;
 use tracing_subscriber::fmt::MakeWriter;
 
-use super::{Line, LogLevel};
+use super::{Line, LogLevel, Logging};
 
 #[test]
 fn the_four_levels_parse_and_others_do_not() {
@@ -17,6 +17,17 @@ fn the_four_levels_parse_and_others_do_not() {
     assert_eq!(LogLevel::parse("debug"), Some(LogLevel::Debug));
     assert_eq!(LogLevel::parse("trace"), None);
     assert_eq!(LogLevel::default(), LogLevel::Info);
+    for name in ["error", "warn", "info", "debug"] {
+        assert_eq!(LogLevel::parse(name).map(LogLevel::name), Some(name));
+    }
+}
+
+#[test]
+fn the_logger_tells_its_level() {
+    let logging = Logging::init();
+    assert_eq!(logging.level(), LogLevel::Info);
+    logging.set_level(LogLevel::Debug);
+    assert_eq!(logging.clone().level(), LogLevel::Debug);
 }
 
 /// Collects what the formatter writes.
