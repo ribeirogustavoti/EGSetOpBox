@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! The HDMI-CEC adapter, through the kernel CEC API (Chat Master D-24, D-246).
 
+use std::io;
 use std::path::Path;
 
 use cec_linux::{
-    CecDevice, CecEvent, CecLogAddrType, CecLogAddrs, CecModeFollower, CecModeInitiator,
-    CecPrimDevType, OSDStr, PollFlags, PollTimeout, VendorID, Version,
+    CecDevice, CecEvent, CecLogAddrType, CecLogAddrs, CecLogicalAddress, CecModeFollower,
+    CecModeInitiator, CecOpcode, CecPrimDevType, OSDStr, PollFlags, PollTimeout, VendorID, Version,
 };
 
 use crate::error::InputError;
@@ -65,6 +66,30 @@ impl Cec {
                 return Ok(input);
             }
         }
+    }
+
+    /// Makes the box the TV's source: `Image View On` to the TV, which turns it on, then
+    /// `Active Source` with `physical` to every device, from logical address `logical`
+    /// (Chat Master D-249).
+    ///
+    /// # Errors
+    /// [`InputError::Cec`] if `logical` is not a logical address (0–15) or a message is not
+    /// sent.
+    pub fn announce(&self, physical: u16, logical: u8) -> Result<(), InputError> {
+        let from = CecLogicalAddress::try_from(logical).map_err(|_| {
+            InputError::cec("announce", io::Error::from(io::ErrorKind::InvalidInput))
+        })?;
+        self.device
+            .transmit(from, CecLogicalAddress::Tv, CecOpcode::ImageViewOn)
+            .map_err(|source| InputError::cec("send Image View On", source))?;
+        self.device
+            .transmit_data(
+                from,
+                CecLogicalAddress::UnregisteredBroadcast,
+                CecOpcode::ActiveSource,
+                &physical.to_be_bytes(),
+            )
+            .map_err(|source| InputError::cec("send Active Source", source))
     }
 
     /// The adapter state carried by the next event; `None` for lost-message events.
