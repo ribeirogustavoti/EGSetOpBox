@@ -48,6 +48,23 @@ fn the_mouse_focuses_categories_and_rows_on_screen_only() {
 }
 
 #[test]
+fn ok_left_and_right_on_a_row_are_for_the_app() {
+    let mut focus = SettingsFocus::default();
+    focus.act(Action::Down);
+    focus.act(Action::Down);
+    assert_eq!(focus.act(Action::Left), Outcome::Stay);
+    focus.act(Action::Ok);
+    for action in [Action::Ok, Action::Left, Action::Right] {
+        let row = Outcome::Row {
+            category: Category::Logging,
+            row: 0,
+            action,
+        };
+        assert_eq!(focus.act(action), row);
+    }
+}
+
+#[test]
 fn every_category_has_rows() {
     let names: Vec<&str> = CATEGORIES.iter().map(|category| category.name()).collect();
     assert_eq!(
