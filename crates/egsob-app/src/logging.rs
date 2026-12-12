@@ -32,6 +32,9 @@ pub enum LogLevel {
 }
 
 impl LogLevel {
+    /// The levels, from the fewest lines to the most.
+    const ALL: [Self; 4] = [Self::Error, Self::Warn, Self::Info, Self::Debug];
+
     /// The level named `text` (`error`, `warn`, `info` or `debug`).
     pub fn parse(text: &str) -> Option<Self> {
         match text {
@@ -40,6 +43,16 @@ impl LogLevel {
             "info" => Some(Self::Info),
             "debug" => Some(Self::Debug),
             _ => None,
+        }
+    }
+
+    /// The level's name, as in the setting.
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Error => "error",
+            Self::Warn => "warn",
+            Self::Info => "info",
+            Self::Debug => "debug",
         }
     }
 
@@ -54,6 +67,7 @@ impl LogLevel {
 }
 
 /// The installed logger; its level can change while egsob runs.
+#[derive(Clone)]
 pub struct Logging {
     level: reload::Handle<LevelFilter, Registry>,
 }
@@ -73,6 +87,14 @@ impl Logging {
             eprintln!("egsob: error: logging: {error}");
         }
         Self { level }
+    }
+
+    /// The level it logs at; [`LogLevel::Info`] when the logger is not installed.
+    pub fn level(&self) -> LogLevel {
+        let current = self.level.clone_current();
+        (LogLevel::ALL.into_iter())
+            .find(|level| Some(level.filter()) == current)
+            .unwrap_or_default()
     }
 
     /// Logs at `level` from now on.

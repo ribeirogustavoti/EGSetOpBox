@@ -2,22 +2,33 @@
 //! The settings screen on the window: opened from the list's last row, its actions and its
 //! rows (Chat Master D-269, D-274).
 
-use egsob_core::Action;
+use egsob_core::{Action, Store};
 use slint::{ModelRc, SharedString, VecModel};
 
-use super::settings::{CATEGORIES, Outcome, SettingsFocus};
+use super::settings::{CATEGORIES, Category, Outcome, SettingsFocus};
+use crate::logging::Logging;
 use crate::ui::{Placeholder, SettingsRow};
 
 /// The list's last row, which opens the settings screen (D-269).
 pub const SETTINGS_TITLE: &str = "Settings";
 
-/// The settings screen's focus while it is open.
-#[derive(Debug, Default)]
+/// The settings screen's focus while it is open, and what its rows show.
 pub struct SettingsScreen {
     focus: Option<SettingsFocus>,
+    store: Result<Store, String>,
+    logging: Logging,
 }
 
 impl SettingsScreen {
+    /// A closed screen over `store` (or why it did not open) and `logging`.
+    pub fn new(store: Result<Store, String>, logging: Logging) -> Self {
+        Self {
+            focus: None,
+            store,
+            logging,
+        }
+    }
+
     /// Whether the screen is open.
     pub fn is_open(&self) -> bool {
         self.focus.is_some()
@@ -62,10 +73,11 @@ impl SettingsScreen {
             .iter()
             .map(|category| category.name().into())
             .collect();
-        let rows: Vec<SettingsRow> = (focus.category().labels().iter())
-            .map(|label| SettingsRow {
+        let category = focus.category();
+        let rows: Vec<SettingsRow> = (category.labels().iter().enumerate())
+            .map(|(row, label)| SettingsRow {
                 label: (*label).into(),
-                value: SharedString::new(),
+                value: self.value(window, category, row).into(),
             })
             .collect();
         window.set_settings_categories(ModelRc::new(VecModel::from(names)));
@@ -73,6 +85,25 @@ impl SettingsScreen {
         window.set_settings_rows(ModelRc::new(VecModel::from(rows)));
         window.set_settings_in_rows(focus.row().is_some());
         window.set_settings_row(index(focus.row().unwrap_or_default()));
+    }
+
+    /// The value of row `row` of `category` (D-274).
+    fn value(&self, window: &Placeholder, category: Category, row: usize) -> String {
+        match (category, row) {
+            (Category::Logging, _) => self.logging.level().name().to_owned(),
+            (Category::About, 0) => window.get_build_line().into(),
+            (Category::About, 1) => window.get_address().into(),
+            (Category::About, 2) => match &self.store {
+                Ok(store) => format!("ready (schema {})", store.schema_version()),
+                Err(error) => error.clone(),
+            },
+            (Category::About, _) => match &self.store {
+                Ok(store) if store.key_created() => "created".to_owned(),
+                Ok(_) => "present".to_owned(),
+                Err(_) => "unavailable".to_owned(),
+            },
+            _ => String::new(),
+        }
     }
 }
 

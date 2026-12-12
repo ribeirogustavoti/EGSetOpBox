@@ -63,10 +63,11 @@ fn clock_text() -> String {
 /// with the player's video drawn under it (D-182), auto-play of the test list (D-188), the
 /// TV remote (D-247) and the box's address, read every 10 s (D-258).
 fn run_ui(logging: &Logging) -> Result<(), slint::PlatformError> {
-    let _store = open_store(logging);
+    let store = open_store(logging);
     let window = Placeholder::new()?;
     let remote = Remote::start(remote_notify(&window));
-    let _autoplay = start_video(&window).map(|playback| screen::start(&window, playback, remote));
+    let _autoplay = start_video(&window)
+        .map(|playback| screen::start(&window, playback, remote, store, logging.clone()));
     window.set_build_line(build_line().into());
     window.set_clock(clock_text().into());
     window.set_address(address_text().into());
@@ -92,13 +93,13 @@ fn run_ui(logging: &Logging) -> Result<(), slint::PlatformError> {
 }
 
 /// Opens the store of settings and secrets (D-267) and logs at its level (D-268); without
-/// it egsob runs on, at the default level.
-fn open_store(logging: &Logging) -> Option<Store> {
+/// it egsob runs on, at the default level, and the error is kept for the About category.
+fn open_store(logging: &Logging) -> Result<Store, String> {
     let store = match Store::open() {
         Ok(store) => store,
         Err(error) => {
             log::error(&format!("database: {error}"));
-            return None;
+            return Err(error.to_string());
         }
     };
     log::info(&format!(
@@ -119,7 +120,7 @@ fn open_store(logging: &Logging) -> Option<Store> {
         Ok(None) => {}
         Err(error) => log::warn(&format!("{LOG_LEVEL_SETTING}: {error}")),
     }
-    Some(store)
+    Ok(store)
 }
 
 /// The box's address line on the list (D-258): `IP <address>`, or `no network`.

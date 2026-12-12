@@ -9,7 +9,8 @@ use std::rc::Rc;
 use std::time::{Duration, Instant};
 
 use egsob_core::{
-    Action, Playback, PlaybackEvent, Remote, RemoteEvent, TEST_MEDIA_PATH, load_test_media, log,
+    Action, Playback, PlaybackEvent, Remote, RemoteEvent, Store, TEST_MEDIA_PATH, load_test_media,
+    log,
 };
 use slint::platform::WindowEvent;
 use slint::{ComponentHandle, ModelRc, SharedString, Timer, TimerMode, VecModel, Weak};
@@ -17,6 +18,7 @@ use slint::{ComponentHandle, ModelRc, SharedString, Timer, TimerMode, VecModel, 
 use crate::autoplay::{AutoPlay, Report, Screen};
 use crate::frames::FrameLog;
 use crate::loader::Loader;
+use crate::logging::Logging;
 use crate::osd::{self, Osd};
 use crate::ui::Placeholder;
 
@@ -48,11 +50,18 @@ struct State {
 }
 
 /// Starts auto-play of the test list on `playback`, handles the keys of `window` and the
-/// events of `remote`, and shows its screens there.
+/// events of `remote`, and shows its screens there; the settings screen shows `store` (or
+/// why it did not open) and `logging`'s level.
 ///
 /// Keep the returned timer alive as long as the UI runs. If the test list cannot be read,
 /// the error screen stays with the reason, nothing plays and the remote is dropped.
-pub fn start(window: &Placeholder, playback: Playback, remote: Remote) -> Timer {
+pub fn start(
+    window: &Placeholder,
+    playback: Playback,
+    remote: Remote,
+    store: Result<Store, String>,
+    logging: Logging,
+) -> Timer {
     let timer = Timer::default();
     let items = match load_test_media(Path::new(TEST_MEDIA_PATH)) {
         Ok(items) => items,
@@ -76,7 +85,7 @@ pub fn start(window: &Placeholder, playback: Playback, remote: Remote) -> Timer 
     let state = Rc::new(RefCell::new(State {
         autoplay,
         list,
-        settings: SettingsScreen::default(),
+        settings: SettingsScreen::new(store, logging),
         shown_top: None,
         pointer: Pointer::default(),
         loader: Loader::default(),
