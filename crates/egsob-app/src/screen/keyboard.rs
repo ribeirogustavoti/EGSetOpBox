@@ -129,6 +129,11 @@ impl KeyboardFocus {
         self.index
     }
 
+    /// The focused key.
+    pub fn key(&self) -> Key {
+        layout()[self.index].key
+    }
+
     /// Moves with an arrow, without wrapping (D-276): Left/Right along the row, Up/Down to
     /// the key of the next row nearest by position.
     pub fn step(&mut self, action: Action) {

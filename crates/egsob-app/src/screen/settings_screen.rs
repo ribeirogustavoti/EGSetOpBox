@@ -5,7 +5,7 @@
 use egsob_core::{Action, SecretStatus, Store, log};
 use slint::{ModelRc, SharedString, VecModel};
 
-use super::entry_screen::EntryScreen;
+use super::entry_screen::{EntryOutcome, EntryScreen};
 use super::settings::{CATEGORIES, Category, Outcome, SettingsFocus};
 use crate::logging::{LOG_LEVEL_SETTING, Logging};
 use crate::ui::{Placeholder, SettingsRow};
@@ -50,8 +50,14 @@ impl SettingsScreen {
     /// categories closes it.
     pub fn act(&mut self, action: Action) {
         if let Some(entry) = &mut self.entry {
-            if entry.act(action) {
-                self.entry = None;
+            match entry.act(action) {
+                EntryOutcome::Stay => {}
+                EntryOutcome::Done(text) => {
+                    let name = entry.name();
+                    self.entry = None;
+                    self.store_secret(name, &text);
+                }
+                EntryOutcome::Cancel => self.entry = None,
             }
             return;
         }
@@ -76,12 +82,27 @@ impl SettingsScreen {
 
     /// OK on a secret's row opens the text-entry screen for it, with a database (D-270).
     fn edit(&mut self, category: Category, row: usize) {
-        if let (Some(_), Some(title), Ok(_)) = (
+        if let (Some(name), Some(title), Ok(_)) = (
             category.secret(row),
             category.labels().get(row),
             &self.store,
         ) {
-            self.entry = Some(EntryScreen::new(title));
+            self.entry = Some(EntryScreen::new(name, title, name == PASSWORD));
+        }
+    }
+
+    /// Stores `value` as the secret `name` and writes `secret <name> stored`, or a warning
+    /// (D-276); never the value.
+    fn store_secret(&self, name: &str, value: &str) {
+        let stored = match &self.store {
+            Ok(store) => store
+                .set_secret(name, value)
+                .map_err(|error| error.to_string()),
+            Err(error) => Err(error.clone()),
+        };
+        match stored {
+            Ok(()) => log::info(&format!("secret {name} stored")),
+            Err(error) => log::warn(&format!("secret {name}: {error}")),
         }
     }
 
