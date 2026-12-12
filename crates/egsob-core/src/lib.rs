@@ -4,6 +4,7 @@
 mod action;
 mod error;
 mod live;
+pub mod log;
 mod network;
 mod playback;
 mod remote;
