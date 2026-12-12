@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! On-screen keyboard keys, places and focus.
 
+use egsob_core::Action;
+
 use super::{Key, KeyboardFocus, layout};
 
 /// The focused key.
@@ -42,6 +44,35 @@ fn letters_show_as_capitals_with_shift() {
 }
 
 #[test]
-fn the_focus_starts_on_q() {
-    assert_eq!(key(&KeyboardFocus::default()), Key::Char('q'));
+fn the_focus_starts_on_q_and_stops_at_the_edges() {
+    let mut focus = KeyboardFocus::default();
+    assert_eq!(key(&focus), Key::Char('q'));
+    focus.step(Action::Left);
+    assert_eq!(key(&focus), Key::Char('q'));
+    focus.step(Action::Up);
+    focus.step(Action::Up);
+    assert_eq!(key(&focus), Key::Char('1'));
+    for _ in 0..12 {
+        focus.step(Action::Right);
+    }
+    assert_eq!(key(&focus), Key::Char('0'));
+}
+
+#[test]
+fn up_and_down_go_to_the_nearest_key() {
+    let mut focus = KeyboardFocus::default();
+    focus.step(Action::Down);
+    assert_eq!(key(&focus), Key::Char('a'));
+    focus.step(Action::Down);
+    assert_eq!(key(&focus), Key::Char('z'));
+    focus.step(Action::Down);
+    assert_eq!(key(&focus), Key::Char('@'));
+    focus.step(Action::Down);
+    assert_eq!(key(&focus), Key::Char('@'));
+    for _ in 0..9 {
+        focus.step(Action::Right);
+    }
+    assert_eq!(key(&focus), Key::Cancel);
+    focus.step(Action::Up);
+    assert_eq!(key(&focus), Key::Char('m'));
 }

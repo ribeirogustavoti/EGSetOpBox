@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! The on-screen keyboard (Chat Master D-270, D-276): its keys, where they are and the
-//! focus.
+//! focus, moved with the arrows.
+
+use egsob_core::Action;
 
 /// A key of the on-screen keyboard.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -79,6 +81,12 @@ pub struct PlacedKey {
     pub x: f32,
 }
 
+impl PlacedKey {
+    fn centre(&self) -> f32 {
+        self.x + self.key.width() / 2.0
+    }
+}
+
 /// Every key, row by row, each row centred on the screen.
 pub fn layout() -> Vec<PlacedKey> {
     let chars = CHAR_ROWS
@@ -119,6 +127,33 @@ impl KeyboardFocus {
     /// The index in [`layout`] of the focused key.
     pub fn index(&self) -> usize {
         self.index
+    }
+
+    /// Moves with an arrow, without wrapping (D-276): Left/Right along the row, Up/Down to
+    /// the key of the next row nearest by position.
+    pub fn step(&mut self, action: Action) {
+        let keys = layout();
+        let current = keys[self.index];
+        let row = match action {
+            Action::Left | Action::Right => current.row,
+            Action::Up => current.row.wrapping_sub(1),
+            Action::Down => current.row + 1,
+            _ => return,
+        };
+        let nearest = (keys.iter().enumerate())
+            .filter(|(_, placed)| placed.row == row)
+            .filter(|(index, _)| match action {
+                Action::Left => *index + 1 == self.index,
+                Action::Right => *index == self.index + 1,
+                _ => true,
+            })
+            .min_by(|(_, a), (_, b)| {
+                let a = (a.centre() - current.centre()).abs();
+                a.total_cmp(&(b.centre() - current.centre()).abs())
+            });
+        if let Some((index, _)) = nearest {
+            self.index = index;
+        }
     }
 }
 

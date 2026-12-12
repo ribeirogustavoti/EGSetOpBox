@@ -49,9 +49,8 @@ impl SettingsScreen {
     /// Does `action` on the open screen, or on the text-entry screen over it; Back on the
     /// categories closes it.
     pub fn act(&mut self, action: Action) {
-        if self.entry.is_some() {
-            // Back is Cancel (D-270).
-            if action == Action::Back {
+        if let Some(entry) = &mut self.entry {
+            if entry.act(action) {
                 self.entry = None;
             }
             return;
