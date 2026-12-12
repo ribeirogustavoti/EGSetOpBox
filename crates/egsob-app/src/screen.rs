@@ -120,6 +120,7 @@ pub fn start(
         refresh(&hover_window, state);
     });
     on_settings_hover(window, &state);
+    on_entry_input(window, &state);
     let weak = window.as_weak();
     timer.start(TimerMode::Repeated, TICK, move || {
         if let Some(window) = weak.upgrade() {
@@ -196,6 +197,17 @@ fn on_settings_hover(window: &Placeholder, state: &Rc<RefCell<State>>) {
         let state = &mut row_state.borrow_mut();
         state.settings.hover_row(row);
         refresh(&row_window, state);
+    });
+}
+
+/// A USB keyboard types on the text-entry screen (D-270).
+fn on_entry_input(window: &Placeholder, state: &Rc<RefCell<State>>) {
+    let typed_state = Rc::clone(state);
+    let typed_window = window.as_weak();
+    window.on_typed(move |text| {
+        let state = &mut typed_state.borrow_mut();
+        state.settings.typed(&text);
+        refresh(&typed_window, state);
     });
 }
 

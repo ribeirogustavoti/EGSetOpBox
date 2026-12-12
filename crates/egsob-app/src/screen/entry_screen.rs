@@ -54,6 +54,28 @@ impl EntryScreen {
         EntryOutcome::Stay
     }
 
+    /// Takes what a USB keyboard typed (D-270): Enter is Done, Escape Cancel, Backspace
+    /// deletes, and printable characters are typed; other keys do nothing.
+    pub fn typed(&mut self, text: &str) -> EntryOutcome {
+        for c in text.chars() {
+            let outcome = match c {
+                '\n' | '\r' => self.field.press(Key::Done),
+                '\u{1b}' => EntryOutcome::Cancel,
+                '\u{8}' | '\u{7f}' => self.field.press(Key::Backspace),
+                // Slint sends the arrows and the function keys in the private use area.
+                c if c.is_control() || ('\u{e000}'..='\u{f8ff}').contains(&c) => EntryOutcome::Stay,
+                c => {
+                    self.field.type_char(c);
+                    EntryOutcome::Stay
+                }
+            };
+            if outcome != EntryOutcome::Stay {
+                return outcome;
+            }
+        }
+        EntryOutcome::Stay
+    }
+
     /// Shows the screen on `window`.
     pub fn show(&self, window: &Placeholder) {
         let keys: Vec<EntryKey> = (layout().iter())
@@ -72,3 +94,6 @@ impl EntryScreen {
         window.set_entry_key(i32::try_from(self.keyboard.index()).unwrap_or_default());
     }
 }
+
+#[cfg(test)]
+mod tests;

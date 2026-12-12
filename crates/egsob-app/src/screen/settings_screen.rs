@@ -50,15 +50,8 @@ impl SettingsScreen {
     /// categories closes it.
     pub fn act(&mut self, action: Action) {
         if let Some(entry) = &mut self.entry {
-            match entry.act(action) {
-                EntryOutcome::Stay => {}
-                EntryOutcome::Done(text) => {
-                    let name = entry.name();
-                    self.entry = None;
-                    self.store_secret(name, &text);
-                }
-                EntryOutcome::Cancel => self.entry = None,
-            }
+            let outcome = entry.act(action);
+            self.finish_entry(outcome);
             return;
         }
         let Some(focus) = &mut self.focus else {
@@ -78,6 +71,28 @@ impl SettingsScreen {
             } => self.edit(category, row),
             Outcome::Stay | Outcome::Row { .. } => {}
         }
+    }
+
+    /// Takes what a USB keyboard typed on the text-entry screen (D-270).
+    pub fn typed(&mut self, text: &str) {
+        if let Some(entry) = &mut self.entry {
+            let outcome = entry.typed(text);
+            self.finish_entry(outcome);
+        }
+    }
+
+    /// Closes the text-entry screen on Done, storing the text, or on Cancel.
+    fn finish_entry(&mut self, outcome: EntryOutcome) {
+        let Some(entry) = &self.entry else {
+            return;
+        };
+        let name = entry.name();
+        match outcome {
+            EntryOutcome::Stay => return,
+            EntryOutcome::Done(text) => self.store_secret(name, &text),
+            EntryOutcome::Cancel => {}
+        }
+        self.entry = None;
     }
 
     /// OK on a secret's row opens the text-entry screen for it, with a database (D-270).
