@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// The TV screen: splash (name, build line and clock), test list, settings, video, or error
-// (Chat Master D-126, D-188, D-250, D-269).
+// The TV screen: splash (name, build line and clock), test list, settings, text entry,
+// video, or error (Chat Master D-126, D-188, D-250, D-269, D-270).
 
 import { Osd, PauseIcon } from "osd.slint";
 import { TestList } from "list.slint";
 import { SettingsScreen, SettingsRow } from "settings.slint";
+import { TextEntry, EntryKey } from "entry.slint";
 
-export { SettingsRow }
+export { SettingsRow, EntryKey }
 
 // What a key asks for (Chat Master D-190, D-248); `other` is any other key.
 export enum KeyAction { up, down, left, right, ok, back, play-pause, channel-up, channel-down, other }
@@ -41,6 +42,12 @@ export component Placeholder inherits Window {
     in property <[SettingsRow]> settings-rows;
     in property <bool> settings-in-rows;
     in property <int> settings-row;
+    // true: the text-entry screen (D-270) over the settings; the error and the video win.
+    in property <bool> entry-visible: false;
+    in property <string> entry-title;
+    in property <string> entry-text;
+    in property <[EntryKey]> entry-keys;
+    in property <int> entry-key;
 
     // Called for every key press, with the key's action.
     callback action(KeyAction);
@@ -53,11 +60,14 @@ export component Placeholder inherits Window {
     // The mouse is over a settings category or a row of the focused category (D-269).
     callback settings-category-hover(int);
     callback settings-row-hover(int);
+    // The mouse is over key `index` of `entry-keys` (D-251).
+    callback entry-key-hover(int);
 
     property <bool> error-visible: root.error-title != "";
-    property <bool> splash-visible: !root.error-visible && !root.video-visible && !root.list-visible && !root.settings-visible;
+    property <bool> splash-visible: !root.error-visible && !root.video-visible && !root.list-visible && !root.settings-visible && !root.entry-visible;
     property <bool> test-list-visible: !root.error-visible && !root.video-visible && root.list-visible;
-    property <bool> settings-screen-visible: !root.error-visible && !root.video-visible && root.settings-visible;
+    property <bool> settings-screen-visible: !root.error-visible && !root.video-visible && root.settings-visible && !root.entry-visible;
+    property <bool> entry-screen-visible: !root.error-visible && !root.video-visible && root.entry-visible;
     property <bool> playing-visible: !root.error-visible && root.video-visible;
 
     background: root.error-visible ? #000000 : (root.video-visible ? transparent : #101010);
@@ -172,6 +182,30 @@ export component Placeholder inherits Window {
         }
         row-hovered(index) => {
             root.settings-row-hover(index);
+        }
+        moved => {
+            root.pointer-moved();
+        }
+        ok => {
+            root.action(KeyAction.ok);
+        }
+        back => {
+            root.action(KeyAction.back);
+        }
+    }
+
+    if root.entry-screen-visible: TextEntry {
+        width: parent.width;
+        height: parent.height;
+        title: root.entry-title;
+        text: root.entry-text;
+        keys: root.entry-keys;
+        focused-key: root.entry-key;
+        clock: root.clock;
+        build-line: root.build-line;
+        address: root.address;
+        key-hovered(index) => {
+            root.entry-key-hover(index);
         }
         moved => {
             root.pointer-moved();
