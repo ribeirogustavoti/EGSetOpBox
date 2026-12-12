@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! Keyboard keys as actions, and what an action does on the video (Chat Master D-248).
 
-use egsob_core::{Action, Playback};
+use egsob_core::{Action, Playback, log};
 
 use crate::ui::KeyAction;
 
@@ -54,7 +54,7 @@ fn seek(playback: Playback, seconds: f64) {
         return;
     }
     if let Err(error) = playback.seek_relative(seconds) {
-        eprintln!("egsob: seek: {error}");
+        log::warn(&format!("seek: {error}"));
     }
 }
 
@@ -64,14 +64,14 @@ fn toggle_pause(playback: Playback) {
         .is_paused()
         .and_then(|paused| playback.set_pause(!paused));
     if let Err(error) = toggled {
-        eprintln!("egsob: pause: {error}");
+        log::warn(&format!("pause: {error}"));
     }
 }
 
 /// Pauses the video when `paused` is true, resumes it otherwise.
 pub fn set_pause(playback: Playback, paused: bool) {
     if let Err(error) = playback.set_pause(paused) {
-        eprintln!("egsob: pause: {error}");
+        log::warn(&format!("pause: {error}"));
     }
 }
 

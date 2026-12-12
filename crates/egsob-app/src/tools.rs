@@ -4,16 +4,16 @@
 
 use std::process::ExitCode;
 
-use egsob_core::update_tools;
+use egsob_core::{log, update_tools};
 
 /// Updates the tools, prints one line per tool (journald) and fails when any update failed.
 pub fn run() -> ExitCode {
     let mut failed = false;
     for report in update_tools() {
         match report.result {
-            Ok(text) => println!("egsob: {}: {text}", report.tool),
+            Ok(text) => log::info(&format!("{}: {text}", report.tool)),
             Err(error) => {
-                eprintln!("egsob: {}: {error}", report.tool);
+                log::error(&format!("{}: {error}", report.tool));
                 failed = true;
             }
         }

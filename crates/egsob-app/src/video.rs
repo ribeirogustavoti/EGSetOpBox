@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! Draws libmpv's video under the Slint scene (Chat Master D-182).
 
-use egsob_core::{Playback, VideoSurface};
+use egsob_core::{Playback, VideoSurface, log};
 use slint::{ComponentHandle, GraphicsAPI, RenderingState, SetRenderingNotifierError, Weak};
 
 /// Draws `playback`'s video under every frame of `component`'s window.
@@ -37,20 +37,20 @@ fn create_surface<C: ComponentHandle + 'static>(
     weak: Weak<C>,
 ) -> Option<VideoSurface> {
     if !matches!(api, GraphicsAPI::NativeOpenGL { .. }) {
-        eprintln!("egsob: video disabled: the Slint renderer does not use OpenGL");
+        log::warn("video disabled: the Slint renderer does not use OpenGL");
         return None;
     }
     let on_frame = move || {
         if let Err(error) =
             weak.upgrade_in_event_loop(|component| component.window().request_redraw())
         {
-            eprintln!("egsob: video redraw: {error}");
+            log::warn(&format!("video redraw: {error}"));
         }
     };
     match playback.video_surface(on_frame) {
         Ok(surface) => Some(surface),
         Err(error) => {
-            eprintln!("egsob: video disabled: {error}");
+            log::warn(&format!("video disabled: {error}"));
             None
         }
     }
@@ -63,7 +63,7 @@ fn draw<C: ComponentHandle + 'static>(surface: Option<&VideoSurface>, weak: &Wea
     };
     let size = component.window().size();
     if let Err(error) = surface.draw(size.width, size.height) {
-        eprintln!("egsob: video frame: {error}");
+        log::warn(&format!("video frame: {error}"));
     }
 }
 
