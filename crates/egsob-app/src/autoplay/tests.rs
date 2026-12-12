@@ -21,38 +21,74 @@ fn url(path: &str) -> TestSource {
     TestSource::Url(path.to_owned())
 }
 
+/// Auto-play with OK pressed on the first item.
+fn playing(now: Instant) -> AutoPlay {
+    let mut autoplay = AutoPlay::new(items(), now).unwrap();
+    autoplay.play(0);
+    autoplay
+}
+
 #[test]
 fn an_empty_list_has_no_auto_play() {
     assert!(AutoPlay::new(Vec::new(), Instant::now()).is_none());
 }
 
 #[test]
-fn loads_the_first_item_once() {
-    let mut autoplay = AutoPlay::new(items(), Instant::now()).unwrap();
-    assert_eq!(autoplay.take_load(), Some(url("/srv/a.mp4")));
-    assert_eq!(autoplay.take_load(), None);
-}
-
-#[test]
-fn splash_stays_at_least_three_seconds_and_until_started() {
+fn starts_on_the_splash_for_three_seconds_then_the_list() {
     let start = Instant::now();
     let mut autoplay = AutoPlay::new(items(), start).unwrap();
-    assert_eq!(
-        autoplay.screen(start + Duration::from_secs(5)),
-        Screen::Splash
-    );
-    autoplay.report(Report::Started, start + Duration::from_secs(1));
+    assert_eq!(autoplay.take_load(), None);
     assert_eq!(
         autoplay.screen(start + Duration::from_secs(2)),
         Screen::Splash
     );
+    assert_eq!(autoplay.screen(start + SPLASH_TIME), Screen::List);
+}
+
+#[test]
+fn ok_loads_the_picked_item_once_with_the_splash_until_started() {
+    let start = Instant::now();
+    let mut autoplay = AutoPlay::new(items(), start).unwrap();
+    autoplay.play(1);
+    assert_eq!(autoplay.take_load(), Some(url("/srv/b.mp4")));
+    assert_eq!(autoplay.take_load(), None);
+    assert_eq!(autoplay.screen(start + SPLASH_TIME), Screen::Splash);
+    autoplay.report(Report::Started, start + SPLASH_TIME);
     assert_eq!(autoplay.screen(start + SPLASH_TIME), Screen::Video);
+}
+
+#[test]
+fn back_returns_to_the_list_and_stops_the_player_once() {
+    let start = Instant::now();
+    let mut autoplay = AutoPlay::new(items(), start).unwrap();
+    autoplay.play(2);
+    autoplay.take_load();
+    autoplay.report(Report::Started, start);
+    autoplay.back();
+    autoplay.back();
+    assert!(autoplay.take_stop());
+    assert!(!autoplay.take_stop());
+    assert_eq!(autoplay.index(), 2);
+    assert_eq!(autoplay.screen(start + SPLASH_TIME), Screen::List);
+}
+
+#[test]
+fn on_the_list_reports_and_channel_keys_do_nothing() {
+    let start = Instant::now();
+    let mut autoplay = AutoPlay::new(items(), start).unwrap();
+    autoplay.report(Report::Ended, start);
+    autoplay.report(Report::Failed("late".to_owned()), start);
+    autoplay.next();
+    autoplay.previous();
+    assert_eq!(autoplay.take_load(), None);
+    assert!(!autoplay.take_stop());
+    assert_eq!(autoplay.screen(start + SPLASH_TIME), Screen::List);
 }
 
 #[test]
 fn an_ended_item_is_followed_by_the_next_and_the_last_by_the_first() {
     let start = Instant::now();
-    let mut autoplay = AutoPlay::new(items(), start).unwrap();
+    let mut autoplay = playing(start);
     autoplay.take_load();
     for expected in ["/srv/b.mp4", "/srv/c.mp4", "/srv/a.mp4"] {
         autoplay.report(Report::Started, start);
@@ -65,7 +101,7 @@ fn an_ended_item_is_followed_by_the_next_and_the_last_by_the_first() {
 #[test]
 fn an_error_shows_for_ten_seconds_then_the_next_item_loads() {
     let start = Instant::now();
-    let mut autoplay = AutoPlay::new(items(), start).unwrap();
+    let mut autoplay = playing(start);
     autoplay.take_load();
     autoplay.report(Report::Failed("loading failed".to_owned()), start);
     let error = Screen::Error {
@@ -81,9 +117,9 @@ fn an_error_shows_for_ten_seconds_then_the_next_item_loads() {
 }
 
 #[test]
-fn next_and_previous_move_on_any_screen_and_wrap() {
+fn next_and_previous_move_on_off_the_list_and_wrap() {
     let start = Instant::now();
-    let mut autoplay = AutoPlay::new(items(), start).unwrap();
+    let mut autoplay = playing(start);
     autoplay.take_load();
     autoplay.previous();
     assert_eq!(autoplay.take_load(), Some(url("/srv/c.mp4")));
@@ -97,7 +133,7 @@ fn next_and_previous_move_on_any_screen_and_wrap() {
 #[test]
 fn repeated_failures_keep_the_first_error_time() {
     let start = Instant::now();
-    let mut autoplay = AutoPlay::new(items(), start).unwrap();
+    let mut autoplay = playing(start);
     autoplay.take_load();
     autoplay.report(Report::Failed("first".to_owned()), start);
     autoplay.report(
@@ -118,7 +154,7 @@ fn repeated_failures_keep_the_first_error_time() {
 #[test]
 fn the_first_failure_asks_once_to_stop_the_player() {
     let start = Instant::now();
-    let mut autoplay = AutoPlay::new(items(), start).unwrap();
+    let mut autoplay = playing(start);
     autoplay.take_load();
     assert!(!autoplay.take_stop());
     autoplay.report(Report::Failed("first".to_owned()), start);
@@ -130,7 +166,7 @@ fn the_first_failure_asks_once_to_stop_the_player() {
 #[test]
 fn moving_on_cancels_a_pending_stop() {
     let start = Instant::now();
-    let mut autoplay = AutoPlay::new(items(), start).unwrap();
+    let mut autoplay = playing(start);
     autoplay.take_load();
     autoplay.report(Report::Failed("first".to_owned()), start);
     autoplay.next();
@@ -141,7 +177,7 @@ fn moving_on_cancels_a_pending_stop() {
 #[test]
 fn a_playing_item_has_no_time_limit() {
     let start = Instant::now();
-    let mut autoplay = AutoPlay::new(items(), start).unwrap();
+    let mut autoplay = playing(start);
     autoplay.take_load();
     autoplay.report(Report::Started, start);
     let later = start + Duration::from_hours(2);

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! Runs auto-play every 250 ms, handles the keys and shows the screen (Chat Master D-188, D-191).
+//! Runs auto-play every 250 ms, handles the keys and shows the screen (Chat Master D-188,
+//! D-191, D-250).
 
 use std::cell::RefCell;
 use std::path::Path;
@@ -9,7 +10,7 @@ use std::time::{Duration, Instant};
 use egsob_core::{
     Action, Playback, PlaybackEvent, Remote, RemoteEvent, TEST_MEDIA_PATH, load_test_media,
 };
-use slint::{ComponentHandle, Timer, TimerMode};
+use slint::{ComponentHandle, ModelRc, SharedString, Timer, TimerMode, VecModel, Weak};
 
 use crate::autoplay::{AutoPlay, Report, Screen};
 use crate::frames::FrameLog;
@@ -18,14 +19,20 @@ use crate::osd::{self, Osd};
 use crate::ui::Placeholder;
 
 mod keys;
+mod list;
+
+use list::{ListFocus, ROWS};
 
 /// How often the player is polled and the screen updated.
 const TICK: Duration = Duration::from_millis(250);
 
-/// Auto-play, the loader, the OSD and the frame statistics, shared by the timer and the key
-/// callback.
+/// Auto-play, the list focus, the loader, the OSD and the frame statistics, shared by the
+/// timer and the key callback.
 struct State {
     autoplay: AutoPlay,
+    list: ListFocus,
+    /// The first row the list shows, while it shows.
+    shown_top: Option<usize>,
     loader: Loader,
     osd: Osd,
     frames: FrameLog,
@@ -56,19 +63,30 @@ pub fn start(window: &Placeholder, playback: Playback, remote: Remote) -> Timer 
     let Some(autoplay) = AutoPlay::new(items, Instant::now()) else {
         return timer;
     };
+    let list = ListFocus::new(autoplay.titles().count());
     let state = Rc::new(RefCell::new(State {
         autoplay,
+        list,
+        shown_top: None,
         loader: Loader::default(),
         osd: Osd::default(),
         frames: FrameLog::default(),
     }));
     let key_state = Rc::clone(&state);
-    window.on_action(move |key| on_key(&mut key_state.borrow_mut(), playback, keys::action(key)));
+    let key_window = window.as_weak();
+    window.on_action(move |key| {
+        let state = &mut key_state.borrow_mut();
+        on_key(state, playback, keys::action(key));
+        refresh(&key_window, state);
+    });
     let remote_state = Rc::clone(&state);
+    let remote_window = window.as_weak();
     window.on_remote(move || {
+        let state = &mut remote_state.borrow_mut();
         while let Some(event) = remote.try_next() {
-            on_remote(&mut remote_state.borrow_mut(), playback, event);
+            on_remote(state, playback, event);
         }
+        refresh(&remote_window, state);
     });
     let weak = window.as_weak();
     timer.start(TimerMode::Repeated, TICK, move || {
@@ -88,20 +106,46 @@ fn on_remote(state: &mut State, playback: Playback, event: RemoteEvent) {
     }
 }
 
-/// What a key or remote action does (Chat Master D-191, D-248): channel up/down on every
-/// screen, the player actions only on the video; any key on the video shows the OSD.
-/// `None` is a key without an action.
+/// What a key or remote action does (Chat Master D-248, D-250): on the list, the focus moves
+/// and OK plays; elsewhere channel up/down move on and Back or Stop return to the list; the
+/// player actions only on the video, where any key shows the OSD. No key acts on the start
+/// splash. `None` is a key without an action.
 fn on_key(state: &mut State, playback: Playback, action: Option<Action>) {
     let now = Instant::now();
-    let on_video = state.autoplay.screen(now) == Screen::Video;
+    let screen = state.autoplay.screen(now);
+    let Some(action) = action else {
+        return;
+    };
+    if screen == Screen::List {
+        on_list(state, action);
+        return;
+    }
     match action {
-        Some(Action::ChannelUp) => state.autoplay.next(),
-        Some(Action::ChannelDown) => state.autoplay.previous(),
-        Some(action) if on_video => keys::play(playback, action),
+        Action::ChannelUp => state.autoplay.next(),
+        Action::ChannelDown => state.autoplay.previous(),
+        Action::Back | Action::Stop => {
+            state.autoplay.back();
+            state.list.set(state.autoplay.index());
+        }
+        action if screen == Screen::Video => keys::play(playback, action),
         _ => {}
     }
-    if on_video {
+    if screen == Screen::Video {
         state.osd.show(now);
+    }
+}
+
+/// What an action does on the list (D-250): Up/Down move the focus by one row, channel
+/// up/down by one screen, OK plays the focused item.
+fn on_list(state: &mut State, action: Action) {
+    let page = ROWS.cast_signed();
+    match action {
+        Action::Up => state.list.step(-1),
+        Action::Down => state.list.step(1),
+        Action::ChannelUp => state.list.step(page),
+        Action::ChannelDown => state.list.step(-page),
+        Action::Ok => state.autoplay.play(state.list.focus()),
+        _ => {}
     }
 }
 
@@ -118,10 +162,11 @@ fn step(state: &mut State, playback: Playback, window: &Placeholder) {
         }
         autoplay.report(report, now);
     }
-    if autoplay.take_stop()
-        && let Err(error) = playback.stop()
-    {
-        eprintln!("egsob: stop: {error}");
+    if autoplay.take_stop() {
+        state.loader = Loader::default();
+        if let Err(error) = playback.stop() {
+            eprintln!("egsob: stop: {error}");
+        }
     }
     autoplay.tick(now);
     if let Some(source) = autoplay.take_load()
@@ -137,6 +182,7 @@ fn step(state: &mut State, playback: Playback, window: &Placeholder) {
         state.osd.hide();
     }
     show(window, &screen);
+    show_list(window, state, &screen);
     show_osd(window, state, playback, now);
     log_frames(state, playback, &screen, now);
 }
@@ -148,6 +194,38 @@ fn log_frames(state: &mut State, playback: Playback, screen: &Screen, now: Insta
     for line in state.frames.tick(now, showing, reading) {
         eprintln!("egsob: {line}");
     }
+}
+
+/// Shows the screen and the list at once after a key, so the focus does not wait for the
+/// next tick.
+fn refresh(window: &Weak<Placeholder>, state: &mut State) {
+    if let Some(window) = window.upgrade() {
+        let screen = state.autoplay.screen(Instant::now());
+        show(&window, &screen);
+        show_list(&window, state, &screen);
+    }
+}
+
+/// Shows the list's visible titles and focus (D-250, D-257); the titles are set again only
+/// when the list scrolls. Writes `list shown` (D-252) each time the list appears.
+fn show_list(window: &Placeholder, state: &mut State, screen: &Screen) {
+    if *screen != Screen::List {
+        state.shown_top = None;
+        return;
+    }
+    let top = state.list.top();
+    if state.shown_top.is_none() {
+        eprintln!("egsob: list shown");
+    }
+    if state.shown_top != Some(top) {
+        let titles: Vec<SharedString> = (state.autoplay.titles().skip(top).take(ROWS))
+            .map(SharedString::from)
+            .collect();
+        window.set_list_titles(ModelRc::new(VecModel::from(titles)));
+        state.shown_top = Some(top);
+    }
+    let focus = state.list.focus() - top;
+    window.set_list_focus(i32::try_from(focus).unwrap_or_default());
 }
 
 /// Sets the OSD and pause-icon properties (D-192); they only show over the video. A live
@@ -188,10 +266,11 @@ fn report(event: PlaybackEvent) -> Report {
 /// Sets the window's properties for `screen`.
 fn show(window: &Placeholder, screen: &Screen) {
     let (video, title, reason) = match screen {
-        Screen::Splash => (false, "", ""),
+        Screen::Splash | Screen::List => (false, "", ""),
         Screen::Video => (true, "", ""),
         Screen::Error { title, reason } => (false, title.as_str(), reason.as_str()),
     };
+    window.set_list_visible(*screen == Screen::List);
     window.set_video_visible(video);
     window.set_error_title(title.into());
     window.set_error_reason(reason.into());
