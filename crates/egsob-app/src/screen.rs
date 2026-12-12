@@ -6,14 +6,16 @@ use std::path::Path;
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
-use egsob_core::{Playback, PlaybackEvent, TEST_MEDIA_PATH, load_test_media};
+use egsob_core::{Action, Playback, PlaybackEvent, TEST_MEDIA_PATH, load_test_media};
 use slint::{ComponentHandle, Timer, TimerMode};
 
 use crate::autoplay::{AutoPlay, Report, Screen};
 use crate::frames::FrameLog;
 use crate::loader::Loader;
 use crate::osd::{self, Osd};
-use crate::ui::{Placeholder, PlayerAction};
+use crate::ui::Placeholder;
+
+mod keys;
 
 /// How often the player is polled and the screen updated.
 const TICK: Duration = Duration::from_millis(250);
@@ -58,8 +60,8 @@ pub fn start(window: &Placeholder, playback: Playback) -> Timer {
         osd: Osd::default(),
         frames: FrameLog::default(),
     }));
-    let keys = Rc::clone(&state);
-    window.on_action(move |action| on_key(&mut keys.borrow_mut(), playback, action));
+    let key_state = Rc::clone(&state);
+    window.on_action(move |key| on_key(&mut key_state.borrow_mut(), playback, keys::action(key)));
     let weak = window.as_weak();
     timer.start(TimerMode::Repeated, TICK, move || {
         if let Some(window) = weak.upgrade() {
@@ -69,54 +71,20 @@ pub fn start(window: &Placeholder, playback: Playback) -> Timer {
     timer
 }
 
-/// What a key does (Chat Master D-191): N/P on every screen, Space only on the video;
-/// any key on the video shows the OSD.
-fn on_key(state: &mut State, playback: Playback, action: PlayerAction) {
+/// What a key or remote action does (Chat Master D-191, D-248): channel up/down on every
+/// screen, the player actions only on the video; any key on the video shows the OSD.
+/// `None` is a key without an action.
+fn on_key(state: &mut State, playback: Playback, action: Option<Action>) {
     let now = Instant::now();
     let on_video = state.autoplay.screen(now) == Screen::Video;
     match action {
-        PlayerAction::NextItem => state.autoplay.next(),
-        PlayerAction::PreviousItem => state.autoplay.previous(),
-        PlayerAction::PlayPause if on_video => toggle_pause(playback),
-        _ => {
-            if on_video && let Some(seconds) = seek_seconds(action) {
-                seek(playback, seconds);
-            }
-        }
+        Some(Action::ChannelUp) => state.autoplay.next(),
+        Some(Action::ChannelDown) => state.autoplay.previous(),
+        Some(action) if on_video => keys::play(playback, action),
+        _ => {}
     }
     if on_video {
         state.osd.show(now);
-    }
-}
-
-/// The seek step of a key (D-164): ±10 s on Left/Right, ±30 s on Down/Up.
-fn seek_seconds(action: PlayerAction) -> Option<f64> {
-    match action {
-        PlayerAction::BackSmall => Some(-10.0),
-        PlayerAction::ForwardSmall => Some(10.0),
-        PlayerAction::BackLarge => Some(-30.0),
-        PlayerAction::ForwardLarge => Some(30.0),
-        _ => None,
-    }
-}
-
-/// Seeks by `seconds` in an item with a duration; live streams are not seeked (D-165, D-239).
-fn seek(playback: Playback, seconds: f64) {
-    if playback.is_live() || playback.duration().is_none() {
-        return;
-    }
-    if let Err(error) = playback.seek_relative(seconds) {
-        eprintln!("egsob: seek: {error}");
-    }
-}
-
-/// Pauses a playing video, or resumes a paused one.
-fn toggle_pause(playback: Playback) {
-    let toggled = playback
-        .is_paused()
-        .and_then(|paused| playback.set_pause(!paused));
-    if let Err(error) = toggled {
-        eprintln!("egsob: pause: {error}");
     }
 }
 
