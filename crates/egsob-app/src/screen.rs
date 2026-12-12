@@ -108,6 +108,7 @@ pub fn start(window: &Placeholder, playback: Playback, remote: Remote) -> Timer 
         on_hover(state, row);
         refresh(&hover_window, state);
     });
+    on_settings_hover(window, &state);
     let weak = window.as_weak();
     timer.start(TimerMode::Repeated, TICK, move || {
         if let Some(window) = weak.upgrade() {
@@ -167,6 +168,24 @@ fn on_hover(state: &mut State, row: i32) {
     {
         state.list.set(state.list.top() + row);
     }
+}
+
+/// The mouse over a category or a row of the settings screen focuses it (D-251, D-269).
+fn on_settings_hover(window: &Placeholder, state: &Rc<RefCell<State>>) {
+    let category_state = Rc::clone(state);
+    let category_window = window.as_weak();
+    window.on_settings_category_hover(move |index| {
+        let state = &mut category_state.borrow_mut();
+        state.settings.hover_category(index);
+        refresh(&category_window, state);
+    });
+    let row_state = Rc::clone(state);
+    let row_window = window.as_weak();
+    window.on_settings_row_hover(move |row| {
+        let state = &mut row_state.borrow_mut();
+        state.settings.hover_row(row);
+        refresh(&row_window, state);
+    });
 }
 
 /// What an action does on the list (D-250): Up/Down move the focus by one row, channel

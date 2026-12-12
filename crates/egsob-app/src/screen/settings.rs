@@ -90,6 +90,21 @@ impl SettingsFocus {
         }
     }
 
+    /// Focuses category `index`, on the categories; past the end, nothing changes.
+    pub fn hover_category(&mut self, index: usize) {
+        if index < CATEGORIES.len() {
+            self.category = index;
+            self.row = None;
+        }
+    }
+
+    /// Focuses row `row` of the focused category; past its end, nothing changes.
+    pub fn hover_row(&mut self, row: usize) {
+        if row < self.category().labels().len() {
+            self.row = Some(row);
+        }
+    }
+
     fn on_categories(&mut self, action: Action) -> Outcome {
         match action {
             Action::Up => self.category = self.category.saturating_sub(1),
