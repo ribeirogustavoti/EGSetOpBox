@@ -304,6 +304,8 @@ Act as a senior software engineer experienced in embedded Linux, TV/set-top-box 
 | D-271 | Smoke check (M3) | `vm/smoke.sh` adds **`check_data`** after the service check: the journal has **`egsob: database ready (schema 1)`**, `/var/lib/egsob/secret.key` is mode **600** owned by **`egsob`** (`stat -c '%a %U'`, as admin: the state directory is 0755), and `/var/lib/egsob/egsob.db` exists (`PASS data`) (M3-14). |
 | D-272 | M3 waves | **Wave 1** (first boot, data and logging; nothing changes on screen): **M3-01 → M3-02 → … → M3-14**, each after the previous one merges, created at once after the samples were built and tested in a dry run (D-127). **Wave 2** (settings screen, D-269) and **wave 3** (text entry, D-270) are drafted after the previous wave merges (Issue Master §1). |
 | D-273 | First-boot defaults | `os/build-image.sh` writes **`/root/anaconda-ks.cfg`** into the staged image with `timezone Europe/Brussels --utc`, `rootpw --lock` and `user --name=admin --groups=wheel --iscrypted --password=<hash>`; the hash is the first line of **`~/.config/egsob/admin.hash`** on the laptop (a SHA-512 crypt hash made once with `openssl passwd -6`), checked to start with `$6$`; without it the build stops with that command as the hint. `config.sh` makes the file root's, mode 0600, and `/root` 0550. initial-setup reads this kickstart on first boot, so its time and user spokes are complete and **`c`** finishes it; the M3-02 VM check confirms it, and reports what initial-setup shows if it still asks. The hash is never in git; it is in the built image file. README and the VM docs say "press `c`" (M3-02). |
+| D-274 | Settings look and wave 2 rows | The engineer's choices (2026-12-12). **Look**, in the list's style (D-257): background `#101010`; **Settings** at the top left and the clock at the top right, white 72 px; the categories in a column **560 px** wide at x 80, the focused category's rows from x **720** to 80 px from the right edge, rows 80 px high every 90 px from y 220, white 48 px, the value right-aligned in grey `#9a9a9a`; the focused row has a **`#2a6ad8`** background with 12 px corners, and while the focus is on the rows the open category keeps **`#333333`**; the build line and the address at the bottom as on the list. In `ui/settings.slint`, shown by `ui/placeholder.slint` instead of the list. **Wave 2 rows:** API keys `TMDB API key`, `OpenSubtitles API key` and OpenSubtitles account `Username`, `Password` show their status read-only, `not set` or `set (…<last 4>)` (the password only `set`); OK on them does nothing until wave 3 (D-270). Their secrets are named **`tmdb.api_key`**, **`opensubtitles.api_key`**, **`opensubtitles.username`**, **`opensubtitles.password`**. Logging `Log level`: OK and Right step error → warn → info → debug → error, Left steps back; the level applies at once, is stored in `log.level` and egsob writes **`egsob: warning: log level <name>`**. About: `Version` (the build line), `Address` (D-258), `Database` (`ready (schema N)` or the open error), `Secret key` (`present`, `created` at this start, or `unavailable` without a database). Without a database the secrets show `unavailable`. Back on the categories returns to the list with **Settings** focused. The screen's rows are read when a key or the mouse changes it, not every tick (M3-17…M3-22). |
+| D-275 | M3 wave 2 | **M3-16 → M3-17 → … → M3-22**, each after the previous one merges, created at once after the samples were built and tested in a dry run (D-127), implemented by subagents and merged on green CI. The VM check (the screen reached with the keyboard and the mouse, the level change in the journal) runs once after M3-22 merges. |
  
 ---
  
@@ -713,13 +715,19 @@ Exit criteria: D-261. No due date. Decisions: D-260…D-273. Items are listed **
 | M3-13 | `Core — log through tracing instead of eprintln` (D-268) | E3.3 | 12 |
 | M3-14 | `VM — smoke check for the database and the key` (D-271) | E3.4 | 13 |
 | M3-15 | `VM — smoke data check passes the stat format whole` (D-271) | E3.4 | 14 |
+| M3-16 | `Docs — record M3 wave 2 decisions` (D-274, D-275) | E3.0 | 15 |
+| M3-17 | `UI — settings screen with categories` (D-274) | E3.5 | 16 |
+| M3-18 | `App — Settings row opens the settings screen` (D-269) | E3.5 | 17 |
+| M3-19 | `App — settings screen follows the mouse` (D-251, D-269) | E3.5 | 18 |
+| M3-20 | `App — About category and the log level shown` (D-274) | E3.5 | 19 |
+| M3-21 | `App — Logging category changes the level` (D-268, D-274) | E3.5 | 20 |
+| M3-22 | `App — API keys and OpenSubtitles account show their status` (D-274) | E3.5 | 21 |
 
-Wave 2 (D-269), drafted after wave 1 merges: `UI — Settings row on the list`, `UI — settings screen with categories`, `App — Logging category changes the level`, `App — About category`.
 Wave 3 (D-270), drafted after wave 2 merges: `UI — text field`, `UI — QWERTY on-screen keyboard`, `App — text entry with the remote and a USB keyboard`, `App — API keys category`, `App — OpenSubtitles account category`.
 
 Epics: E3.0 Setup · E3.1 Database · E3.2 Secrets · E3.3 Logging · E3.4 Smoke test · E3.5 Settings UI (waves 2–3).
 
-Wave 1: M3-01…M3-15 (D-272). Release step (engineer, not an issue): the M3 exit run on tag `v0.4.0` (D-261), after wave 3.
+Wave 1: M3-01…M3-15 (D-272). Wave 2: M3-16…M3-22 (D-275). Release step (engineer, not an issue): the M3 exit run on tag `v0.4.0` (D-261), after wave 3.
 
 ### M4 — Add-on system
 - **E4.1 Manifest & packages**
@@ -846,3 +854,4 @@ when the session ends.
 - **v33 (2026-12-12):** M2 wave 2 planning after wave 1 merged. Added D-257 (list look), D-258 (box address on the list) and D-259 (wave 2 order). D-248, D-250, D-251, D-252 and D-253 rewritten with the wave 2 details. §8 M2 lists M2-10…M2-17.
 - **v34 (2026-12-12):** M3 planning. Added D-260…D-273 (M3 milestone and exit on `v0.4.0`; SQLite from Fedora; database, migration runner and schema 1 with every §4.4 table; key file; XChaCha20-Poly1305 secret store; core `Store`; logging through `tracing` with core's `log` helpers and the level from settings; settings screen and text entry for waves 2 and 3; smoke check; M3 waves; first boot answered from a kickstart with admin's hash from the laptop). D-37, D-66, D-104, D-182, D-188 and D-236 rewritten to match. §6: admin's hash in the built image. §8 M3 rewritten with M3-01…M3-14 and the wave 2 and 3 titles.
 - **v35 (2026-12-12):** §8 M3: added M3-15, the fix of the smoke data check found by the first M3 VM run (`ssh` split the `stat` format, so the owner was never checked).
+- **v36 (2026-12-12):** M3 wave 2 planning. Added D-274 (settings look, wave 2 rows and their values, secret names, the level step and its warning line) and D-275 (M3 wave 2 order). §8 M3: M3-16…M3-22 replace the wave 2 titles.
