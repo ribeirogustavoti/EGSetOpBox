@@ -7,6 +7,7 @@ use std::time::Duration;
 mod autoplay;
 mod frames;
 mod loader;
+mod logging;
 mod osd;
 mod screen;
 mod tools;
@@ -18,7 +19,8 @@ mod ui {
     slint::include_modules!();
 }
 
-use egsob_core::{Playback, Remote, local_ipv4};
+use egsob_core::{Playback, Remote, Store, local_ipv4, log};
+use logging::{LOG_LEVEL_SETTING, LogLevel, Logging};
 use slint::ComponentHandle;
 use ui::Placeholder;
 
@@ -32,11 +34,12 @@ const ADDRESS_REFRESH: Duration = Duration::from_secs(10);
 /// `egsob --update-tools` updates the tools (D-196); with `EGSOB_UI=1` the TV interface runs
 /// (D-121); otherwise the version line is printed.
 fn main() -> ExitCode {
+    let logging = Logging::init();
     if std::env::args().nth(1).as_deref() == Some("--update-tools") {
         return tools::run();
     }
     if std::env::var("EGSOB_UI").as_deref() == Ok("1") {
-        if let Err(error) = run_ui() {
+        if let Err(error) = run_ui(&logging) {
             eprintln!("egsob: {error}");
             return ExitCode::FAILURE;
         }
@@ -59,7 +62,8 @@ fn clock_text() -> String {
 /// Shows the placeholder screen on KMS and refreshes the clock every second (D-126),
 /// with the player's video drawn under it (D-182), auto-play of the test list (D-188), the
 /// TV remote (D-247) and the box's address, read every 10 s (D-258).
-fn run_ui() -> Result<(), slint::PlatformError> {
+fn run_ui(logging: &Logging) -> Result<(), slint::PlatformError> {
+    let _store = open_store(logging);
     let window = Placeholder::new()?;
     let remote = Remote::start(remote_notify(&window));
     let _autoplay = start_video(&window).map(|playback| screen::start(&window, playback, remote));
@@ -85,6 +89,37 @@ fn run_ui() -> Result<(), slint::PlatformError> {
         },
     );
     window.run()
+}
+
+/// Opens the store of settings and secrets (D-267) and logs at its level (D-268); without
+/// it egsob runs on, at the default level.
+fn open_store(logging: &Logging) -> Option<Store> {
+    let store = match Store::open() {
+        Ok(store) => store,
+        Err(error) => {
+            log::error(&format!("database: {error}"));
+            return None;
+        }
+    };
+    log::info(&format!(
+        "database ready (schema {})",
+        store.schema_version()
+    ));
+    if store.key_created() {
+        log::info("secret key created");
+    }
+    match store.setting(LOG_LEVEL_SETTING) {
+        Ok(Some(text)) => {
+            if let Some(level) = LogLevel::parse(&text) {
+                logging.set_level(level);
+            } else {
+                log::warn(&format!("{LOG_LEVEL_SETTING} {text} unknown; using info"));
+            }
+        }
+        Ok(None) => {}
+        Err(error) => log::warn(&format!("{LOG_LEVEL_SETTING}: {error}")),
+    }
+    Some(store)
 }
 
 /// The box's address line on the list (D-258): `IP <address>`, or `no network`.
