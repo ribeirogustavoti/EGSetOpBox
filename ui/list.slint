@@ -1,0 +1,65 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// The test list (Chat Master D-250, D-257): the box's name and the clock at the top, the
+// visible titles in a centred column with the focused row highlighted, and the build line
+// with the box's address at the bottom.
+
+export component TestList inherits Rectangle {
+    // The titles on screen: at most 8, the rows that fit (D-257).
+    in property <[string]> titles;
+    // Index in `titles` of the focused row.
+    in property <int> focused;
+    in property <string> clock;
+    in property <string> build-line;
+    // `IP <address>` or `no network` (D-258).
+    in property <string> address;
+
+    background: #101010;
+
+    Text {
+        x: 80px;
+        y: 60px;
+        text: "EGSetOpBox";
+        color: #ffffff;
+        font-size: 72px;
+    }
+
+    Text {
+        x: 0;
+        y: 60px;
+        width: parent.width - 80px;
+        horizontal-alignment: right;
+        text: root.clock;
+        color: #ffffff;
+        font-size: 72px;
+    }
+
+    for title[index] in root.titles: Rectangle {
+        x: (parent.width - self.width) / 2;
+        y: 220px + index * 90px;
+        width: 1200px;
+        height: 80px;
+        border-radius: 12px;
+        background: index == root.focused ? #2a6ad8 : transparent;
+
+        Text {
+            x: 40px;
+            width: parent.width - 80px;
+            height: parent.height;
+            vertical-alignment: center;
+            overflow: elide;
+            text: title;
+            color: #ffffff;
+            font-size: 48px;
+        }
+    }
+
+    Text {
+        x: 0;
+        y: parent.height - 110px;
+        width: parent.width;
+        horizontal-alignment: center;
+        text: root.build-line + "   ·   " + root.address;
+        color: #9a9a9a;
+        font-size: 40px;
+    }
+}
