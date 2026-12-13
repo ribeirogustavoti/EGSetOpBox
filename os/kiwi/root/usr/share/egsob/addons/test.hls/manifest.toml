@@ -1,11 +1,11 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # First-party test add-on (Chat Master D-284, D-285): one HLS channel and no script.
-# Its channel is a row on the list after the test items (D-288).
+# Its channel is number 801 in group Test on the channel list (D-304, D-305).
 
 [addon]
 id = "test.hls"
 name = "Test HLS"
-version = "1.0.0"
+version = "1.1.0"
 api = 1
 description = "The Blender HLS test stream as an add-on channel"
 languages = ["en"]
@@ -13,4 +13,5 @@ languages = ["en"]
 [[channel]]
 name = "Blender test stream (add-on)"
 url = "https://ireplay.tv/test/blender.m3u8"
+number = 801
 group = "Test"
