@@ -77,10 +77,10 @@ Act as a senior software engineer experienced in embedded Linux, TV/set-top-box 
 | D-44 | Rust toolchain | **Edition 2024**. MSRV = the **rustc version shipped in Fedora 44** repos (the CI release build uses it, D-115); pinned in `rust-toolchain.toml` and checked in CI. |
 | D-45 | Device access | **libseat via systemd-logind**: `egsob.service` runs as user `egsob` with a logind session on tty1 (`PAMName`/`TTYPath`, D-123), no root. Slint built with libseat + libinput. `/dev/cec0` reached through a udev rule (D-124). A logind failure (known Fedora kiosk pitfall: "Could not activate session: Permission denied") is fixed when it shows (D-119). |
 | D-46 | Rhai host API (api = 1) | **Minimal + HTML**: `http_get`/`http_post` with headers, JSON, regex, HTML parsing with CSS selectors, logging, return `StreamRef`. No cookies (possible later as `api = 2`). Always-on limits: max operations, call depth, expression depth, string/array/map sizes, per-call wall-clock timeout, `eval` and `import` disabled, per-add-on network allowlist (`net_allow`). |
-| D-47 | EPG sources | **Both**: a GitHub Action in `EGSetOpBox-addons` runs the iptv-org/epg grabber for the installed channels and publishes `guide.xml` (default); a channel add-on may override it with its own XMLTV URL + channel id. The core only downloads and parses XMLTV (no grabber on the box). Channels without data show name only. |
+| D-47 | EPG sources | **Both**: a GitHub Action in `EGSetOpBox-addons` runs the iptv-org/epg grabber for the installed channels and publishes `guide.xml` (default); a channel add-on may override it with its own XMLTV URL + channel id. The core only downloads and parses XMLTV (no grabber on the box). Channels without data show name only. From M5 the grabber runs in this repository and the per-add-on override is deferred (D-310). |
 | D-48 | Add-on integrity | **sha256 only** (in `index.json`, fetched over HTTPS from GitHub). No signatures. **Deferred** with D-16 (D-284). |
 | D-49 | yt-dlp | Official **`yt-dlp_linux_aarch64`** standalone binary, **stable** channel, in `/var/lib/egsob/yt-dlp/`. Update = **verified swap**: download → check against SHA2-256SUMS → self-test (`--version` + resolve one known YouTube live) → atomic swap, previous version kept for automatic rollback. Runs **at boot and daily** (systemd timer). Moved to M1; the VM image gets the x86_64 `yt-dlp_linux` binary and the self-test resolves `@euronewspt` live (D-167). M1 details: D-195…D-198 (deno next to yt-dlp, `egsob --update-tools`, rollback rule). |
-| D-50 | RTBF Auvio | The M0 spike that was to settle it was not run (D-119). When the RTBF add-on is planned, it checks La Une, Tipik and La Trois live from the Brussels connection: (a) DRM present? (b) login required? (c) plain HLS/DASH? If DRM → RTBF add-on uses RTBF's YouTube channels. If no DRM but login required → extend the Rhai host API with a per-add-on cookie jar as **`api = 2`**, Auvio credentials stored as encrypted secrets (D-22). |
+| D-50 | RTBF Auvio | The M0 spike that was to settle it was not run (D-119). When the RTBF add-on is planned, it checks La Une, Tipik and La Trois live from the Brussels connection: (a) DRM present? (b) login required? (c) plain HLS/DASH? If DRM → RTBF add-on uses RTBF's YouTube channels. If no DRM but login required → extend the Rhai host API with a per-add-on cookie jar as **`api = 2`**, Auvio credentials stored as encrypted secrets (D-22). Planned in M5 wave 3 (D-312). |
 | D-51 | VM smoke test | **Scripted + checklist.** `vm/smoke.sh` runs on the laptop against the libvirt domain `egsob` (D-134); its checks are in D-108. Each issue's AC adds a short manual checklist of what must be seen, looked at in virt-manager's graphical console (D-139). **Run by the engineer** during PR review (not by the AI agent). Video quality is judged only on the Pi. |
 | D-52 | Repository | `ribeirogustavoti/EGSetOpBox`, public. Engineer creates it empty; settings: default branch `main`; merge method per D-103 (merge commits); branches are not deleted on merge. **No branch protection** on `main`. |
 | D-53 | Epics | Tracked **only in §8**. GitHub issues carry the milestone only (no epic issues, no Project board). |
@@ -331,6 +331,21 @@ Act as a senior software engineer experienced in embedded Linux, TV/set-top-box 
 | D-298 | M4 wave 3 | **M4-15 → M4-16 → … → M4-19**, each after the previous one merges, created at once after the samples were built and tested in a dry run (D-127), implemented by subagents and merged on green CI. The settings rows (M4-17) come before the list update (M4-18) because the app is a binary, where an unused function fails the gate (Code Master file limit). |
 | D-299 | M4 wave 3 VM result | Run on 2026-12-13 with the image of **`41f3868`** (merge of PR #388): `vm/smoke.sh` gave **`Failures: 0`** with `PASS addons`; the engineer reported the Add-ons settings working. The two wave 2 checks (the script row plays; the error screen with the network down, D-296) are still to be run in the M4 exit run (D-283). |
 | D-300 | Version 0.5.0 | Before the M4 exit tag, the **workspace version** (`Cargo.toml`) and the **image version** (`os/kiwi/egsob.kiwi`) become **0.5.0**, as D-279, so `egsob` prints `egsob 0.5.0 (…)` (D-118) and the images are named `EGSetOpBox.<arch>-0.5.0…`; README's status and build example follow. Item M4-20. |
+| D-301 | M4 exit result | Run on 2026-12-13: tag **`v0.5.0`** (annotated "M4 exit", tag object `a9cd8d7`) on **`542df28`** (merge of PR #390); `release.yml` run `49126954432` (success) gave `egsob-aarch64`. The engineer reported the **VM and Pi exit runs passed** (D-283, with the two D-296 checks). M4 closed on the engineer's request. |
+| D-302 | M5 milestone | GitHub milestone **`M5 — Live TV`**, no due date; same flow as M4 (dry run per wave, issues created per wave, subagents implement, Claude merges on green CI, the engineer runs the VM and Pi checks). |
+| D-303 | M5 exit | All M5 items closed **and an exit run on tag `v0.6.0`** on the Pi and the VM: channels show with numbers and groups; CH+/CH− and digits zap while watching; a favourite survives a restart and shows in `Favourites`; a DRM stream shows `DRM-protected – not playable`; channels with guide data show now/next and the grid; `vm/smoke.sh` passes with the D-313 checks. The engineer closes the milestone. |
+| D-304 | Shipped channel add-ons | The engineer's choice (2026-12-13), in the image overlay (D-284), group **`News`**, each one YouTube live channel: `euronews.pt` (`Euronews em Português`, `youtube = "@euronewspt"`, **number 1**), `jovempan.news` (`Jovem Pan News`, `@jovempannews`, **2**), `revistaoeste` (`Revista Oeste`, `@RevistaOeste`, **3**; it has scheduled lives only, so off air OK shows the error screen with yt-dlp's reason). RTBF in wave 3 (D-312). The M4 test add-ons get group **`Test`** and numbers **801** (`test.hls`) and **802** (`test.resolver`). |
+| D-305 | Channel list | The list shows **channels**: the enabled add-ons' channels and the test items (group **`Test`**, numbers **901+** in file order), sorted by number; auto-play plays them in that order. Numbers come from the manifest; a channel without one gets the next free number after the highest; a duplicate keeps the first (folder order) and the next gets the next free number, with `egsob: warning: channel "<name>": number <n> is taken, now <m>`. A channel without a group is in a group named after its add-on. Rows: **number, name, a star for a favourite** and, from wave 2, **the programme now on** (grey) when the guide has one. The title line shows the group: **Left/Right** cycle **`All channels`**, **`Favourites`**, then the groups in order of their lowest number; Settings stays the last row in every group. Journal: `egsob: channels ready (<count>)`. |
+| D-306 | Channels table | The D-264 `channels` and `groups` tables follow the loaded add-ons' channels at start and after an add-on is enabled or disabled (one transaction, like D-286): key = add-on id + channel name; number, group and source updated; **`favourite` kept**; rows of channels no longer shipped removed; a disabled add-on's channels keep their row without a number. Test items are not stored and cannot be favourites. Without a database nothing is a favourite. |
+| D-307 | Zapping | While a channel plays, **CH+/CH−** go to the next/previous channel **by number within the group shown** (wrapping; by all channels when the one playing is not in it). **Digits** (keyboard 0–9; CEC 0x20–0x29) collect up to **3 digits**; **2 s** after the last one (or at the third) the channel with that number plays, or `No channel <n>` shows for 2 s; the digits show in a box at the top right while typed. On the list, digits move the focus to that channel instead (showing `All channels` when it is not in the group shown). |
+| D-308 | Favourites | On a focused channel row, the **yellow key** (CEC F4 Yellow 0x74) or **F** on the keyboard toggles favourite, stored at once, and writes `egsob: channel "<name>" favourite on|off`; a test item or a failed store writes `egsob: warning: channel "<name>": <reason>` and changes nothing. The focus stays on the same row. |
+| D-309 | DRM detection | Before an `http(s)` source ending in `.m3u8` or `.mpd` (also after a script resolves) is given to mpv, the resolver fetches it (≤2 MiB, 10 s): HLS — the playlist and, for a master playlist, its first variant — is DRM when an `#EXT-X-KEY`/`#EXT-X-SESSION-KEY` has `METHOD=SAMPLE-AES*` or a `KEYFORMAT` of Widevine, PlayReady or FairPlay (`AES-128` is not DRM); DASH is DRM when it has a `<ContentProtection>` other than `urn:mpeg:dash:mp4protection:2011`. DRM → the error screen with reason **`DRM-protected – not playable`** and `egsob: warning: <title>: DRM-protected`. A failed check does not block playback (mpv reports its own error). Never circumvented (D-20). Wave 2. |
+| D-310 | Guide feed | The engineer's choice (2026-12-13), replacing D-47's add-ons-repo workflow: `.github/workflows/epg.yml`, **daily (cron) and by hand**, checks out iptv-org/epg at a pinned commit, runs its grabber for `epg/channels.xml` (this repo: one `<channel site=… lang=… xmltv_id=… site_id=…>` per shipped channel with a source) for **2 days**, and replaces `guide.xml.gz` on the rolling release **`epg`**. A manifest `[[channel]]` gains optional **`epg_id`** (the XMLTV id, e.g. `JovemPanNews.br`; api stays 1). Wave 2. |
+| D-311 | Guide on the box | `egsob-epg` downloads `https://github.com/ribeirogustavoti/EGSetOpBox/releases/download/epg/guide.xml.gz` (HTTPS, redirects followed, ≤20 MiB, 60 s) **at start and every 24 h** on a background thread, parses XMLTV (`quick-xml`, `flate2`, both MIT/Apache-2.0), keeps programmes of channels with an `epg_id` and replaces their `epg_programmes` rows in one transaction; on failure the last stored guide stays. Journal: `egsob: guide ready (<programmes> programmes)` or `egsob: warning: guide: <reason>`. **Grid**: the **Guide** key (CEC 0x53) or **G** opens it over the list: channels of the group shown down (8 rows), **3 hours** across from the current half hour, programme titles in blocks, the focused block's time and description at the bottom; Up/Down move channels, Left/Right programmes, OK plays the channel, Back/G closes. Wave 2. |
+| D-312 | RTBF | Wave 3, designed from the engineer's D-50 check of La Une, Tipik and La Trois (numbers 4–6, group `Belgique`): plain HLS/DASH → a manifest/Rhai add-on; DRM → RTBF's YouTube lives; login without DRM → `api = 2` cookies (D-50). |
+| D-313 | Smoke checks (M5) | `vm/smoke.sh`: `check_journal channels "egsob: channels ready (<n>)"` (wave 1: 9 — five add-on channels and four test items) and `check_journal guide "egsob: guide ready ("` (wave 2). The add-ons check becomes `add-ons ready (5)` and the first channel, which Select plays, is `Euronews em Português`. |
+| D-314 | M5 waves | Each issue after the previous one merges, created at once per wave after the samples were built and tested in a dry run (D-127); waves 2 and 3 drafted after the previous wave merges. **Wave 1 — channels and zapping:** M5-01…M5-14 (§8); Pi check: the Bravia's number, yellow and guide keys over CEC. **Wave 2 — DRM and guide:** DRM detection, `epg_id`, the grabber workflow and `epg/channels.xml`, download, parse and store, now on the rows, the grid, smoke check. **Wave 3 — RTBF** (D-312), then version 0.6.0 and the exit run. |
+| D-315 | M5 wave 1 details | Core: **`Channel`** (number, name, group, favourite, add-on, source), **`channel_list(tests, addons, store)`** and `TEST_GROUP`; `Store::set_favourite`. Data: **`Channels`** (`sync`, `favourite`, `set_favourite`) over `ChannelEntry`; the stored source is `url:<url>`, `youtube:<handle>` or `resolve:<function>`. App: the list code moves to `screen/list_screen.rs` first (M5-05, Code Master file limit); `screen/groups.rs` (the group shown) and `screen/digits.rs` (the number typed); `Action::Favourite`; keyboard digits through a `digit(int)` callback; window properties `list-heading` and `zap-text`. The M4 test add-ons become version 1.1.0. |
  
 ---
  
@@ -796,21 +811,40 @@ Epics: E4.0 Setup · E4.1 Manifests & loading · E4.2 Rhai runtime (wave 2) · E
 Wave 1: M4-01…M4-07 (D-292). Wave 2: M4-08…M4-14 (D-295). Wave 3: M4-15…M4-19 (D-298). Then M4-20 (D-300). Release step (engineer, not an issue): the M4 exit run on tag `v0.5.0` (D-283), after wave 3; it also runs the two M4-14 checks not run after wave 2 (D-296).
 
 ### M5 — Live TV
+
+Exit criteria: D-303. No due date. Decisions: D-301…D-315. Items are listed **in implementation order**.
+
+| ID | Title | Epic | Deps |
+|---|---|---|---|
+| M5-01 | `Docs — record M5 planning decisions` (D-301…D-315) | E5.0 | — |
+| M5-02 | `Core — channel numbers and groups` (D-305) | E5.3 | 01 |
+| M5-03 | `Data — the channels table follows the loaded channels` (D-306) | E5.3 | 02 |
+| M5-04 | `Core — channels are stored and keep their favourites` (D-306) | E5.3 | 03 |
+| M5-05 | `App — list code in its own module` (D-315) | E5.3 | 04 |
+| M5-06 | `App — the list shows numbered channels` (D-305) | E5.3 | 05 |
+| M5-07 | `UI — the list's title line shows the group` (D-305) | E5.3 | 06 |
+| M5-08 | `App — groups on the list, CH+/CH− within the group` (D-305, D-307) | E5.3 | 07 |
+| M5-09 | `Core — the favourite key on CEC and the keyboard` (D-308) | E5.3 | 08 |
+| M5-10 | `App — mark a favourite on the list` (D-308) | E5.3 | 09 |
+| M5-11 | `App — digit zapping` (D-307) | E5.3 | 10 |
+| M5-12 | `Image — test add-ons numbered 801 and 802` (D-304) | E5.2 | 11 |
+| M5-13 | `Image — Euronews, Jovem Pan News and Revista Oeste add-ons` (D-304) | E5.2 | 12 |
+| M5-14 | `VM — smoke check for the channels` (D-313) | E5.3 | 13 |
+
+Wave 2 and wave 3 titles, numbered when drafted (D-314):
 - **E5.1 Resolvers** (managed yt-dlp and the YouTube resolver moved to M1, D-167, D-168)
-  - `Resolver — HLS/DASH passthrough with DRM detection`
+  - `Resolver — HLS/DASH passthrough with DRM detection` (D-309)
 - **E5.2 Channel add-ons**
-  - `Addon — Euronews channel`
-  - `Addon — Jovem Pan News channel`
-  - `Addon — Revista Oeste channel`
-  - `Addon — RTBF channel (per spike O-11)`
-- **E5.3 Channel list & zapping**
-  - `LiveTV — channel list with numbers and groups`
-  - `LiveTV — CH+/CH− and digit zapping`
-  - `LiveTV — favourites`
+  - `Addon — RTBF channel` (D-312)
 - **E5.4 EPG**
-  - `AddonsRepo — EPG grabber workflow publishing guide.xml`
-  - `EPG — guide data import and storage`
-  - `LiveTV — guide grid view (now/next)`
+  - `EPG — grabber workflow publishing guide.xml.gz` (D-310)
+  - `EPG — guide data import and storage` (D-311)
+  - `LiveTV — now on the rows and the guide grid` (D-311)
+
+Epics: E5.0 Setup · E5.1 Resolvers · E5.2 Channel add-ons · E5.3 Channel list & zapping · E5.4 EPG.
+
+Wave 1: M5-01…M5-14 (D-314). Pi check after wave 1 (engineer): the Bravia's number, yellow and guide keys over CEC. Release step (engineer, not an issue): the M5 exit run on tag `v0.6.0` (D-303), after wave 3.
+
 ### M6 — VOD catalog
 - **E6.1 Metadata**
   - `Catalog — TMDB client (movies, series, seasons, episodes)`
@@ -916,3 +950,4 @@ when the session ends.
 - **v41 (2026-12-13):** M4 wave 2 planning after wave 1 merged. Added D-294 (script API details, new dependencies and licences, core's script thread, the `test.resolver` add-on) and D-295 (M4 wave 2 order). §8 M4: M4-08…M4-14 replace the wave 2 titles.
 - **v42 (2026-12-13):** M4 wave 3 planning after wave 2 merged. Added D-296 (wave 2 VM result), D-297 (wave 3 details: `LoadedAddons`, the toggle, the list update) and D-298 (M4 wave 3 order). §8 M4: M4-15…M4-19 replace the wave 3 titles.
 - **v43 (2026-12-13):** Added D-299 (M4 wave 3 VM result) and D-300 (version 0.5.0 in the workspace and the image before the M4 exit tag; README status). D-76 points to D-300. §8 M4: added M4-20.
+- **v44 (2026-12-13):** M5 planning after the M4 exit. Added D-301 (M4 exit result) and D-302…D-315 (M5 milestone and exit on `v0.6.0`; the three news add-ons and the test add-ons' numbers; the channel list, its table, zapping and favourites; DRM detection; the guide feed and the guide on the box; RTBF in wave 3; smoke checks; M5 waves; wave 1 details). D-47 points to D-310, D-50 to D-312. §8 M5: M5-01…M5-14 and the wave 2 and 3 titles.
