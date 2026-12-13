@@ -154,7 +154,7 @@ build() {
 
 main() {
 	local profile="${1:-}" out
-	[[ "${profile}" == "VM" || "${profile}" == "Pi" ]] || { sed -n '4,20p' "$0" >&2; exit 2; }
+	[[ "${profile}" == "VM" || "${profile}" == "Pi" ]] || { sed -n '4,22p' "$0" >&2; exit 2; }
 	[[ -f "${description}/egsob.kiwi" ]] || die "${description}/egsob.kiwi not found"
 	staged="$(mktemp -d)"
 	trap 'rm -rf "${staged}"' EXIT
