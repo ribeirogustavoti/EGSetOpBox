@@ -98,6 +98,18 @@ impl AutoPlay {
         self.index
     }
 
+    /// Keeps the first `kept` items and puts `items` after them (the add-ons' channels after
+    /// one is enabled or disabled, D-289); the current item becomes the last one when it is
+    /// gone. Nothing changes when no item would be left.
+    pub fn replace_after(&mut self, kept: usize, items: Vec<TestItem>) {
+        if kept.min(self.items.len()) + items.len() == 0 {
+            return;
+        }
+        self.items.truncate(kept);
+        self.items.extend(items);
+        self.index = self.index.min(self.items.len() - 1);
+    }
+
     /// Titles of all items, in order.
     pub fn titles(&self) -> impl Iterator<Item = &str> {
         self.items.iter().map(|item| item.title.as_str())

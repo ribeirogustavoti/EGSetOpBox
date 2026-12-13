@@ -185,3 +185,24 @@ fn a_playing_item_has_no_time_limit() {
     assert_eq!(autoplay.take_load(), None);
     assert_eq!(autoplay.screen(later), Screen::Video);
 }
+
+#[test]
+fn the_items_after_the_kept_ones_can_be_replaced() {
+    let mut autoplay = AutoPlay::new(items(), Instant::now()).unwrap();
+    autoplay.play(2);
+    let new = TestItem {
+        title: "Title d".to_owned(),
+        source: url("/srv/d.mp4"),
+    };
+    autoplay.replace_after(1, vec![new]);
+    assert_eq!(
+        autoplay.titles().collect::<Vec<_>>(),
+        ["Title a", "Title d"]
+    );
+    assert_eq!(autoplay.index(), 1);
+    autoplay.replace_after(1, Vec::new());
+    assert_eq!(autoplay.titles().collect::<Vec<_>>(), ["Title a"]);
+    assert_eq!(autoplay.index(), 0);
+    autoplay.replace_after(0, Vec::new());
+    assert_eq!(autoplay.titles().collect::<Vec<_>>(), ["Title a"]);
+}
