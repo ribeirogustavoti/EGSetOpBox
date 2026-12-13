@@ -9,13 +9,10 @@ use egsob_core::{Action, Channel, log};
 use slint::{ModelRc, SharedString, VecModel};
 
 use super::State;
-use super::list::ROWS;
+use super::list::{ListFocus, ROWS};
 use super::settings_screen::SETTINGS_TITLE;
 use crate::autoplay::Screen;
 use crate::ui::Placeholder;
-
-/// The heading of the list of every channel (D-305).
-const ALL_CHANNELS: &str = "All channels";
 
 /// The mouse over row `row` of the visible titles focuses that item, on the list (D-251).
 pub(super) fn on_hover(state: &mut State, row: i32) {
@@ -27,21 +24,60 @@ pub(super) fn on_hover(state: &mut State, row: i32) {
     }
 }
 
-/// What an action does on the list (D-250): Up/Down move the focus by one row, channel
-/// up/down by one screen, OK plays the focused item or, on the last row, opens the settings
-/// screen (D-269).
+/// What an action does on the list (D-250, D-305): Up/Down move the focus by one row,
+/// channel up/down by one screen, Left/Right show the previous or next group, OK plays the
+/// focused channel or, on the last row, opens the settings screen (D-269).
 pub(super) fn on_list(state: &mut State, action: Action) {
     let page = ROWS.cast_signed();
+    let visible = state.groups.visible(&state.channels);
     match action {
         Action::Up => state.list.step(-1),
         Action::Down => state.list.step(1),
         Action::ChannelUp => state.list.step(page),
         Action::ChannelDown => state.list.step(-page),
-        Action::Ok if state.list.focus() == state.autoplay.titles().count() => {
-            state.settings.open();
+        Action::Left | Action::Right => {
+            let by = if action == Action::Left { -1 } else { 1 };
+            state.groups.step(&state.channels, by);
+            reset(state);
         }
-        Action::Ok => state.autoplay.play(state.list.focus()),
+        Action::Ok => match visible.get(state.list.focus()) {
+            Some(index) => state.autoplay.play(*index),
+            None => state.settings.open(),
+        },
         _ => {}
+    }
+}
+
+/// A new list focus on the first row of the group shown, and its titles shown again.
+pub(super) fn reset(state: &mut State) {
+    let rows = state.groups.visible(&state.channels).len() + 1;
+    state.list = ListFocus::new(rows);
+    state.shown_top = None;
+}
+
+/// Focuses the channel playing when it is in the group shown, else the first row (Back from
+/// the video, D-250).
+pub(super) fn focus_current(state: &mut State) {
+    let visible = state.groups.visible(&state.channels);
+    let current = state.autoplay.index();
+    state.list.set(
+        visible
+            .iter()
+            .position(|index| *index == current)
+            .unwrap_or(0),
+    );
+}
+
+/// Plays the channel `by` places after the one playing within the group shown, or the next
+/// channel when the one playing is not in it (CH+/CH−, D-307).
+pub(super) fn zap(state: &mut State, by: isize) {
+    match state
+        .groups
+        .zap(&state.channels, state.autoplay.index(), by)
+    {
+        Some(index) => state.autoplay.play(index),
+        None if by < 0 => state.autoplay.previous(),
+        None => state.autoplay.next(),
     }
 }
 
@@ -57,10 +93,12 @@ pub(super) fn show_list(window: &Placeholder, state: &mut State, screen: &Screen
     let top = state.list.top();
     if state.shown_top.is_none() {
         log::info("list shown");
-        window.set_list_heading(ALL_CHANNELS.into());
     }
     if state.shown_top != Some(top) {
-        let rows = (state.channels.iter().map(row)).chain(iter::once(SETTINGS_TITLE.to_owned()));
+        window.set_list_heading(state.groups.name().into());
+        let visible = state.groups.visible(&state.channels);
+        let channels = visible.iter().map(|index| row(&state.channels[*index]));
+        let rows = channels.chain(iter::once(SETTINGS_TITLE.to_owned()));
         let titles: Vec<SharedString> = (rows.skip(top).take(ROWS))
             .map(SharedString::from)
             .collect();
