@@ -4,7 +4,7 @@
 # VM smoke test against the libvirt VM "egsob" (Chat Master D-51, D-134).
 # Run on the laptop (image host), as a member of the libvirt group, from the
 # copied repository files (M1 checks: Chat Master D-169, D-212, D-237; M2: D-252;
-# M3: D-271):
+# M3: D-271; M4: D-291):
 #   vm/smoke.sh
 # Needs the VM from docs/vm-libvirt.md with initial-setup done. Starts the VM
 # if it is off, runs the checks (no screenshot: QEMU cannot capture the 3D
@@ -166,6 +166,8 @@ main() {
 	check_version
 	check_service
 	check_data
+	# The image ships two add-ons, test.hls and test.resolver (D-284, D-291).
+	check_journal addons "egsob: add-ons ready (2)"
 	check_cec
 	check_select
 	check_mpv
