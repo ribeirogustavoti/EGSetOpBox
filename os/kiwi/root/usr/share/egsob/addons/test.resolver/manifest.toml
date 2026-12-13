@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# First-party test add-on (Chat Master D-284, D-287): one channel whose Rhai script reads
+# the stream's URL from stream.json in this repository when it plays.
+
+[addon]
+id = "test.resolver"
+name = "Test resolver"
+version = "1.0.0"
+api = 1
+description = "The Blender HLS test stream, found by a script"
+languages = ["en"]
+
+[[channel]]
+name = "Blender test stream (script)"
+resolve = "resolve_live"
+group = "Test"
+
+[script]
+entry = "main.rhai"
+net_allow = ["raw.githubusercontent.com"]

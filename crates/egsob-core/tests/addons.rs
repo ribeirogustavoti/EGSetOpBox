@@ -94,7 +94,13 @@ fn with_a_store_the_addons_are_recorded_and_stay_enabled() {
 fn the_shipped_addons_give_their_channels() {
     let items = addon_channels(Path::new(SHIPPED), None);
     let titles: Vec<_> = items.iter().map(|item| item.title.as_str()).collect();
-    assert_eq!(titles, ["Blender test stream (add-on)"]);
+    assert_eq!(
+        titles,
+        [
+            "Blender test stream (add-on)",
+            "Blender test stream (script)"
+        ]
+    );
 }
 
 #[test]
