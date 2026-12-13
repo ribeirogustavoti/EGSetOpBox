@@ -326,6 +326,9 @@ Act as a senior software engineer experienced in embedded Linux, TV/set-top-box 
 | D-293 | M3 exit result | Run on 2026-12-13: tag **`v0.4.0`** (annotated, tag object `bb507e0`) on **`09fc048`** (merge of PR #350, after M3-32…M3-34); `release.yml` run `49088648144` (success, newest successful run) gave `egsob-aarch64`. **VM** (image of `09fc048`): `vm/smoke.sh` passed up to `PASS yt-dlp` in the pasted log, the engineer reported the rest fine; deno and yt-dlp came with the image and a YouTube live played at once. **Pi**: the engineer reported the exit run passed. The M3 milestone was closed on the engineer's request (2026-12-13). M1 and M2 stay open: their exit runs (D-154, D-245) were not made. |
 | D-294 | M4 wave 2 details | Within D-287. **`egsob-addons`** runs scripts: `run_resolve(ScriptCall)` (`src/script.rs`, with `src/script/http.rs` and `src/script/text.rs`). New direct dependencies: `rhai` 1.27 (feature `serde`), `ureq` 3, `serde_json` 1, `regex` 1.13, `scraper` 0.29 and `tracing` 0.1; their new transitive crates are MIT, Apache-2.0, ISC, **MPL-2.0** (`cssparser`, `selectors`, `dtoa-short`, `smartstring`) and CC0-1.0 (`tiny-keccak`), all usable in a GPL-3.0 program. A channel's **`resolve` function takes no arguments and returns a string**: `yt:<handle>` for a video channel (resolved with yt-dlp, D-198) or a URL; anything else fails with `<function> returned no string`. `[script] entry` must be a file name in the add-on's folder. `print` and `debug` write nothing; **`log_info` and `log_warn`** write `egsob: add-on <id>: <message>` and `egsob: warning: add-on <id>: <message>`. HTTP: headers as an object map; errors read `http: <url>: <reason>`; a non-2xx status and a **redirect** (`redirects are not followed`) are errors. `regex_captures` returns the first match's groups, the whole match first and `""` for a group that did not take part, `[]` without a match; `html_select` returns `#{ text, html, attrs }`. Core: **`TestSource::Script(AddonScript)`** runs on its own thread through `LiveResolve::start_script`, like a YouTube resolve (D-235); its errors read **`add-on <id>: <function>: <reason>`** on the error screen. The **`test.resolver`** add-on has one channel, **`Blender test stream (script)`**, whose `main.rhai` fetches `os/kiwi/root/usr/share/egsob/addons/test.resolver/stream.json` from the repository's `main` branch on raw.githubusercontent.com and returns its `url`; it plays only once that file is on `main` and the box is online. |
 | D-295 | M4 wave 2 | **M4-08 → M4-09 → … → M4-14**, each after the previous one merges, created at once after the samples were built and tested in a dry run (D-127), implemented by subagents and merged on green CI. M4-12 adds the script thread to core before M4-13 lists the script channels, because the app's loader must handle the new source in the same change (Code Master file limit). |
+| D-296 | M4 wave 2 VM result | Run on 2026-12-13 with the image of **`d45f8f6`** (merge of PR #378). The first `vm/smoke.sh` failed `playing` only: the list was used in virt-manager while it ran, so its Select played `Blender test stream (add-on)`; after a restart, untouched, it gave **`Failures: 0`**. The journal had `egsob: add-on test.hls 1.0.0 loaded`, `egsob: add-on test.resolver 1.0.0 loaded`, `egsob: add-ons ready (2)` and `egsob: add-on test.resolver: stream https://ireplay.tv/test/blender.m3u8`. The engineer **did not run** the M4-14 checks "the script row plays" and "the error screen with the network down"; they move to the M4 exit run (D-283). |
+| D-297 | M4 wave 3 details | Within D-289. Core keeps the loaded add-ons as **`LoadedAddons`** (`load`, `names`, `channels`; it replaces `addon_channels`) and `Store` gets **`addon_enabled`** and **`set_addon_enabled`**. The app's **Add-ons** category has one row per loaded add-on (its name); with no add-on, Right and OK do not enter it. A toggle changes the stored flag: disabled becomes enabled, anything else (enabled, unknown, unreadable) becomes disabled; it writes `egsob: add-on <id> enabled` or `disabled`, or `egsob: warning: add-on <id>: <reason>` when the database cannot be written; a row that cannot be read shows `unreadable`. **The list follows at once**: the test items stay, the add-ons' channels after them are replaced, and the focus stays on the Settings row. `vm/smoke.sh` runs the D-291 check after `data`. |
+| D-298 | M4 wave 3 | **M4-15 → M4-16 → … → M4-19**, each after the previous one merges, created at once after the samples were built and tested in a dry run (D-127), implemented by subagents and merged on green CI. The settings rows (M4-17) come before the list update (M4-18) because the app is a binary, where an unused function fails the gate (Code Master file limit). |
  
 ---
  
@@ -760,7 +763,7 @@ Wave 1: M3-01…M3-15 (D-272). Wave 2: M3-16…M3-22 (D-275). Wave 3: M3-23…M3
 
 ### M4 — Add-on system
 
-Exit criteria: D-283. No due date. Decisions: D-282…D-295. Items are listed **in implementation order**.
+Exit criteria: D-283. No due date. Decisions: D-282…D-298. Items are listed **in implementation order**.
 
 | ID | Title | Epic | Deps |
 |---|---|---|---|
@@ -778,12 +781,16 @@ Exit criteria: D-283. No due date. Decisions: D-282…D-295. Items are listed **
 | M4-12 | `Core — run add-on scripts on their own thread` (D-294) | E4.2 | 11 |
 | M4-13 | `App — script channels resolve when they play` (D-288, D-294) | E4.2 | 12 |
 | M4-14 | `Image — test.resolver add-on` (D-284, D-294) | E4.2 | 13 |
+| M4-15 | `Docs — record M4 wave 3 details` (D-296…D-298) | E4.0 | 14 |
+| M4-16 | `Core — add-ons can be listed, enabled and disabled` (D-289, D-297) | E4.4 | 15 |
+| M4-17 | `App — Add-ons category in Settings` (D-289, D-297) | E4.4 | 16 |
+| M4-18 | `App — the list follows enabled add-ons at once` (D-289, D-297) | E4.4 | 17 |
+| M4-19 | `VM — smoke check for the add-ons` (D-291) | E4.4 | 18 |
 
-Wave 3 (D-289, D-291), drafted after wave 2 merges: `App — Add-ons category in Settings`, `VM — smoke check for the add-ons`.
 
 Epics: E4.0 Setup · E4.1 Manifests & loading · E4.2 Rhai runtime (wave 2) · E4.4 Add-on UI. E4.3 Repository is deferred (D-284).
 
-Wave 1: M4-01…M4-07 (D-292). Wave 2: M4-08…M4-14 (D-295). Release step (engineer, not an issue): the M4 exit run on tag `v0.5.0` (D-283), after wave 3.
+Wave 1: M4-01…M4-07 (D-292). Wave 2: M4-08…M4-14 (D-295). Wave 3: M4-15…M4-19 (D-298). Release step (engineer, not an issue): the M4 exit run on tag `v0.5.0` (D-283), after wave 3; it also runs the two M4-14 checks not run after wave 2 (D-296).
 
 ### M5 — Live TV
 - **E5.1 Resolvers** (managed yt-dlp and the YouTube resolver moved to M1, D-167, D-168)
@@ -904,3 +911,4 @@ when the session ends.
 - **v39 (2026-12-13):** Added D-280 (About's Version row and values that never cover their labels) and D-281 (deno and yt-dlp shipped in the images, copied to `/var/lib/egsob` at boot) after the M3 VM run of 6930aec. D-196 and D-274 point to them. §8 M3: added M3-33 and M3-34.
 - **v40 (2026-12-13):** M4 planning after the M3 exit. Added D-282…D-292 (M4 milestone and exit on `v0.5.0`; first-party add-ons shipped in the image with D-16 and D-48 deferred; manifest api 1; loading and the add-ons table; Rhai runtime, limits and host API; add-on rows on the list; Add-ons category; wider category column; smoke check; M4 waves) and D-293 (M3 exit result). D-16, D-48 and D-274 point to them. §4.2 and §4.3 rewritten for the final manifest. §8 M4 rewritten with M4-01…M4-07 and the wave 2 and 3 titles.
 - **v41 (2026-12-13):** M4 wave 2 planning after wave 1 merged. Added D-294 (script API details, new dependencies and licences, core's script thread, the `test.resolver` add-on) and D-295 (M4 wave 2 order). §8 M4: M4-08…M4-14 replace the wave 2 titles.
+- **v42 (2026-12-13):** M4 wave 3 planning after wave 2 merged. Added D-296 (wave 2 VM result), D-297 (wave 3 details: `LoadedAddons`, the toggle, the list update) and D-298 (M4 wave 3 order). §8 M4: M4-15…M4-19 replace the wave 3 titles.
