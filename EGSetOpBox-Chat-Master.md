@@ -46,7 +46,7 @@ Act as a senior software engineer experienced in embedded Linux, TV/set-top-box 
 | D-13 | API stack | **Rust + axum**. |
 | D-14 | Add-on model | **Kodi-like packages without Python**: folder or archive with `manifest.toml`, installable/removable/enable-disable from the UI. Capabilities: `channel`, `catalog`, `stream`, `subtitles`, plus a **Stremio-bridge** kind pointing to a Stremio-compatible HTTP endpoint. Add-ons return *what* to play; the core owns *how* (mpv, torrent engine, resolvers). |
 | D-15 | Add-on scripting | **Rhai** embedded runtime for add-ons that need logic. Simple channels are manifest-only. |
-| D-16 | Add-on distribution | Separate GitHub repository (**`EGSetOpBox-addons`**) with an `index.json`; the box checks it for updates. |
+| D-16 | Add-on distribution | Separate GitHub repository (**`EGSetOpBox-addons`**) with an `index.json`; the box checks it for updates. **Deferred** (D-284): add-ons ship in the image. |
 | D-17 | Channel types | `youtube`, `hls`, `dash`, `direct`, each optionally with a Rhai resolver that obtains the current URL **at play time**. |
 | D-18 | Stable references | Never store final stream URLs; store stable identities (YouTube channel ID/handle, broadcaster page/API endpoint) and resolve on Play. |
 | D-19 | YouTube | **yt-dlp** resolves at play time (through mpv / the resolver); the box keeps **its own yt-dlp copy and self-updates it** on a schedule. **YouTube Data API is optional** (later add-on for search/listing). Implemented in M1 (D-167, D-168). |
@@ -78,7 +78,7 @@ Act as a senior software engineer experienced in embedded Linux, TV/set-top-box 
 | D-45 | Device access | **libseat via systemd-logind**: `egsob.service` runs as user `egsob` with a logind session on tty1 (`PAMName`/`TTYPath`, D-123), no root. Slint built with libseat + libinput. `/dev/cec0` reached through a udev rule (D-124). A logind failure (known Fedora kiosk pitfall: "Could not activate session: Permission denied") is fixed when it shows (D-119). |
 | D-46 | Rhai host API (api = 1) | **Minimal + HTML**: `http_get`/`http_post` with headers, JSON, regex, HTML parsing with CSS selectors, logging, return `StreamRef`. No cookies (possible later as `api = 2`). Always-on limits: max operations, call depth, expression depth, string/array/map sizes, per-call wall-clock timeout, `eval` and `import` disabled, per-add-on network allowlist (`net_allow`). |
 | D-47 | EPG sources | **Both**: a GitHub Action in `EGSetOpBox-addons` runs the iptv-org/epg grabber for the installed channels and publishes `guide.xml` (default); a channel add-on may override it with its own XMLTV URL + channel id. The core only downloads and parses XMLTV (no grabber on the box). Channels without data show name only. |
-| D-48 | Add-on integrity | **sha256 only** (in `index.json`, fetched over HTTPS from GitHub). No signatures. |
+| D-48 | Add-on integrity | **sha256 only** (in `index.json`, fetched over HTTPS from GitHub). No signatures. **Deferred** with D-16 (D-284). |
 | D-49 | yt-dlp | Official **`yt-dlp_linux_aarch64`** standalone binary, **stable** channel, in `/var/lib/egsob/yt-dlp/`. Update = **verified swap**: download → check against SHA2-256SUMS → self-test (`--version` + resolve one known YouTube live) → atomic swap, previous version kept for automatic rollback. Runs **at boot and daily** (systemd timer). Moved to M1; the VM image gets the x86_64 `yt-dlp_linux` binary and the self-test resolves `@euronewspt` live (D-167). M1 details: D-195…D-198 (deno next to yt-dlp, `egsob --update-tools`, rollback rule). |
 | D-50 | RTBF Auvio | The M0 spike that was to settle it was not run (D-119). When the RTBF add-on is planned, it checks La Une, Tipik and La Trois live from the Brussels connection: (a) DRM present? (b) login required? (c) plain HLS/DASH? If DRM → RTBF add-on uses RTBF's YouTube channels. If no DRM but login required → extend the Rhai host API with a per-add-on cookie jar as **`api = 2`**, Auvio credentials stored as encrypted secrets (D-22). |
 | D-51 | VM smoke test | **Scripted + checklist.** `vm/smoke.sh` runs on the laptop against the libvirt domain `egsob` (D-134); its checks are in D-108. Each issue's AC adds a short manual checklist of what must be seen, looked at in virt-manager's graphical console (D-139). **Run by the engineer** during PR review (not by the AI agent). Video quality is judged only on the Pi. |
@@ -304,7 +304,7 @@ Act as a senior software engineer experienced in embedded Linux, TV/set-top-box 
 | D-271 | Smoke check (M3) | `vm/smoke.sh` adds **`check_data`** after the service check: the journal has **`egsob: database ready (schema 1)`**, `/var/lib/egsob/secret.key` is mode **600** owned by **`egsob`** (`stat -c '%a %U'`, as admin: the state directory is 0755), and `/var/lib/egsob/egsob.db` exists (`PASS data`) (M3-14). |
 | D-272 | M3 waves | **Wave 1** (first boot, data and logging; nothing changes on screen): **M3-01 → M3-02 → … → M3-14**, each after the previous one merges, created at once after the samples were built and tested in a dry run (D-127). **Wave 2** (settings screen, D-269) and **wave 3** (text entry, D-270) are drafted after the previous wave merges (Issue Master §1). |
 | D-273 | First-boot defaults | `os/build-image.sh` writes **`/root/anaconda-ks.cfg`** into the staged image with `timezone Europe/Brussels --utc`, `rootpw --lock` and `user --name=admin --groups=wheel --iscrypted --password=<hash>`; the hash is the first line of **`~/.config/egsob/admin.hash`** on the laptop (a SHA-512 crypt hash made once with `openssl passwd -6`), checked to start with `$6$`; without it the build stops with that command as the hint. `config.sh` makes the file root's, mode 0600, and `/root` 0550. initial-setup reads this kickstart on first boot, so its time and user spokes are complete and **`c`** finishes it; the M3-02 VM check confirms it, and reports what initial-setup shows if it still asks. The hash is never in git; it is in the built image file. README and the VM docs say "press `c`" (M3-02). |
-| D-274 | Settings look and wave 2 rows | The engineer's choices (2026-12-12). **Look**, in the list's style (D-257): background `#101010`; **Settings** at the top left and the clock at the top right, white 72 px; the categories in a column **560 px** wide at x 80, the focused category's rows from x **720** to 80 px from the right edge, rows 80 px high every 90 px from y 220, white 48 px, the value right-aligned in grey `#9a9a9a`; the focused row has a **`#2a6ad8`** background with 12 px corners, and while the focus is on the rows the open category keeps **`#333333`**; the build line and the address at the bottom as on the list. In `ui/settings.slint`, shown by `ui/placeholder.slint` instead of the list. **Wave 2 rows:** API keys `TMDB API key`, `OpenSubtitles API key` and OpenSubtitles account `Username`, `Password` show their status read-only, `not set` or `set (…<last 4>)` (the password only `set`); OK on them does nothing until wave 3 (D-270). Their secrets are named **`tmdb.api_key`**, **`opensubtitles.api_key`**, **`opensubtitles.username`**, **`opensubtitles.password`**. Logging `Log level`: OK and Right step error → warn → info → debug → error, Left steps back; the level applies at once, is stored in `log.level` and egsob writes **`egsob: warning: log level <name>`**. About: `Version` (the build line; `<version> (<hash>)` from D-280), `Address` (D-258), `Database` (`ready (schema N)` or the open error), `Secret key` (`present`, `created` at this start, or `unavailable` without a database). Without a database the secrets show `unavailable`. Back on the categories returns to the list with **Settings** focused. The screen's rows are read when a key or the mouse changes it, not every tick (M3-17…M3-22). |
+| D-274 | Settings look and wave 2 rows | The engineer's choices (2026-12-12). **Look**, in the list's style (D-257): background `#101010`; **Settings** at the top left and the clock at the top right, white 72 px; the categories in a column **560 px** wide at x 80 (700 px, rows from x 860, from D-290), the focused category's rows from x **720** to 80 px from the right edge, rows 80 px high every 90 px from y 220, white 48 px, the value right-aligned in grey `#9a9a9a`; the focused row has a **`#2a6ad8`** background with 12 px corners, and while the focus is on the rows the open category keeps **`#333333`**; the build line and the address at the bottom as on the list. In `ui/settings.slint`, shown by `ui/placeholder.slint` instead of the list. **Wave 2 rows:** API keys `TMDB API key`, `OpenSubtitles API key` and OpenSubtitles account `Username`, `Password` show their status read-only, `not set` or `set (…<last 4>)` (the password only `set`); OK on them does nothing until wave 3 (D-270). Their secrets are named **`tmdb.api_key`**, **`opensubtitles.api_key`**, **`opensubtitles.username`**, **`opensubtitles.password`**. Logging `Log level`: OK and Right step error → warn → info → debug → error, Left steps back; the level applies at once, is stored in `log.level` and egsob writes **`egsob: warning: log level <name>`**. About: `Version` (the build line; `<version> (<hash>)` from D-280), `Address` (D-258), `Database` (`ready (schema N)` or the open error), `Secret key` (`present`, `created` at this start, or `unavailable` without a database). Without a database the secrets show `unavailable`. Back on the categories returns to the list with **Settings** focused. The screen's rows are read when a key or the mouse changes it, not every tick (M3-17…M3-22). |
 | D-275 | M3 wave 2 | **M3-16 → M3-17 → … → M3-22**, each after the previous one merges, created at once after the samples were built and tested in a dry run (D-127), implemented by subagents and merged on green CI. The VM check (the screen reached with the keyboard and the mouse, the level change in the journal) runs once after M3-22 merges. |
 | D-276 | Text-entry look and keys | The engineer's choices (2026-12-12), in the list's style: background `#101010`; the row's name (e.g. `TMDB API key`) at the top left and the clock at the top right, 72 px; the **field** centred, 1200 px wide, 80 px high at y 220, `#2a2a2a` with 12 px corners, white 48 px text ending with a `|` caret (a longer text shows its end); the **keyboard** from y 360, rows 80 px high every 90 px, keys 10 px apart, each row centred: `1`–`0`, `q`–`p`, `a`–`l`, `z`–`m` (keys 100 px wide, 40 px labels) and Shift (160), `-`, `_`, `.`, `@`, Space (320), Backspace (220), Clear, Done, Cancel (160) with 32 px labels; keys `#2a2a2a`, the focused key **`#2a6ad8`**, Shift `#555555` while on; the build line and the address at the bottom. In `ui/entry.slint`. **Keys:** the focus starts on **q**; arrows stop at the edges, and Up/Down go to the key of the next row nearest by position. **Shift** is one-shot (the next letter is a capital, then it turns off; pressed again it turns off; the letters show as capitals while it is on). Done with an **empty field** changes nothing, like Cancel. The field starts empty (stored secrets are never shown) and takes at most **256** characters; the password shows one `•` per character. **USB keyboard:** the arrows move the on-screen focus, Enter is Done, Escape Cancel, Backspace deletes, every other printable key types (so Space, N and P type while the screen shows); other keys do nothing. **Mouse** as on the list (D-251): hovering a key focuses it, a left click is OK, a right click Back (M3-25…M3-30). |
 | D-277 | Secret rows | API keys has four rows: `TMDB API key`, **`Clear TMDB API key`**, `OpenSubtitles API key`, **`Clear OpenSubtitles API key`**; OK on a Clear row removes that key at once (its value column is empty). OpenSubtitles account has no Clear rows. OK on a secret's row opens the text-entry screen, only with a database. egsob writes **`egsob: secret <name> stored`** and **`egsob: secret <name> cleared`** at info, and `egsob: warning: secret <name>: <error>` when it fails; never the value (M3-28, M3-31). |
@@ -312,6 +312,18 @@ Act as a senior software engineer experienced in embedded Linux, TV/set-top-box 
 | D-279 | Version 0.4.0 | Before the M3 exit tag, the **workspace version** (`Cargo.toml`) and the **image version** (`os/kiwi/egsob.kiwi`) become **0.4.0**, so `egsob` prints `egsob 0.4.0 (…)` (D-118) and the images are named `EGSetOpBox.<arch>-0.4.0…`; README's status and build example follow. The version goes from 0.1.0 straight to 0.4.0: tags `v0.2.0` and `v0.3.0` (D-154, D-245) were not made yet. Item M3-32. |
 | D-280 | Settings values | The M3 VM run of 6930aec (2026-12-13) showed About's `Version` value, the whole build line, drawn over its label. About's **`Version`** row shows **`<version> (<git hash>)`**, e.g. `0.4.0 (6930aec)`; the build time stays in the bottom line. In every settings row the value starts **40 px after the label's text** and is elided (`…`) when it does not fit, so no value covers its label. Item M3-33. |
 | D-281 | Tools in the images | The engineer's choice (2026-12-13): the images **ship deno and yt-dlp**, so YouTube items play right after the first boot, also offline, instead of after the first `egsob --update-tools` run (2 min after boot, D-196). `os/build-image.sh` downloads, for the image's architecture, yt-dlp's latest release file and deno's latest zip from their GitHub releases (the files of D-195 and D-196), checks each against its published SHA-256 (`SHA2-256SUMS`, `.zip.sha256sum`) and stops the build on a mismatch; the image has them in **`/usr/lib/egsob/tools/`** (`deno/deno`, `deno/deno.zip.sha256`, `yt-dlp/yt-dlp`, read-only). **`os/kiwi/root/usr/lib/tmpfiles.d/egsob-tools.conf`** copies each to `/var/lib/egsob/` at boot when `/var/lib/egsob/` has no copy yet, owned by `egsob`; egsob runs the copy in `/var/lib/egsob/` (D-195), and the daily update replaces it there as before (D-196, D-197). A re-flash or an emptied `/var/lib/egsob/` starts again from the image's copies. `vm/smoke.sh`'s `yt-dlp` check passes when both copies of both tools are there. The laptop needs `unzip`. Item M3-34. |
+| D-282 | M4 milestone | GitHub milestone **`M4 — Add-on system`**, no due date; same flow as M3 (dry run, issues created per wave, subagents implement, Claude merges on green CI, the engineer runs the VM and Pi checks). Wave 1 issues were created after M3 closed (D-293). |
+| D-283 | M4 exit | All M4 items closed **and an exit run on tag `v0.5.0`** on the Pi and the VM: Settings → Add-ons lists `test.hls` and `test.resolver`, enabled; both are rows on the list and play; disabling one removes its row and survives a restart; enabling brings it back; `vm/smoke.sh` passes with the D-291 check. The engineer closes the milestone. |
+| D-284 | First-party add-ons | The engineer's choice (2026-12-13): all add-ons are first-party for now. They live in the image overlay **`os/kiwi/root/usr/share/egsob/addons/<id>/`** (`manifest.toml`, optional `main.rhai`), so the image has them at **`/usr/share/egsob/addons/<id>/`** (root-owned, read-only) with no change to `os/build-image.sh`; an add-on changes with a new image. **D-16** (the `EGSetOpBox-addons` repository with `index.json`) and **D-48** (sha256 of downloaded packages) are **deferred** until third-party add-ons are wanted; their package format will be **zip**. Epic E4.3 (repository) is removed from M4. Install and remove are not needed: every shipped add-on is installed, and the UI enables or disables it (D-289). The first one, **`test.hls`**, has one channel, `Blender test stream (add-on)`, the Blender HLS test stream (M4-07). |
+| D-285 | Manifest (api = 1, final for M4) | `manifest.toml`, add-on API **1**, final for M4 (§4.3). `[addon]`: `id` (only `a-z`, `0-9`, `.`, `-`; equal to its folder's name), `name`, `version` (semantic version), `api` (must be 1), optional `description` and `languages`. One or more **`[[channel]]`**: `name`, exactly one of **`url`** (file path or HTTP/HLS/DASH URL), **`youtube`** (a handle, as D-186/D-233) and **`resolve`** (a function of the script), optional `number` and `group` (kept for M5). **`[script]`** (`entry`, `net_allow`) is required when a channel uses `resolve`. Tables of the other capability kinds (`[[catalog]]`, `[[stream]]`, `[[subtitles]]`, `[[stremio]]`) are accepted, their contents not checked, and ignored until their milestone (the engineer's choice); any other unknown field is rejected. Parsed and checked by `egsob-addons` (`serde`, `toml` 0.9, `semver` 1); a bad manifest's reason names the rule (e.g. `version "1.2" is not a semantic version`). |
+| D-286 | Loading | At start core reads every `/usr/share/egsob/addons/<folder>/manifest.toml`, folders sorted by name (files and a missing folder are ignored). A bad one is skipped with **`egsob: error: add-on <folder>: <reason>`**; each good one logs **`egsob: add-on <id> <version> loaded`**, then **`egsob: add-ons ready (<count>)`**. With the database, the `addons` table (D-264) is synced in one transaction: a new add-on is added **enabled**, a known one gets its name and version and keeps its flag, add-ons no longer shipped are removed. |
+| D-287 | Rhai runtime | `rhai` **1.27** (MIT/Apache-2.0); a fresh engine per call on a worker thread (like the YouTube resolve, D-168); the script's `resolve` function returns a stream: a URL string or `yt:@handle`. **Limits (always on):** max operations 1,000,000; call depth 32; expression depth 64 (32 in functions); string 1 MiB; array 10,000; map 10,000; **15 s** wall-clock per call; `eval` and `import` disabled. **Host API (D-46, api = 1):** `http_get(url[, headers])`, `http_post(url, body[, headers])` (`ureq` 3: HTTPS only, host must be in `net_allow` (exact names), no redirects, 10 s timeout, response ≤ 2 MiB); `parse_json(text)`; `regex_match`, `regex_captures`, `regex_replace` (`regex` 1.13); `html_select(html, css)` → array of `#{ text, html, attrs }` (`scraper` 0.29, ISC); `log_info`, `log_warn` (journal `egsob: add-on <id>: …`). A failure shows the error screen like a failed item: reason `add-on <id>: <error>`. |
+| D-288 | Add-on rows | Each enabled add-on's channels are rows on the list **after the test-list items, before Settings**, titled with the channel's name; OK plays them like a test item (`url` at once, `youtube` through yt-dlp). Without a database every add-on is enabled. Auto-play after an end continues over all rows in order. Until wave 2 runs scripts, a `resolve` channel is skipped with `egsob: warning: add-on <id>: channel "<name>" skipped; scripts are not supported yet`; from wave 2 it resolves at play time. |
+| D-289 | Add-ons category | A fifth Settings category **Add-ons** (order: API keys, OpenSubtitles account, **Add-ons**, Logging, About); one row per loaded add-on, its name, value `enabled` / `disabled`; OK, Left or Right toggle it at once (stored in `addons.enabled`, the list updates) and egsob writes **`egsob: add-on <id> enabled|disabled`**. Without a database every add-on is enabled and the rows show `unavailable`. |
+| D-290 | Category column | The Settings category column becomes **700 px** wide (x 80), the rows start at **x 860** (D-274 otherwise unchanged), so "OpenSubtitles account" fits. |
+| D-291 | Smoke check (M4) | `vm/smoke.sh` adds `check_journal addons "egsob: add-ons ready (2)"`. |
+| D-292 | M4 waves | Each issue after the previous one merges; waves 2 and 3 are drafted after the previous wave merges (Issue Master §1). **Wave 1 — manifests and list rows: M4-01 → M4-07**. **Wave 2 — Rhai:** engine with limits; host API (HTTP with allowlist, JSON, regex, HTML, log); `resolve` channels at play time; the `test.resolver` add-on with its `stream.json`. **Wave 3 — Add-ons category:** Settings → Add-ons with enable and disable; smoke check. |
+| D-293 | M3 exit result | Run on 2026-12-13: tag **`v0.4.0`** (annotated, tag object `bb507e0`) on **`09fc048`** (merge of PR #350, after M3-32…M3-34); `release.yml` run `49088648144` (success, newest successful run) gave `egsob-aarch64`. **VM** (image of `09fc048`): `vm/smoke.sh` passed up to `PASS yt-dlp` in the pasted log, the engineer reported the rest fine; deno and yt-dlp came with the image and a YouTube live played at once. **Pi**: the engineer reported the exit run passed. The M3 milestone was closed on the engineer's request (2026-12-13). M1 and M2 stay open: their exit runs (D-154, D-245) were not made. |
  
 ---
  
@@ -372,37 +384,36 @@ EGSetOpBox/
 └── docs/                      # vm-libvirt.md (D-133), vm-libvirt-aarch64.md (D-142)
 ```
  
-Add-on repository `EGSetOpBox-addons`: `index.json` + one folder per add-on.
+Add-on repository `EGSetOpBox-addons`: `index.json` + one folder per add-on (deferred, D-284; first-party add-ons are in `os/kiwi/root/usr/share/egsob/addons/`).
  
-### 4.3 Add-on package (draft spec, finalized in M4)
+### 4.3 Add-on package (api = 1, D-285)
  
 ```toml
-# manifest.toml
+# os/kiwi/root/usr/share/egsob/addons/<id>/manifest.toml
 [addon]
-id = "channel.euronews.en"      # reverse-dns-like, unique
+id = "channel.euronews.en"      # a-z 0-9 . - only; equal to the folder's name
 name = "Euronews (EN)"
-version = "1.0.0"               # semver
+version = "1.0.0"               # semantic version
 api = 1                         # add-on API version
-description = "Euronews live in English"
-icon = "assets/icon.png"
-languages = ["en"]
+description = "Euronews live in English"   # optional
+languages = ["en"]              # optional
  
-[[capability]]
-kind = "channel"                # channel | catalog | stream | subtitles | stremio
-type = "youtube"                # youtube | hls | dash | direct
-youtube_channel_id = "UC..."    # stable identity, resolved at play time
-number = 101                    # default channel number
-group = "News"
+[[channel]]                     # one or more
+name = "Euronews (EN)"
+youtube = "@euronews"           # exactly one of: url | youtube | resolve
+number = 101                    # optional, for Live TV (M5)
+group = "News"                  # optional, for Live TV (M5)
  
-[script]                        # optional — only when logic is needed
+[script]                        # required when a channel uses resolve (M4 wave 2)
 entry = "main.rhai"
-net_allow = ["example-broadcaster.tld"]   # network allowlist for the script
+net_allow = ["example-broadcaster.tld"]   # hosts the script may reach over HTTPS
 ```
  
-- Stremio bridge: `kind = "stremio"`, `transport_url = "https://…/manifest.json"`; the core speaks the Stremio protocol (`/{resource}/{type}/{id}.json`).
-- Stream results are one of: `url` (HTTP/HLS/DASH), `yt:<id>`, `magnet:`/infohash (→ torrent engine).
-- Rhai host API (finalized in M4): HTTP GET with allowlist, JSON, regex, logging, return `StreamRef`.
-- Package integrity: `index.json` lists `id`, `version`, `url`, `sha256`; the box verifies the hash before install.
+- `[[catalog]]`, `[[stream]]`, `[[subtitles]]` and `[[stremio]]` tables are accepted and ignored until their milestone; other unknown fields are rejected (D-285).
+- Stremio bridge (later): `[[stremio]] transport_url = "https://…/manifest.json"`; the core speaks the Stremio protocol (`/{resource}/{type}/{id}.json`).
+- Stream results are one of: `url` (HTTP/HLS/DASH), `yt:<handle>`, `magnet:`/infohash (→ torrent engine).
+- Rhai host API and limits: D-287.
+- Package integrity for downloaded add-ons (`index.json` with `id`, `version`, `url`, `sha256`): deferred with D-16 and D-48 (D-284).
 ### 4.4 Data (SQLite, sketch)
  
 `settings`, `secrets` (encrypted values), `addons`, `channels` (number, group, favourite), `groups`, `epg_programmes`, `watch_progress`, `history`, `remote_tokens` (phone pairing), `schema_migrations`.
@@ -743,20 +754,29 @@ Exit criteria: D-261. No due date. Decisions: D-260…D-281. Items are listed **
 
 Epics: E3.0 Setup · E3.1 Database · E3.2 Secrets · E3.3 Logging · E3.4 Smoke test · E3.5 Settings UI (waves 2–3).
 
-Wave 1: M3-01…M3-15 (D-272). Wave 2: M3-16…M3-22 (D-275). Wave 3: M3-23…M3-31 (D-278). Then M3-32 (D-279), M3-33 (D-280) and M3-34 (D-281). Release step (engineer, not an issue): the M3 exit run on tag `v0.4.0` (D-261), after wave 3.
+Wave 1: M3-01…M3-15 (D-272). Wave 2: M3-16…M3-22 (D-275). Wave 3: M3-23…M3-31 (D-278). Then M3-32 (D-279), M3-33 (D-280) and M3-34 (D-281). Release step (engineer, not an issue): the M3 exit run on tag `v0.4.0` (D-261), after wave 3; result: D-293.
 
 ### M4 — Add-on system
-- **E4.1 Manifest & packages**
-  - `Addons — manifest.toml schema and validation`
-  - `Addons — install, remove, enable and disable packages`
-- **E4.2 Rhai runtime**
-  - `Addons — Rhai engine with host API and network allowlist`
-  - `Addons — script execution limits and error reporting`
-- **E4.3 Repository**
-  - `Addons — EGSetOpBox-addons repo with index.json`
-  - `Addons — fetch index, verify sha256, update installed add-ons`
-- **E4.4 Add-on UI**
-  - `AddonsView — browse, install and remove add-ons`
+
+Exit criteria: D-283. No due date. Decisions: D-282…D-292. Items are listed **in implementation order**.
+
+| ID | Title | Epic | Deps |
+|---|---|---|---|
+| M4-01 | `Docs — record M4 planning decisions` (D-282…D-293) | E4.0 | — |
+| M4-02 | `UI — wider settings category column` (D-290) | E4.4 | 01 |
+| M4-03 | `Addons — parse and check manifest.toml` (D-285) | E4.1 | 02 |
+| M4-04 | `Addons — read the add-ons folder` (D-284, D-286) | E4.1 | 03 |
+| M4-05 | `Data — the add-ons table follows the shipped add-ons` (D-286) | E4.1 | 04 |
+| M4-06 | `Core — load the add-ons at start` (D-286, D-288) | E4.1 | 05 |
+| M4-07 | `App — add-on channels on the list` (D-284, D-288) | E4.1 | 06 |
+
+Wave 2 (D-287), drafted after wave 1 merges: `Addons — Rhai engine with limits`, `Addons — host API: HTTP with allowlist, JSON, regex, HTML and log`, `Core — resolve channels at play time`, `Image — test.resolver add-on`.
+Wave 3 (D-289, D-291), drafted after wave 2 merges: `App — Add-ons category in Settings`, `VM — smoke check for the add-ons`.
+
+Epics: E4.0 Setup · E4.1 Manifests & loading · E4.2 Rhai runtime (wave 2) · E4.4 Add-on UI. E4.3 Repository is deferred (D-284).
+
+Wave 1: M4-01…M4-07 (D-292). Release step (engineer, not an issue): the M4 exit run on tag `v0.5.0` (D-283), after wave 3.
+
 ### M5 — Live TV
 - **E5.1 Resolvers** (managed yt-dlp and the YouTube resolver moved to M1, D-167, D-168)
   - `Resolver — HLS/DASH passthrough with DRM detection`
@@ -874,3 +894,4 @@ when the session ends.
 - **v37 (2026-12-12):** M3 wave 3 planning. Added D-276 (text-entry look, keyboard, Shift, empty Done, USB keys, mouse), D-277 (Clear rows, secret journal lines) and D-278 (M3 wave 3 order). §8 M3: M3-23…M3-31 replace the wave 3 titles.
 - **v38 (2026-12-13):** Added D-279 (version 0.4.0 in the workspace and the image before the M3 exit tag; README status). D-76 points to it. §8 M3: added M3-32.
 - **v39 (2026-12-13):** Added D-280 (About's Version row and values that never cover their labels) and D-281 (deno and yt-dlp shipped in the images, copied to `/var/lib/egsob` at boot) after the M3 VM run of 6930aec. D-196 and D-274 point to them. §8 M3: added M3-33 and M3-34.
+- **v40 (2026-12-13):** M4 planning after the M3 exit. Added D-282…D-292 (M4 milestone and exit on `v0.5.0`; first-party add-ons shipped in the image with D-16 and D-48 deferred; manifest api 1; loading and the add-ons table; Rhai runtime, limits and host API; add-on rows on the list; Add-ons category; wider category column; smoke check; M4 waves) and D-293 (M3 exit result). D-16, D-48 and D-274 point to them. §4.2 and §4.3 rewritten for the final manifest. §8 M4 rewritten with M4-01…M4-07 and the wave 2 and 3 titles.
