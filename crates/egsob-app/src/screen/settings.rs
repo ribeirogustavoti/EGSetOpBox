@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! The settings screen's categories, rows and focus (Chat Master D-269, D-274).
+//! The settings screen's categories, rows and focus (Chat Master D-269, D-274, D-289).
 
 use egsob_core::Action;
 
@@ -10,6 +10,8 @@ pub enum Category {
     ApiKeys,
     /// The user of the subtitle service.
     OpenSubtitles,
+    /// The loaded add-ons, each enabled or disabled.
+    Addons,
     /// The log level.
     Logging,
     /// Facts about the box.
@@ -23,9 +25,10 @@ const TMDB_KEY: Option<&str> = Some("tmdb.api_key");
 const OPENSUBTITLES_KEY: Option<&str> = Some("opensubtitles.api_key");
 
 /// The categories, top to bottom.
-pub const CATEGORIES: [Category; 4] = [
+pub const CATEGORIES: [Category; 5] = [
     Category::ApiKeys,
     Category::OpenSubtitles,
+    Category::Addons,
     Category::Logging,
     Category::About,
 ];
@@ -36,12 +39,14 @@ impl Category {
         match self {
             Self::ApiKeys => "API keys",
             Self::OpenSubtitles => "OpenSubtitles account",
+            Self::Addons => "Add-ons",
             Self::Logging => "Logging",
             Self::About => "About",
         }
     }
 
-    /// The names of its rows, top to bottom.
+    /// The names of its rows, top to bottom; none for [`Category::Addons`], whose rows are
+    /// the loaded add-ons.
     pub fn labels(self) -> &'static [&'static str] {
         match self {
             Self::ApiKeys => &[
@@ -51,6 +56,7 @@ impl Category {
                 "Clear OpenSubtitles API key",
             ],
             Self::OpenSubtitles => &["Username", "Password"],
+            Self::Addons => &[],
             Self::Logging => &["Log level"],
             Self::About => &["Version", "Address", "Database", "Secret key"],
         }
@@ -64,7 +70,7 @@ impl Category {
                 Some("opensubtitles.username"),
                 Some("opensubtitles.password"),
             ],
-            Self::Logging | Self::About => &[],
+            Self::Addons | Self::Logging | Self::About => &[],
         };
         names.get(row).copied().flatten()
     }
@@ -73,7 +79,7 @@ impl Category {
     pub fn cleared(self, row: usize) -> Option<&'static str> {
         let names: &[Option<&str>] = match self {
             Self::ApiKeys => &[None, TMDB_KEY, None, OPENSUBTITLES_KEY],
-            Self::OpenSubtitles | Self::Logging | Self::About => &[],
+            Self::OpenSubtitles | Self::Addons | Self::Logging | Self::About => &[],
         };
         names.get(row).copied().flatten()
     }
@@ -102,9 +108,27 @@ pub enum Outcome {
 pub struct SettingsFocus {
     category: usize,
     row: Option<usize>,
+    /// How many rows [`Category::Addons`] has.
+    addons: usize,
 }
 
 impl SettingsFocus {
+    /// The focus on the first category, with `addons` add-on rows.
+    pub fn new(addons: usize) -> Self {
+        Self {
+            addons,
+            ..Self::default()
+        }
+    }
+
+    /// How many rows the focused category has.
+    pub fn rows(&self) -> usize {
+        match self.category() {
+            Category::Addons => self.addons,
+            category => category.labels().len(),
+        }
+    }
+
     /// The focused category.
     pub fn category(&self) -> Category {
         CATEGORIES[self.category]
@@ -120,8 +144,9 @@ impl SettingsFocus {
         self.row
     }
 
-    /// Does `action` (D-269): Up/Down move, Right or OK enter the category, Back goes up a
-    /// level and finally closes the screen; OK, Left and Right on a row are the app's.
+    /// Does `action` (D-269): Up/Down move, Right or OK enter the category when it has rows,
+    /// Back goes up a level and finally closes the screen; OK, Left and Right on a row are
+    /// the app's.
     pub fn act(&mut self, action: Action) -> Outcome {
         match self.row {
             None => self.on_categories(action),
@@ -139,7 +164,7 @@ impl SettingsFocus {
 
     /// Focuses row `row` of the focused category; past its end, nothing changes.
     pub fn hover_row(&mut self, row: usize) {
-        if row < self.category().labels().len() {
+        if row < self.rows() {
             self.row = Some(row);
         }
     }
@@ -148,7 +173,7 @@ impl SettingsFocus {
         match action {
             Action::Up => self.category = self.category.saturating_sub(1),
             Action::Down => self.category = (self.category + 1).min(CATEGORIES.len() - 1),
-            Action::Right | Action::Ok => self.row = Some(0),
+            Action::Right | Action::Ok if self.rows() > 0 => self.row = Some(0),
             Action::Back => return Outcome::Close,
             _ => {}
         }
@@ -156,7 +181,7 @@ impl SettingsFocus {
     }
 
     fn on_rows(&mut self, row: usize, action: Action) -> Outcome {
-        let last = self.category().labels().len() - 1;
+        let last = self.rows().saturating_sub(1);
         match action {
             Action::Up => self.row = Some(row.saturating_sub(1)),
             Action::Down => self.row = Some((row + 1).min(last)),
