@@ -90,9 +90,9 @@ export component SettingsScreen inherits Rectangle {
         border-radius: 12px;
         background: root.in-rows && index == root.focused-row ? #2a6ad8 : transparent;
 
-        Text {
+        label := Text {
             x: 40px;
-            width: parent.width - 80px;
+            width: min(self.preferred-width, parent.width - 80px);
             height: parent.height;
             vertical-alignment: center;
             overflow: elide;
@@ -101,9 +101,10 @@ export component SettingsScreen inherits Rectangle {
             font-size: 48px;
         }
 
+        // The value starts 40 px after the label and is elided when it does not fit (D-280).
         Text {
-            x: 40px;
-            width: parent.width - 80px;
+            x: label.x + label.width + 40px;
+            width: max(0px, parent.width - self.x - 40px);
             height: parent.height;
             horizontal-alignment: right;
             vertical-alignment: center;

@@ -203,7 +203,9 @@ impl SettingsScreen {
     fn value(&self, window: &Placeholder, category: Category, row: usize) -> String {
         match (category, row) {
             (Category::Logging, _) => self.logging.level().name().to_owned(),
-            (Category::About, 0) => window.get_build_line().into(),
+            (Category::About, 0) => {
+                format!("{} ({})", env!("CARGO_PKG_VERSION"), env!("EGSOB_GIT_HASH"))
+            }
             (Category::About, 1) => window.get_address().into(),
             (Category::About, 2) => match &self.store {
                 Ok(store) => format!("ready (schema {})", store.schema_version()),
