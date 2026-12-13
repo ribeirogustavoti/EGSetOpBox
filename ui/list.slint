@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// The test list (Chat Master D-250, D-257): the box's name and the clock at the top, the
-// visible titles in a centred column with the focused row highlighted, and the build line
-// with the box's address at the bottom. The mouse focuses the row under it, a left click is
+// The channel list (Chat Master D-250, D-257, D-305): the group shown and the clock at the
+// top, the visible titles in a centred column with the focused row highlighted, and the
+// build line with the box's address at the bottom. The mouse focuses the row under it, a left click is
 // OK and a right click Back (D-251).
 
 export component TestList inherits Rectangle {
+    // The group shown, e.g. `All channels` (D-305).
+    in property <string> heading;
     // The titles on screen: at most 8, the rows that fit (D-257).
     in property <[string]> titles;
     // Index in `titles` of the focused row.
@@ -38,7 +40,7 @@ export component TestList inherits Rectangle {
     Text {
         x: 80px;
         y: 60px;
-        text: "EGSetOpBox";
+        text: root.heading;
         color: #ffffff;
         font-size: 72px;
     }
