@@ -63,11 +63,31 @@ impl LoadedAddons {
     /// `resolve` channel runs its add-on's script when it plays.
     #[must_use]
     pub fn channels(&self, store: Option<&Store>) -> Vec<TestItem> {
+        (self.addon_channels(store).into_iter())
+            .map(|channel| channel.item)
+            .collect()
+    }
+
+    /// The channels of the enabled add-ons, in order, with their add-on, manifest number and
+    /// group (D-305).
+    pub(crate) fn addon_channels(&self, store: Option<&Store>) -> Vec<AddonChannel> {
         (self.addons.iter())
             .filter(|manifest| enabled(store, &manifest.addon.id))
             .flat_map(|manifest| items(&self.dir, manifest))
             .collect()
     }
+}
+
+/// One channel of an add-on, before it gets its number on the list.
+pub(crate) struct AddonChannel {
+    /// The add-on's id.
+    pub(crate) addon: String,
+    /// The number the manifest asks for.
+    pub(crate) number: Option<u32>,
+    /// The manifest's group, or else the add-on's name.
+    pub(crate) group: String,
+    /// Its name and source.
+    pub(crate) item: TestItem,
 }
 
 /// Records the loaded add-ons in the store's add-ons table.
@@ -91,8 +111,8 @@ fn enabled(store: Option<&Store>, id: &str) -> bool {
     store.is_none_or(|store| !matches!(store.addon_enabled(id), Ok(Some(false))))
 }
 
-/// The channels of the add-on in `dir`'s folder of its id, as list items.
-fn items(dir: &Path, manifest: &Manifest) -> Vec<TestItem> {
+/// The channels of the add-on in `dir`'s folder of its id.
+fn items(dir: &Path, manifest: &Manifest) -> Vec<AddonChannel> {
     let mut items = Vec::new();
     for channel in &manifest.channels {
         let source = match (&channel.source, &manifest.script) {
@@ -110,9 +130,14 @@ fn items(dir: &Path, manifest: &Manifest) -> Vec<TestItem> {
             // The manifest check makes a `resolve` channel come with a script.
             (ChannelSource::Resolve(_), None) => continue,
         };
-        items.push(TestItem {
-            title: channel.name.clone(),
-            source,
+        items.push(AddonChannel {
+            addon: manifest.addon.id.clone(),
+            number: channel.number,
+            group: (channel.group.clone()).unwrap_or_else(|| manifest.addon.name.clone()),
+            item: TestItem {
+                title: channel.name.clone(),
+                source,
+            },
         });
     }
     items

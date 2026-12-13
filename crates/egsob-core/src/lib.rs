@@ -3,6 +3,7 @@
 
 mod action;
 mod addons;
+mod channels;
 mod error;
 mod live;
 pub mod log;
@@ -15,6 +16,7 @@ mod tools;
 
 pub use action::Action;
 pub use addons::{ADDONS_DIR, LoadedAddons};
+pub use channels::{Channel, TEST_GROUP, channel_list};
 pub use error::CoreError;
 pub use live::{AddonScript, LiveResolve, Stream};
 pub use network::local_ipv4;
