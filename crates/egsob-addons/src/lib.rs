@@ -8,9 +8,11 @@ use std::path::PathBuf;
 
 mod load;
 mod manifest;
+mod script;
 
 pub use load::{Loaded, MANIFEST, load_dir};
 pub use manifest::{API, AddonInfo, Channel, ChannelSource, Manifest, Script, parse_manifest};
+pub use script::{ScriptCall, ScriptStream, run_resolve};
 
 /// Why an add-on cannot be used.
 #[derive(Debug)]
@@ -19,6 +21,9 @@ pub enum AddonError {
     Toml(toml::de::Error),
     /// The manifest breaks a rule of Chat Master D-285, described by the text.
     Invalid(String),
+    /// The add-on's script failed: it does not compile, broke a limit, raised an error or
+    /// returned something that is not a stream.
+    Script(String),
     /// A file or folder could not be read.
     Io {
         /// The file or folder.
@@ -32,7 +37,7 @@ impl fmt::Display for AddonError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Toml(source) => write!(f, "manifest.toml: {}", source.message()),
-            Self::Invalid(reason) => write!(f, "{reason}"),
+            Self::Invalid(reason) | Self::Script(reason) => write!(f, "{reason}"),
             Self::Io { path, source } => write!(f, "cannot read {}: {source}", path.display()),
         }
     }
@@ -43,7 +48,7 @@ impl Error for AddonError {
         match self {
             Self::Toml(source) => Some(source),
             Self::Io { source, .. } => Some(source),
-            Self::Invalid(_) => None,
+            Self::Invalid(_) | Self::Script(_) => None,
         }
     }
 }
