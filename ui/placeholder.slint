@@ -9,8 +9,8 @@ import { TextEntry, EntryKey } from "entry.slint";
 
 export { SettingsRow, EntryKey }
 
-// What a key asks for (Chat Master D-190, D-248); `other` is any other key.
-export enum KeyAction { up, down, left, right, ok, back, play-pause, channel-up, channel-down, other }
+// What a key asks for (Chat Master D-190, D-248, D-308); `other` is any other key.
+export enum KeyAction { up, down, left, right, ok, back, play-pause, channel-up, channel-down, favourite, other }
 
 export component Placeholder inherits Window {
     in property <string> build-line;
@@ -97,6 +97,7 @@ export component Placeholder inherits Window {
                 : event.text == Key.Space ? KeyAction.play-pause
                 : (event.text == "n" || event.text == "N") ? KeyAction.channel-up
                 : (event.text == "p" || event.text == "P") ? KeyAction.channel-down
+                : (event.text == "f" || event.text == "F") ? KeyAction.favourite
                 : KeyAction.other);
             accept
         }

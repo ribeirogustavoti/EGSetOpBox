@@ -17,6 +17,7 @@ fn keys_give_their_actions() {
     assert_eq!(action(KeyAction::PlayPause), Some(Action::PlayPause));
     assert_eq!(action(KeyAction::ChannelUp), Some(Action::ChannelUp));
     assert_eq!(action(KeyAction::ChannelDown), Some(Action::ChannelDown));
+    assert_eq!(action(KeyAction::Favourite), Some(Action::Favourite));
     assert_eq!(action(KeyAction::Other), None);
 }
 
@@ -46,6 +47,7 @@ fn other_actions_do_not_seek() {
         Action::ChannelUp,
         Action::ChannelDown,
         Action::Digit(1),
+        Action::Favourite,
     ] {
         assert_eq!(seek_seconds(action), None);
     }

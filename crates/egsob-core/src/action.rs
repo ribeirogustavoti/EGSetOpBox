@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! What the viewer asks for, whatever the input: keyboard, TV remote or mouse
-//! (Chat Master D-247, D-248).
+//! (Chat Master D-247, D-248, D-308).
 
 /// One request from the viewer.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -35,6 +35,8 @@ pub enum Action {
     ChannelDown,
     /// A number key, 0–9.
     Digit(u8),
+    /// Mark or unmark the focused channel as a favourite (the yellow key).
+    Favourite,
 }
 
 impl Action {
@@ -57,6 +59,7 @@ impl Action {
             0x46 => Self::Pause,
             0x48 => Self::Rewind,
             0x49 => Self::FastForward,
+            0x74 => Self::Favourite,
             _ => return None,
         };
         Some(action)
