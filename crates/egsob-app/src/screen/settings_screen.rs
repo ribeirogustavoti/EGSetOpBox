@@ -85,6 +85,29 @@ impl SettingsScreen {
         false
     }
 
+    /// Marks `channel` as a favourite or not and writes `channel "<name>" favourite on|off`
+    /// (D-308); with a database only, and not for a test item. True when it was stored.
+    pub fn set_favourite(&self, channel: &Channel, favourite: bool) -> bool {
+        let name = &channel.name;
+        let stored = match &self.store {
+            Ok(store) => store
+                .set_favourite(channel, favourite)
+                .map_err(|error| error.to_string()),
+            Err(error) => Err(error.clone()),
+        };
+        match stored {
+            Ok(()) => {
+                let state = if favourite { "on" } else { "off" };
+                log::info(&format!("channel \"{name}\" favourite {state}"));
+                true
+            }
+            Err(error) => {
+                log::warn(&format!("channel \"{name}\": {error}"));
+                false
+            }
+        }
+    }
+
     /// The channel list of the enabled add-ons and `tests`, with the favourites (D-305).
     pub fn channels(&self, tests: &[TestItem]) -> Vec<Channel> {
         channel_list(tests.to_vec(), &self.addons, self.store.as_ref().ok())
