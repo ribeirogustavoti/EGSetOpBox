@@ -21,6 +21,7 @@ use crate::osd::Osd;
 use crate::ui::Placeholder;
 
 mod entry_screen;
+mod groups;
 mod keyboard;
 mod keys;
 mod list;
@@ -31,6 +32,7 @@ mod settings;
 mod settings_screen;
 mod tick;
 
+use groups::Groups;
 use list::ListFocus;
 use pointer::Pointer;
 use settings_screen::SettingsScreen;
@@ -46,6 +48,7 @@ struct State {
     tests: Vec<TestItem>,
     /// The channels auto-play plays, in the same order (D-305).
     channels: Vec<Channel>,
+    groups: Groups,
     list: ListFocus,
     settings: SettingsScreen,
     /// The first row the list shows, while it shows.
@@ -96,6 +99,7 @@ pub fn start(
         autoplay,
         tests,
         channels,
+        groups: Groups::default(),
         list,
         settings,
         shown_top: None,
@@ -170,11 +174,11 @@ fn on_key(state: &mut State, playback: Playback, action: Option<Action>) {
         return;
     }
     match action {
-        Action::ChannelUp => state.autoplay.next(),
-        Action::ChannelDown => state.autoplay.previous(),
+        Action::ChannelUp => list_screen::zap(state, 1),
+        Action::ChannelDown => list_screen::zap(state, -1),
         Action::Back | Action::Stop => {
             state.autoplay.back();
-            state.list.set(state.autoplay.index());
+            list_screen::focus_current(state);
         }
         action if screen == Screen::Video => keys::play(playback, action),
         _ => {}
