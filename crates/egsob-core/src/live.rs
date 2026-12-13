@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! Live channels resolved to streams on a background thread (Chat Master D-198, D-231, D-234).
+//! Live channels resolved to streams on a background thread (Chat Master D-198, D-231, D-234),
+//! by yt-dlp or by an add-on's script (D-287).
 
 use std::path::Path;
 use std::sync::mpsc::{self, Receiver, TryRecvError};
 use std::thread;
 use std::time::Duration;
 
+use egsob_addons::{ScriptCall, ScriptStream, run_resolve};
 use egsob_resolver::{Tool, ToolPaths, resolve_live};
 
 use crate::error::CoreError;
@@ -21,6 +23,12 @@ pub struct Stream {
     pub video: String,
     /// The separate audio stream, if any.
     pub audio: Option<String>,
+}
+
+/// An add-on channel whose stream its script's `resolve` function gives at play time.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AddonScript {
+    pub(crate) call: ScriptCall,
 }
 
 /// A live channel being resolved on its own thread. Dropping it abandons the result.
@@ -45,6 +53,20 @@ impl LiveResolve {
         thread::spawn(move || {
             // The receiver is gone when the resolve was abandoned; the result is not needed.
             sender.send(resolve(&paths, &handle)).ok();
+        });
+        Self { receiver }
+    }
+
+    /// Starts running the add-on script of `script`; a `yt:` result is then resolved with
+    /// yt-dlp as for [`LiveResolve::start`]. Errors read `add-on <id>: <reason>`.
+    #[must_use]
+    pub fn start_script(script: &AddonScript) -> Self {
+        let (sender, receiver) = mpsc::channel();
+        let paths = ToolPaths::new(STATE_DIR);
+        let call = script.call.clone();
+        thread::spawn(move || {
+            // The receiver is gone when the resolve was abandoned; the result is not needed.
+            sender.send(resolve_script(&paths, &call)).ok();
         });
         Self { receiver }
     }
@@ -74,4 +96,14 @@ fn resolve(paths: &ToolPaths, handle: &str) -> Result<Stream, CoreError> {
         video: live.video,
         audio: live.audio,
     })
+}
+
+/// Runs the script of `call`; a URL plays as it is, a video channel goes through yt-dlp.
+fn resolve_script(paths: &ToolPaths, call: &ScriptCall) -> Result<Stream, CoreError> {
+    let stream = run_resolve(call)
+        .map_err(|error| CoreError::message(&format!("add-on {}: {error}", call.id)))?;
+    match stream {
+        ScriptStream::Url(video) => Ok(Stream { video, audio: None }),
+        ScriptStream::YouTube(handle) => resolve(paths, &handle),
+    }
 }
