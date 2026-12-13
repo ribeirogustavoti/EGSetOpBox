@@ -7,6 +7,7 @@ use std::path::Path;
 use serde::Deserialize;
 
 use crate::error::CoreError;
+use crate::live::AddonScript;
 
 /// Where the image installs the test list.
 pub const TEST_MEDIA_PATH: &str = "/etc/egsob/test-media.toml";
@@ -19,6 +20,8 @@ pub enum TestSource {
     /// The live stream of a video channel, by its handle (e.g. `@euronewspt`), resolved each time
     /// it plays.
     YouTube(String),
+    /// An add-on channel whose script gives the stream each time it plays (D-287).
+    Script(AddonScript),
 }
 
 /// One entry of the test list.
