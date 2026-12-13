@@ -4,7 +4,7 @@
 
 use std::path::Path;
 
-use egsob_data::{Database, KeyOrigin, Secret, SecretKey, Secrets, Settings};
+use egsob_data::{AddonEntry, Addons, Database, KeyOrigin, Secret, SecretKey, Secrets, Settings};
 
 use crate::error::CoreError;
 use crate::log;
@@ -137,6 +137,20 @@ impl Store {
     /// When it cannot be deleted.
     pub fn clear_secret(&self, name: &str) -> Result<(), CoreError> {
         self.secrets().clear(name).map_err(CoreError::service)
+    }
+
+    /// Makes the add-ons table match the add-ons loaded at start (D-286).
+    pub(crate) fn sync_addons(&self, shipped: &[AddonEntry<'_>]) -> Result<(), CoreError> {
+        Addons::new(&self.database)
+            .sync(shipped)
+            .map_err(CoreError::service)
+    }
+
+    /// Whether the add-on `id` is enabled; `None` when the table does not know it.
+    pub(crate) fn addon_enabled(&self, id: &str) -> Result<Option<bool>, CoreError> {
+        Addons::new(&self.database)
+            .enabled(id)
+            .map_err(CoreError::service)
     }
 
     fn secrets(&self) -> Secrets<'_> {

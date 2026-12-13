@@ -2,6 +2,7 @@
 //! Core: services, navigation state and event bus.
 
 mod action;
+mod addons;
 mod error;
 mod live;
 pub mod log;
@@ -13,6 +14,7 @@ mod test_media;
 mod tools;
 
 pub use action::Action;
+pub use addons::{ADDONS_DIR, addon_channels};
 pub use error::CoreError;
 pub use live::{LiveResolve, Stream};
 pub use network::local_ipv4;
