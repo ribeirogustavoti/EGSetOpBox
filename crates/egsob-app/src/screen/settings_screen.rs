@@ -2,7 +2,7 @@
 //! The settings screen on the window: opened from the list's last row, its actions and its
 //! rows (Chat Master D-269, D-274, D-289).
 
-use egsob_core::{Action, LoadedAddons, SecretStatus, Store, log};
+use egsob_core::{Action, LoadedAddons, SecretStatus, Store, TestItem, log};
 use slint::{ModelRc, SharedString, VecModel};
 
 use super::entry_screen::{EntryOutcome, EntryScreen};
@@ -50,15 +50,15 @@ impl SettingsScreen {
     }
 
     /// Does `action` on the open screen, or on the text-entry screen over it; Back on the
-    /// categories closes it.
-    pub fn act(&mut self, action: Action) {
+    /// categories closes it. True when an add-on was enabled or disabled.
+    pub fn act(&mut self, action: Action) -> bool {
         if let Some(entry) = &mut self.entry {
             let outcome = entry.act(action);
             self.finish_entry(outcome);
-            return;
+            return false;
         }
         let Some(focus) = &mut self.focus else {
-            return;
+            return false;
         };
         match focus.act(action) {
             Outcome::Close => self.focus = None,
@@ -71,7 +71,7 @@ impl SettingsScreen {
                 category: Category::Addons,
                 row,
                 ..
-            } => self.toggle_addon(row),
+            } => return self.toggle_addon(row),
             Outcome::Row {
                 category,
                 row,
@@ -82,6 +82,12 @@ impl SettingsScreen {
             }
             Outcome::Stay | Outcome::Row { .. } => {}
         }
+        false
+    }
+
+    /// The channels of the enabled add-ons, as list items (D-288).
+    pub fn addon_items(&self) -> Vec<TestItem> {
+        self.addons.channels(self.store.as_ref().ok())
     }
 
     /// The mouse is over key `index` of the text-entry screen (D-251).
@@ -164,17 +170,23 @@ impl SettingsScreen {
     }
 
     /// Enables add-on `row` when it is disabled, else disables it, and writes `add-on <id>
-    /// enabled|disabled` (D-289); with a database only.
-    fn toggle_addon(&self, row: usize) {
+    /// enabled|disabled` (D-289); with a database only. True when it changed.
+    fn toggle_addon(&self, row: usize) -> bool {
         let (Some((id, _)), Ok(store)) = (self.addons.names().nth(row), &self.store) else {
-            return;
+            return false;
         };
         // Enabled unless the table says disabled, as for the list (D-288).
         let enabled = matches!(store.addon_enabled(id), Ok(Some(false)));
         match store.set_addon_enabled(id, enabled) {
-            Ok(()) if enabled => log::info(&format!("add-on {id} enabled")),
-            Ok(()) => log::info(&format!("add-on {id} disabled")),
-            Err(error) => log::warn(&format!("add-on {id}: {error}")),
+            Ok(()) => {
+                let state = if enabled { "enabled" } else { "disabled" };
+                log::info(&format!("add-on {id} {state}"));
+                true
+            }
+            Err(error) => {
+                log::warn(&format!("add-on {id}: {error}"));
+                false
+            }
         }
     }
 

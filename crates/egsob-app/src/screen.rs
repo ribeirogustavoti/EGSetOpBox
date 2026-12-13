@@ -26,6 +26,7 @@ mod keyboard;
 mod keys;
 mod list;
 mod pointer;
+mod relist;
 mod settings;
 mod settings_screen;
 mod tick;
@@ -41,6 +42,8 @@ const TICK: Duration = Duration::from_millis(250);
 /// statistics, shared by the timer and the key callback.
 struct State {
     autoplay: AutoPlay,
+    /// How many test items come before the add-ons' channels.
+    kept: usize,
     list: ListFocus,
     settings: SettingsScreen,
     /// The first row the list shows, while it shows.
@@ -80,6 +83,7 @@ pub fn start(
             return timer;
         }
     };
+    let kept = items.len();
     let addons = LoadedAddons::load(Path::new(ADDONS_DIR), store.as_ref().ok());
     items.extend(addons.channels(store.as_ref().ok()));
     let Some(autoplay) = AutoPlay::new(items, Instant::now()) else {
@@ -88,6 +92,7 @@ pub fn start(
     let list = ListFocus::new(autoplay.titles().count() + 1);
     let state = Rc::new(RefCell::new(State {
         autoplay,
+        kept,
         list,
         settings: SettingsScreen::new(store, logging, addons),
         shown_top: None,
@@ -152,7 +157,9 @@ fn on_key(state: &mut State, playback: Playback, action: Option<Action>) {
         return;
     };
     if screen == Screen::List && state.settings.is_open() {
-        state.settings.act(action);
+        if state.settings.act(action) {
+            relist::relist(state);
+        }
         return;
     }
     if screen == Screen::List {
