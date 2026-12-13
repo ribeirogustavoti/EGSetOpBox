@@ -967,6 +967,11 @@ dependencies = [
 [[package]]
 name = "egsob-addons"
 version = "0.4.0"
+dependencies = [
+ "semver",
+ "serde",
+ "toml 0.9.12+spec-1.1.0",
+]
 
 [[package]]
 name = "egsob-api"

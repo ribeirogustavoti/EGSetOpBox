@@ -1,0 +1,191 @@
+// SPDX-License-Identifier: GPL-3.0-only
+//! An add-on's `manifest.toml` (Chat Master D-285): who it is and the channels it gives.
+
+use serde::Deserialize;
+
+use crate::AddonError;
+
+/// The add-on API version this egsob runs.
+pub const API: u32 = 1;
+
+/// A checked manifest.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Manifest {
+    /// The `[addon]` table.
+    pub addon: AddonInfo,
+    /// The `[[channel]]` tables, in order; at least one.
+    pub channels: Vec<Channel>,
+    /// The `[script]` table, when the add-on has one.
+    pub script: Option<Script>,
+}
+
+/// The `[addon]` table: who the add-on is.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AddonInfo {
+    /// Unique id made of `a-z`, `0-9`, `.` and `-`, e.g. `test.hls`; its folder's name.
+    pub id: String,
+    /// Name shown on screen.
+    pub name: String,
+    /// Semantic version, e.g. `1.0.0`.
+    pub version: String,
+    /// The add-on API it is written for; must be [`API`].
+    pub api: u32,
+    /// What it gives, for people.
+    pub description: Option<String>,
+    /// Languages of its content, e.g. `en`.
+    #[serde(default)]
+    pub languages: Vec<String>,
+}
+
+/// One channel of an add-on.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Channel {
+    /// Name shown on the list.
+    pub name: String,
+    /// Where its stream comes from.
+    pub source: ChannelSource,
+    /// Default channel number (used by Live TV, M5).
+    pub number: Option<u32>,
+    /// Channel group, e.g. `News` (used by Live TV, M5).
+    pub group: Option<String>,
+}
+
+/// Where a channel's stream comes from.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ChannelSource {
+    /// A file path, or an HTTP, HLS or DASH URL, played as it is.
+    Url(String),
+    /// The live stream of a video channel, by its handle (e.g. `@euronewspt`).
+    YouTube(String),
+    /// A function of the add-on's script that returns the stream when it plays.
+    Resolve(String),
+}
+
+/// The `[script]` table: the add-on's Rhai script and the hosts it may reach.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Script {
+    /// The script file in the add-on's folder, e.g. `main.rhai`.
+    pub entry: String,
+    /// Host names the script may reach over HTTPS.
+    #[serde(default)]
+    pub net_allow: Vec<String>,
+}
+
+/// The file as written. Tables of the capability kinds of later milestones are accepted
+/// and ignored.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ManifestFile {
+    addon: AddonInfo,
+    #[serde(default)]
+    channel: Vec<ChannelTable>,
+    script: Option<Script>,
+    #[serde(default, rename = "catalog")]
+    _catalog: Vec<toml::Table>,
+    #[serde(default, rename = "stream")]
+    _stream: Vec<toml::Table>,
+    #[serde(default, rename = "subtitles")]
+    _subtitles: Vec<toml::Table>,
+    #[serde(default, rename = "stremio")]
+    _stremio: Vec<toml::Table>,
+}
+
+/// One `[[channel]]` table as written: a name and exactly one of `url`, `youtube` and
+/// `resolve`.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ChannelTable {
+    name: String,
+    url: Option<String>,
+    youtube: Option<String>,
+    resolve: Option<String>,
+    number: Option<u32>,
+    group: Option<String>,
+}
+
+/// Parses and checks a manifest.
+///
+/// # Errors
+///
+/// [`AddonError::Toml`] when `text` is not a manifest (invalid TOML, a missing or unknown
+/// field); [`AddonError::Invalid`] when the id, the version, the API or a channel breaks a
+/// rule, there is no channel, or a channel uses `resolve` without a `[script]`.
+pub fn parse_manifest(text: &str) -> Result<Manifest, AddonError> {
+    let file: ManifestFile = toml::from_str(text).map_err(AddonError::Toml)?;
+    check_addon(&file.addon)?;
+    if file.channel.is_empty() {
+        return Err(invalid("there is no [[channel]]".to_owned()));
+    }
+    let channels = file
+        .channel
+        .into_iter()
+        .map(|table| channel(table, file.script.is_some()))
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok(Manifest {
+        addon: file.addon,
+        channels,
+        script: file.script,
+    })
+}
+
+/// Checks the id's characters, the version and the API.
+fn check_addon(addon: &AddonInfo) -> Result<(), AddonError> {
+    let id_ok = !addon.id.is_empty()
+        && addon
+            .id
+            .chars()
+            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '.' || c == '-');
+    if !id_ok {
+        return Err(invalid(format!(
+            "id \"{}\": use only a-z, 0-9, . and -",
+            addon.id
+        )));
+    }
+    if semver::Version::parse(&addon.version).is_err() {
+        return Err(invalid(format!(
+            "version \"{}\" is not a semantic version",
+            addon.version
+        )));
+    }
+    if addon.api != API {
+        return Err(invalid(format!(
+            "api {} is not supported; this egsob runs api {API}",
+            addon.api
+        )));
+    }
+    Ok(())
+}
+
+/// Turns a table into a channel; it must give exactly one source, and `resolve` needs a
+/// script.
+fn channel(table: ChannelTable, has_script: bool) -> Result<Channel, AddonError> {
+    let source = match (table.url, table.youtube, table.resolve) {
+        (Some(url), None, None) => ChannelSource::Url(url),
+        (None, Some(handle), None) => ChannelSource::YouTube(handle),
+        (None, None, Some(function)) if has_script => ChannelSource::Resolve(function),
+        (None, None, Some(_)) => {
+            return Err(invalid(format!(
+                "channel \"{}\" uses resolve but there is no [script]",
+                table.name
+            )));
+        }
+        _ => {
+            return Err(invalid(format!(
+                "channel \"{}\": give exactly one of url, youtube and resolve",
+                table.name
+            )));
+        }
+    };
+    Ok(Channel {
+        name: table.name,
+        source,
+        number: table.number,
+        group: table.group,
+    })
+}
+
+fn invalid(reason: String) -> AddonError {
+    AddonError::Invalid(reason)
+}
