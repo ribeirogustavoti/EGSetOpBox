@@ -11,6 +11,7 @@ use rhai::{AST, Dynamic, Engine, Scope};
 use crate::AddonError;
 
 mod http;
+mod text;
 
 /// Most operations one call may run.
 const MAX_OPERATIONS: u64 = 1_000_000;
@@ -96,6 +97,7 @@ fn engine(call: &ScriptCall, started: Instant) -> Engine {
         (started.elapsed() > TIME_LIMIT).then(|| Dynamic::from("the 15 s time limit"))
     });
     http::register(&mut engine, &call.net_allow);
+    text::register(&mut engine, &call.id);
     engine
 }
 
