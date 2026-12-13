@@ -104,3 +104,20 @@ fn the_entry_must_be_a_file_in_the_folder() {
     assert!(matches!(run_resolve(&outside), Err(AddonError::Invalid(_))));
     remove(run.folder);
 }
+
+#[test]
+fn http_reaches_only_https_hosts_in_net_allow() {
+    let script = r#"
+        fn plain() { http_get("http://example.org/") }
+        fn other() { http_get("https://other.example/", #{ "Accept": "text/plain" }) }
+        fn post() { http_post("https://other.example/", "body") }
+    "#;
+    let mut run = call("http", script, "plain").unwrap();
+    run.net_allow = vec!["example.org".to_owned()];
+    assert!(script_error(run_resolve(&run)).contains("only HTTPS is allowed"));
+    run.function = "other".to_owned();
+    assert!(script_error(run_resolve(&run)).contains("host other.example is not in net_allow"));
+    run.function = "post".to_owned();
+    assert!(script_error(run_resolve(&run)).contains("host other.example is not in net_allow"));
+    remove(run.folder);
+}

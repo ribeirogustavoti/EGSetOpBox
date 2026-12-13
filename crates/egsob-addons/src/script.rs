@@ -10,6 +10,8 @@ use rhai::{AST, Dynamic, Engine, Scope};
 
 use crate::AddonError;
 
+mod http;
+
 /// Most operations one call may run.
 const MAX_OPERATIONS: u64 = 1_000_000;
 /// Deepest nesting of function calls.
@@ -66,7 +68,7 @@ pub fn run_resolve(call: &ScriptCall) -> Result<ScriptStream, AddonError> {
     }
     let path = call.folder.join(&call.entry);
     let text = fs::read_to_string(&path).map_err(|source| AddonError::Io { path, source })?;
-    let engine = engine(Instant::now());
+    let engine = engine(call, Instant::now());
     let ast: AST = engine
         .compile(text)
         .map_err(|error| AddonError::Script(format!("{}: {error}", call.entry)))?;
@@ -76,9 +78,9 @@ pub fn run_resolve(call: &ScriptCall) -> Result<ScriptStream, AddonError> {
     stream(&call.function, value)
 }
 
-/// A fresh engine with every limit set; `eval` and `import` are disabled and `print` and
-/// `debug` write nothing.
-fn engine(started: Instant) -> Engine {
+/// A fresh engine with every limit set and the host API for `call`; `eval` and `import`
+/// are disabled and `print` and `debug` write nothing.
+fn engine(call: &ScriptCall, started: Instant) -> Engine {
     let mut engine = Engine::new();
     engine.set_max_operations(MAX_OPERATIONS);
     engine.set_max_call_levels(MAX_CALL_LEVELS);
@@ -93,6 +95,7 @@ fn engine(started: Instant) -> Engine {
     engine.on_progress(move |_| {
         (started.elapsed() > TIME_LIMIT).then(|| Dynamic::from("the 15 s time limit"))
     });
+    http::register(&mut engine, &call.net_allow);
     engine
 }
 
