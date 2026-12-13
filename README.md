@@ -6,7 +6,7 @@ It plays live channels delivered as add-ons, browses movie and series catalogs, 
 
 ## Status
 
-Milestone M3 (Data & settings) is complete: release `v0.4.0` plays the test list, takes the TV remote, a keyboard and a mouse, and keeps settings and encrypted API keys in a settings screen. Next: M4 (Add-on system).
+Milestone M4 (Add-on system) is complete: release `v0.5.0` adds the channels of first-party add-ons to the list, finds a channel's stream with the add-on's Rhai script when it plays, and enables or disables each add-on in Settings. Next: M5 (Live TV).
 
 ## Project documents
 
@@ -26,7 +26,7 @@ sudo dnf install rustup gcc clang pkgconf-pkg-config \
 rustup-init -y
 cargo build --workspace
 cargo test --workspace
-cargo run -p egsob-app    # prints "egsob 0.4.0 (<git hash>, <build time> UTC)"
+cargo run -p egsob-app    # prints "egsob 0.5.0 (<git hash>, <build time> UTC)"
 ```
 
 ## Images and releases
