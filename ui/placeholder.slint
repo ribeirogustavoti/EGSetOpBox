@@ -31,6 +31,7 @@ export component Placeholder inherits Window {
     in property <bool> pause-icon-visible: false;
     // true: the test list (D-250); the error and the video win over it.
     in property <bool> list-visible: false;
+    in property <string> list-heading;
     in property <[string]> list-titles;
     in property <int> list-focus;
     // `IP <address>` or `no network`, shown on the list (D-258).
@@ -154,6 +155,7 @@ export component Placeholder inherits Window {
     if root.test-list-visible: TestList {
         width: parent.width;
         height: parent.height;
+        heading: root.list-heading;
         titles: root.list-titles;
         focused: root.list-focus;
         clock: root.clock;

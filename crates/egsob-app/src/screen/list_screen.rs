@@ -14,6 +14,9 @@ use super::settings_screen::SETTINGS_TITLE;
 use crate::autoplay::Screen;
 use crate::ui::Placeholder;
 
+/// The heading of the list of every channel (D-305).
+const ALL_CHANNELS: &str = "All channels";
+
 /// The mouse over row `row` of the visible titles focuses that item, on the list (D-251).
 pub(super) fn on_hover(state: &mut State, row: i32) {
     if state.autoplay.screen(Instant::now()) == Screen::List
@@ -54,6 +57,7 @@ pub(super) fn show_list(window: &Placeholder, state: &mut State, screen: &Screen
     let top = state.list.top();
     if state.shown_top.is_none() {
         log::info("list shown");
+        window.set_list_heading(ALL_CHANNELS.into());
     }
     if state.shown_top != Some(top) {
         let rows = (state.channels.iter().map(row)).chain(iter::once(SETTINGS_TITLE.to_owned()));
