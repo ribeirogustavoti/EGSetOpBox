@@ -133,8 +133,10 @@ check_tools() {
 	local timer
 	timer="$(vm_ssh systemctl is-active egsob-tools-update.timer 2>&1 || true)"
 	echo "egsob-tools-update.timer: ${timer}"
-	# The first update runs 2 min after boot (OnBootSec=2min).
-	if [[ "${timer}" == "active" ]] && vm_wait 300 test -x /var/lib/egsob/yt-dlp/yt-dlp; then
+	# The image ships both tools and tmpfiles copies them to /var/lib/egsob at boot (D-281).
+	if [[ "${timer}" == "active" ]] && vm_ssh test -x /usr/lib/egsob/tools/deno/deno \
+		-a -x /usr/lib/egsob/tools/yt-dlp/yt-dlp -a -x /var/lib/egsob/deno/deno \
+		-a -x /var/lib/egsob/yt-dlp/yt-dlp; then
 		result yt-dlp yes
 	else
 		result yt-dlp no
