@@ -20,6 +20,7 @@ use crate::logging::Logging;
 use crate::osd::Osd;
 use crate::ui::Placeholder;
 
+mod digits;
 mod entry_screen;
 mod groups;
 mod keyboard;
@@ -32,6 +33,7 @@ mod settings;
 mod settings_screen;
 mod tick;
 
+use digits::Digits;
 use groups::Groups;
 use list::ListFocus;
 use pointer::Pointer;
@@ -49,6 +51,8 @@ struct State {
     /// The channels auto-play plays, in the same order (D-305).
     channels: Vec<Channel>,
     groups: Groups,
+    /// A channel number being typed (D-307).
+    digits: Digits,
     list: ListFocus,
     settings: SettingsScreen,
     /// The first row the list shows, while it shows.
@@ -100,6 +104,7 @@ pub fn start(
         tests,
         channels,
         groups: Groups::default(),
+        digits: Digits::default(),
         list,
         settings,
         shown_top: None,
@@ -123,6 +128,14 @@ pub fn start(
             on_remote(state, playback, event);
         }
         refresh(&remote_window, state);
+    });
+    let digit_state = Rc::clone(&state);
+    let digit_window = window.as_weak();
+    window.on_digit(move |digit| {
+        let state = &mut digit_state.borrow_mut();
+        let digit = u8::try_from(digit).unwrap_or_default();
+        on_key(state, playback, Some(Action::Digit(digit)));
+        refresh(&digit_window, state);
     });
     let pointer_state = Rc::clone(&state);
     window.on_pointer_moved(move || pointer_state.borrow_mut().pointer.moved(Instant::now()));
@@ -166,6 +179,12 @@ fn on_key(state: &mut State, playback: Playback, action: Option<Action>) {
     if screen == Screen::List && state.settings.is_open() {
         if state.settings.act(action) {
             relist::relist(state);
+        }
+        return;
+    }
+    if let (Action::Digit(digit), false) = (action, screen == Screen::Splash) {
+        if let Some(number) = state.digits.push(digit, now) {
+            list_screen::go_to(state, number, screen == Screen::List, now);
         }
         return;
     }
@@ -254,6 +273,10 @@ fn step(state: &mut State, playback: Playback, window: &Placeholder) {
         autoplay.report(Report::Failed(reason), now);
     }
     let screen = autoplay.screen(now);
+    if let Some(number) = state.digits.take_due(now) {
+        list_screen::go_to(state, number, screen == Screen::List, now);
+    }
+    window.set_zap_text(state.digits.text(now).into());
     if screen != Screen::Video {
         state.osd.hide();
     }
