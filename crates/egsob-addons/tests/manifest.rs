@@ -1,0 +1,118 @@
+// SPDX-License-Identifier: GPL-3.0-only
+//! Add-on manifests (Chat Master D-285).
+
+use egsob_addons::{AddonError, ChannelSource, Script, parse_manifest};
+
+const HEADER: &str = r#"
+[addon]
+id = "channel.example-1"
+name = "Example"
+version = "1.2.0"
+api = 1
+"#;
+
+fn manifest(rest: &str) -> String {
+    format!("{HEADER}{rest}")
+}
+
+fn invalid_reason(text: &str) -> String {
+    match parse_manifest(text) {
+        Err(AddonError::Invalid(reason)) => reason,
+        other => panic!("expected an invalid manifest, got {other:?}"),
+    }
+}
+
+#[test]
+fn a_full_manifest_is_read() {
+    let text = manifest(
+        r#"description = "Example channels"
+languages = ["en", "pt"]
+
+[[channel]]
+name = "News"
+url = "https://example.org/live.m3u8"
+number = 101
+group = "News"
+
+[[channel]]
+name = "Live"
+youtube = "@example"
+
+[[channel]]
+name = "Scripted"
+resolve = "resolve_live"
+
+[script]
+entry = "main.rhai"
+net_allow = ["example.org"]
+"#,
+    );
+    let manifest = parse_manifest(&text).unwrap();
+    assert_eq!(manifest.addon.id, "channel.example-1");
+    assert_eq!(manifest.addon.languages, ["en", "pt"]);
+    let sources: Vec<_> = manifest.channels.iter().map(|c| c.source.clone()).collect();
+    assert_eq!(
+        sources,
+        [
+            ChannelSource::Url("https://example.org/live.m3u8".to_owned()),
+            ChannelSource::YouTube("@example".to_owned()),
+            ChannelSource::Resolve("resolve_live".to_owned()),
+        ]
+    );
+    assert_eq!(manifest.channels[0].number, Some(101));
+    assert_eq!(manifest.channels[0].group.as_deref(), Some("News"));
+    assert_eq!(
+        manifest.script,
+        Some(Script {
+            entry: "main.rhai".to_owned(),
+            net_allow: vec!["example.org".to_owned()],
+        })
+    );
+}
+
+#[test]
+fn tables_of_later_kinds_are_ignored() {
+    let text = manifest(
+        r#"
+[[channel]]
+name = "News"
+url = "https://example.org/live.m3u8"
+
+[[catalog]]
+anything = "goes"
+
+[[stremio]]
+transport_url = "https://example.org/manifest.json"
+"#,
+    );
+    assert_eq!(parse_manifest(&text).unwrap().channels.len(), 1);
+}
+
+#[test]
+fn unknown_fields_are_rejected() {
+    let text = manifest("colour = \"red\"\n[[channel]]\nname = \"A\"\nurl = \"https://a.b/c\"\n");
+    assert!(matches!(parse_manifest(&text), Err(AddonError::Toml(_))));
+}
+
+#[test]
+fn the_id_version_and_api_are_checked() {
+    let channel = "[[channel]]\nname = \"A\"\nurl = \"https://a.b/c\"\n";
+    let bad_id = format!("{}{channel}", HEADER.replace("channel.example-1", "Bad_Id"));
+    assert!(invalid_reason(&bad_id).starts_with("id \"Bad_Id\""));
+    let bad_version = format!("{}{channel}", HEADER.replace("1.2.0", "1.2"));
+    assert!(invalid_reason(&bad_version).starts_with("version \"1.2\""));
+    let bad_api = format!("{}{channel}", HEADER.replace("api = 1", "api = 2"));
+    assert!(invalid_reason(&bad_api).starts_with("api 2 is not supported"));
+}
+
+#[test]
+fn channels_need_exactly_one_source_and_resolve_a_script() {
+    assert_eq!(invalid_reason(&manifest("")), "there is no [[channel]]");
+    let both = manifest("[[channel]]\nname = \"A\"\nurl = \"https://a.b/c\"\nyoutube = \"@a\"\n");
+    assert!(invalid_reason(&both).contains("exactly one of url, youtube and resolve"));
+    let no_script = manifest("[[channel]]\nname = \"A\"\nresolve = \"live\"\n");
+    assert_eq!(
+        invalid_reason(&no_script),
+        "channel \"A\" uses resolve but there is no [script]"
+    );
+}
