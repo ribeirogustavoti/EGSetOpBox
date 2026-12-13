@@ -1,0 +1,108 @@
+// SPDX-License-Identifier: GPL-3.0-only
+//! Add-on scripts (Chat Master D-287): a channel's `resolve` function runs in a fresh Rhai
+//! engine with limits that are always on, and returns the stream to play.
+
+use std::fs;
+use std::path::PathBuf;
+use std::time::{Duration, Instant};
+
+use rhai::{AST, Dynamic, Engine, Scope};
+
+use crate::AddonError;
+
+/// Most operations one call may run.
+const MAX_OPERATIONS: u64 = 1_000_000;
+/// Deepest nesting of function calls.
+const MAX_CALL_LEVELS: usize = 32;
+/// Deepest expression at the top level and inside functions.
+const MAX_EXPR_DEPTHS: (usize, usize) = (64, 32);
+/// Longest string, in bytes (1 MiB).
+const MAX_STRING_SIZE: usize = 1 << 20;
+/// Most items in an array, and most properties in an object map.
+const MAX_ITEMS: usize = 10_000;
+/// Longest time one call may run.
+const TIME_LIMIT: Duration = Duration::from_secs(15);
+/// What a returned string starts with to name a video channel, e.g. `yt:@euronewspt`.
+const YOUTUBE_PREFIX: &str = "yt:";
+
+/// One run of an add-on's `resolve` function.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ScriptCall {
+    /// The add-on's id, used in its log lines.
+    pub id: String,
+    /// The add-on's folder.
+    pub folder: PathBuf,
+    /// The script file in `folder`, from `[script] entry`.
+    pub entry: String,
+    /// Hosts the script may reach, from `[script] net_allow`.
+    pub net_allow: Vec<String>,
+    /// The function to call, from the channel's `resolve`.
+    pub function: String,
+}
+
+/// The stream a script returned.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ScriptStream {
+    /// A file path, or an HTTP, HLS or DASH URL, played as it is.
+    Url(String),
+    /// The live stream of a video channel, by its handle (returned as `yt:<handle>`).
+    YouTube(String),
+}
+
+/// Runs `call.function` of the add-on's script with no arguments and returns its stream:
+/// a string, `yt:<handle>` for a video channel or a URL otherwise.
+///
+/// # Errors
+///
+/// [`AddonError::Invalid`] when the entry is not a file name in the add-on's folder,
+/// [`AddonError::Io`] when the script cannot be read, [`AddonError::Script`] when it does
+/// not compile, breaks a limit, raises an error, or returns no string.
+pub fn run_resolve(call: &ScriptCall) -> Result<ScriptStream, AddonError> {
+    if call.entry.is_empty() || call.entry.contains('/') || call.entry == ".." {
+        return Err(AddonError::Invalid(format!(
+            "script entry \"{}\" is not a file name",
+            call.entry
+        )));
+    }
+    let path = call.folder.join(&call.entry);
+    let text = fs::read_to_string(&path).map_err(|source| AddonError::Io { path, source })?;
+    let engine = engine(Instant::now());
+    let ast: AST = engine
+        .compile(text)
+        .map_err(|error| AddonError::Script(format!("{}: {error}", call.entry)))?;
+    let value: Dynamic = engine
+        .call_fn(&mut Scope::new(), &ast, &call.function, ())
+        .map_err(|error| AddonError::Script(format!("{}: {error}", call.function)))?;
+    stream(&call.function, value)
+}
+
+/// A fresh engine with every limit set; `eval` and `import` are disabled and `print` and
+/// `debug` write nothing.
+fn engine(started: Instant) -> Engine {
+    let mut engine = Engine::new();
+    engine.set_max_operations(MAX_OPERATIONS);
+    engine.set_max_call_levels(MAX_CALL_LEVELS);
+    engine.set_max_expr_depths(MAX_EXPR_DEPTHS.0, MAX_EXPR_DEPTHS.1);
+    engine.set_max_string_size(MAX_STRING_SIZE);
+    engine.set_max_array_size(MAX_ITEMS);
+    engine.set_max_map_size(MAX_ITEMS);
+    engine.disable_symbol("eval");
+    engine.disable_symbol("import");
+    engine.on_print(|_| {});
+    engine.on_debug(|_, _, _| {});
+    engine.on_progress(move |_| {
+        (started.elapsed() > TIME_LIMIT).then(|| Dynamic::from("the 15 s time limit"))
+    });
+    engine
+}
+
+/// The stream named by `value`, which `function` returned.
+fn stream(function: &str, value: Dynamic) -> Result<ScriptStream, AddonError> {
+    let Ok(text) = value.into_string() else {
+        return Err(AddonError::Script(format!("{function} returned no string")));
+    };
+    Ok(match text.strip_prefix(YOUTUBE_PREFIX) {
+        Some(handle) => ScriptStream::YouTube(handle.to_owned()),
+        None => ScriptStream::Url(text),
+    })
+}

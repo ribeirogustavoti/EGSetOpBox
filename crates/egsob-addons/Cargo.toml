@@ -9,6 +9,7 @@ license.workspace = true
 publish.workspace = true
 
 [dependencies]
+rhai = "1.27"
 semver = "1"
 serde = { version = "1", features = ["derive"] }
 toml = "0.9"
