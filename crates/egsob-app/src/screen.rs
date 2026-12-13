@@ -8,8 +8,8 @@ use std::rc::Rc;
 use std::time::{Duration, Instant};
 
 use egsob_core::{
-    ADDONS_DIR, Action, LoadedAddons, Playback, PlaybackEvent, Remote, RemoteEvent, Store,
-    TEST_MEDIA_PATH, load_test_media, log,
+    ADDONS_DIR, Action, Channel, LoadedAddons, Playback, PlaybackEvent, Remote, RemoteEvent, Store,
+    TEST_MEDIA_PATH, TestItem, load_test_media, log,
 };
 use slint::{ComponentHandle, Timer, TimerMode, Weak};
 
@@ -42,8 +42,10 @@ const TICK: Duration = Duration::from_millis(250);
 /// statistics, shared by the timer and the key callback.
 struct State {
     autoplay: AutoPlay,
-    /// How many test items come before the add-ons' channels.
-    kept: usize,
+    /// The test items, for a new channel list.
+    tests: Vec<TestItem>,
+    /// The channels auto-play plays, in the same order (D-305).
+    channels: Vec<Channel>,
     list: ListFocus,
     settings: SettingsScreen,
     /// The first row the list shows, while it shows.
@@ -68,7 +70,7 @@ pub fn start(
     logging: Logging,
 ) -> Timer {
     let timer = Timer::default();
-    let mut items = match load_test_media(Path::new(TEST_MEDIA_PATH)) {
+    let tests = match load_test_media(Path::new(TEST_MEDIA_PATH)) {
         Ok(items) => items,
         Err(error) => {
             log::error(&format!("test list {TEST_MEDIA_PATH}: {error}"));
@@ -83,18 +85,19 @@ pub fn start(
             return timer;
         }
     };
-    let kept = items.len();
     let addons = LoadedAddons::load(Path::new(ADDONS_DIR), store.as_ref().ok());
-    items.extend(addons.channels(store.as_ref().ok()));
-    let Some(autoplay) = AutoPlay::new(items, Instant::now()) else {
+    let settings = SettingsScreen::new(store, logging, addons);
+    let channels = settings.channels(&tests);
+    let Some(autoplay) = AutoPlay::new(relist::items(&channels), Instant::now()) else {
         return timer;
     };
     let list = ListFocus::new(autoplay.titles().count() + 1);
     let state = Rc::new(RefCell::new(State {
         autoplay,
-        kept,
+        tests,
+        channels,
         list,
-        settings: SettingsScreen::new(store, logging, addons),
+        settings,
         shown_top: None,
         pointer: Pointer::default(),
         loader: Loader::default(),
