@@ -121,3 +121,57 @@ fn http_reaches_only_https_hosts_in_net_allow() {
     assert!(script_error(run_resolve(&run)).contains("host other.example is not in net_allow"));
     remove(run.folder);
 }
+
+#[test]
+fn json_regex_html_and_log_help_find_the_stream() {
+    let script = r#"
+        fn json() {
+            let data = parse_json(`{"streams": [{"url": "https://a.example/1.m3u8"}]}`);
+            log_info("found " + data.streams.len());
+            data.streams[0].url
+        }
+        fn regex() {
+            let page = "var src = 'https://b.example/live.m3u8?t=1';";
+            if !regex_match(page, "src = '") { throw "no match" }
+            let groups = regex_captures(page, "src = '([^?']+)(\\?t=\\d)?'");
+            regex_replace(groups[1], "^https://b", "https://c")
+        }
+        fn html() {
+            let page = `<ul><li><a class="s" href="https://d.example/x.m3u8">X</a></li></ul>`;
+            let links = html_select(page, "a.s");
+            log_warn("text " + links[0].text);
+            links[0].attrs.href
+        }
+        fn bad_json() { parse_json("{") }
+        fn bad_regex() { regex_match("x", "(") }
+        fn bad_css() { html_select("<p></p>", "<<") }
+    "#;
+    let mut run = call("text", script, "json").unwrap();
+    let url = |run: &ScriptCall| run_resolve(run).unwrap();
+    assert_eq!(
+        url(&run),
+        ScriptStream::Url("https://a.example/1.m3u8".to_owned())
+    );
+    run.function = "regex".to_owned();
+    assert_eq!(
+        url(&run),
+        ScriptStream::Url("https://c.example/live.m3u8".to_owned())
+    );
+    run.function = "html".to_owned();
+    assert_eq!(
+        url(&run),
+        ScriptStream::Url("https://d.example/x.m3u8".to_owned())
+    );
+    for (function, message) in [
+        ("bad_json", "parse_json: "),
+        ("bad_regex", "regex: "),
+        ("bad_css", "html_select: "),
+    ] {
+        run.function = function.to_owned();
+        assert!(
+            script_error(run_resolve(&run)).contains(message),
+            "{function}"
+        );
+    }
+    remove(run.folder);
+}
