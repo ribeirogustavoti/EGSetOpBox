@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// The settings screen (Chat Master D-269, D-274): `Settings` and the clock at the top, the
+// The settings screen (Chat Master D-269, D-274, D-291): `Settings` and the clock at the top, the
 // categories on the left, the focused category's rows on the right (label and value), and
 // the build line with the box's address at the bottom. The mouse focuses the row under it,
 // a left click is OK and a right click Back (D-251).
@@ -65,7 +65,7 @@ export component SettingsScreen inherits Rectangle {
     for name[index] in root.categories: Rectangle {
         x: 80px;
         y: 220px + index * 90px;
-        width: 560px;
+        width: 700px;
         height: 80px;
         border-radius: 12px;
         background: index != root.focused-category ? transparent : (root.in-rows ? #333333 : #2a6ad8);
@@ -83,9 +83,9 @@ export component SettingsScreen inherits Rectangle {
     }
 
     for item[index] in root.rows: Rectangle {
-        x: 720px;
+        x: 860px;
         y: 220px + index * 90px;
-        width: parent.width - 800px;
+        width: parent.width - 940px;
         height: 80px;
         border-radius: 12px;
         background: root.in-rows && index == root.focused-row ? #2a6ad8 : transparent;
@@ -146,9 +146,9 @@ export component SettingsScreen inherits Rectangle {
 
     function pointer-at(x: length, y: length) {
         root.moved();
-        if x >= 80px && x <= 640px && root.row-at(y, root.categories.length) >= 0 {
+        if x >= 80px && x <= 780px && root.row-at(y, root.categories.length) >= 0 {
             root.category-hovered(root.row-at(y, root.categories.length));
-        } else if x >= 720px && x <= root.width - 80px && root.row-at(y, root.rows.length) >= 0 {
+        } else if x >= 860px && x <= root.width - 80px && root.row-at(y, root.rows.length) >= 0 {
             root.row-hovered(root.row-at(y, root.rows.length));
         }
     }
