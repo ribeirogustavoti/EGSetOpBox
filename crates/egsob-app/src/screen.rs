@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! Runs auto-play every 250 ms, handles the keys and shows the screen (Chat Master D-188,
-//! D-191, D-250, D-269).
+//! D-191, D-250, D-269); the list has the add-ons' channels after the test items (D-288).
 
 use std::cell::RefCell;
 use std::iter;
@@ -9,8 +9,8 @@ use std::rc::Rc;
 use std::time::{Duration, Instant};
 
 use egsob_core::{
-    Action, Playback, PlaybackEvent, Remote, RemoteEvent, Store, TEST_MEDIA_PATH, load_test_media,
-    log,
+    ADDONS_DIR, Action, Playback, PlaybackEvent, Remote, RemoteEvent, Store, TEST_MEDIA_PATH,
+    addon_channels, load_test_media, log,
 };
 use slint::{ComponentHandle, ModelRc, SharedString, Timer, TimerMode, VecModel, Weak};
 
@@ -51,7 +51,7 @@ struct State {
     frames: FrameLog,
 }
 
-/// Starts auto-play of the test list on `playback`, handles the keys of `window` and the
+/// Starts auto-play of the test list and the add-ons' channels on `playback`, handles the keys of `window` and the
 /// events of `remote`, and shows its screens there; the settings screen shows `store` (or
 /// why it did not open) and `logging`'s level.
 ///
@@ -66,7 +66,10 @@ pub fn start(
 ) -> Timer {
     let timer = Timer::default();
     let items = match load_test_media(Path::new(TEST_MEDIA_PATH)) {
-        Ok(items) => items,
+        Ok(mut items) => {
+            items.extend(addon_channels(Path::new(ADDONS_DIR), store.as_ref().ok()));
+            items
+        }
         Err(error) => {
             log::error(&format!("test list {TEST_MEDIA_PATH}: {error}"));
             let reason = error.to_string();

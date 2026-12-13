@@ -3,9 +3,15 @@
 
 use std::fs;
 use std::io;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use egsob_core::{Store, TestItem, TestSource, addon_channels};
+
+/// The add-ons the image ships (Chat Master D-284).
+const SHIPPED: &str = concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../../os/kiwi/root/usr/share/egsob/addons"
+);
 
 const MANIFEST: &str = r#"
 [addon]
@@ -74,4 +80,11 @@ fn with_a_store_the_addons_are_recorded_and_stay_enabled() {
         expected()
     );
     fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn the_shipped_addons_give_their_channels() {
+    let items = addon_channels(Path::new(SHIPPED), None);
+    let titles: Vec<_> = items.iter().map(|item| item.title.as_str()).collect();
+    assert_eq!(titles, ["Blender test stream (add-on)"]);
 }
