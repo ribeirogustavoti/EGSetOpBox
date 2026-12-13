@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! The add-ons the image ships, loaded at start, and their channels as list items (Chat
-//! Master D-284, D-286, D-288).
+//! Master D-284, D-286, D-287, D-288).
 
 use std::path::Path;
 
-use egsob_addons::{ChannelSource, Manifest, load_dir};
+use egsob_addons::{ChannelSource, Manifest, ScriptCall, load_dir};
 use egsob_data::AddonEntry;
 
+use crate::live::AddonScript;
 use crate::log;
 use crate::store::Store;
 use crate::test_media::{TestItem, TestSource};
@@ -18,8 +19,7 @@ pub const ADDONS_DIR: &str = "/usr/share/egsob/addons";
 /// list items. Writes `add-on <id> <version> loaded` for each good add-on, `error: add-on
 /// <folder>: <reason>` for each bad one, then `add-ons ready (<count>)`. With `store`, its
 /// add-ons table follows the loaded add-ons and gives which are enabled; without it every
-/// add-on is enabled. Channels with `resolve` are skipped with a warning until add-on
-/// scripts run (M4 wave 2).
+/// add-on is enabled. A `resolve` channel runs its add-on's script when it plays.
 #[must_use]
 pub fn addon_channels(dir: &Path, store: Option<&Store>) -> Vec<TestItem> {
     let loaded = match load_dir(dir) {
@@ -44,7 +44,7 @@ pub fn addon_channels(dir: &Path, store: Option<&Store>) -> Vec<TestItem> {
         .addons
         .iter()
         .filter(|manifest| enabled(store, &manifest.addon.id))
-        .flat_map(items)
+        .flat_map(|manifest| items(dir, manifest))
         .collect()
 }
 
@@ -69,20 +69,24 @@ fn enabled(store: Option<&Store>, id: &str) -> bool {
     store.is_none_or(|store| !matches!(store.addon_enabled(id), Ok(Some(false))))
 }
 
-/// The add-on's channels as list items.
-fn items(manifest: &Manifest) -> Vec<TestItem> {
+/// The channels of the add-on in `dir`'s folder of its id, as list items.
+fn items(dir: &Path, manifest: &Manifest) -> Vec<TestItem> {
     let mut items = Vec::new();
     for channel in &manifest.channels {
-        let source = match &channel.source {
-            ChannelSource::Url(url) => TestSource::Url(url.clone()),
-            ChannelSource::YouTube(handle) => TestSource::YouTube(handle.clone()),
-            ChannelSource::Resolve(_) => {
-                log::warn(&format!(
-                    "add-on {}: channel \"{}\" skipped; scripts are not supported yet",
-                    manifest.addon.id, channel.name
-                ));
-                continue;
-            }
+        let source = match (&channel.source, &manifest.script) {
+            (ChannelSource::Url(url), _) => TestSource::Url(url.clone()),
+            (ChannelSource::YouTube(handle), _) => TestSource::YouTube(handle.clone()),
+            (ChannelSource::Resolve(function), Some(script)) => TestSource::Script(AddonScript {
+                call: ScriptCall {
+                    id: manifest.addon.id.clone(),
+                    folder: dir.join(&manifest.addon.id),
+                    entry: script.entry.clone(),
+                    net_allow: script.net_allow.clone(),
+                    function: function.clone(),
+                },
+            }),
+            // The manifest check makes a `resolve` channel come with a script.
+            (ChannelSource::Resolve(_), None) => continue,
         };
         items.push(TestItem {
             title: channel.name.clone(),

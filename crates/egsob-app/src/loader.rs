@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! Starts the player on an item's source: at once for a URL, after a background resolve for a
-//! live channel (Chat Master D-235).
+//! live channel or an add-on script (Chat Master D-235, D-287).
 
 use egsob_core::{LiveResolve, Playback, TestSource};
 
@@ -20,6 +20,10 @@ impl Loader {
             TestSource::Url(url) => playback.load(&url),
             TestSource::YouTube(handle) => {
                 self.resolving = Some(LiveResolve::start(&handle));
+                playback.stop()
+            }
+            TestSource::Script(script) => {
+                self.resolving = Some(LiveResolve::start_script(&script));
                 playback.stop()
             }
         }
