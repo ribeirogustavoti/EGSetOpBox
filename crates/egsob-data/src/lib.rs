@@ -2,6 +2,7 @@
 //! Data: rusqlite, migrations and encrypted secrets.
 
 mod addons;
+mod channels;
 mod database;
 mod error;
 mod key;
@@ -10,6 +11,7 @@ mod secrets;
 mod settings;
 
 pub use addons::{AddonEntry, Addons};
+pub use channels::{ChannelEntry, Channels};
 pub use database::Database;
 pub use error::DataError;
 pub use key::{KEY_LEN, KeyOrigin, SecretKey};
