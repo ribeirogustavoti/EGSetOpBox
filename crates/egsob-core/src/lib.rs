@@ -16,7 +16,7 @@ mod tools;
 pub use action::Action;
 pub use addons::{ADDONS_DIR, addon_channels};
 pub use error::CoreError;
-pub use live::{LiveResolve, Stream};
+pub use live::{AddonScript, LiveResolve, Stream};
 pub use network::local_ipv4;
 pub use playback::{FrameStats, Playback, PlaybackEvent, VideoSurface};
 pub use remote::{CEC_DEVICE, Remote, RemoteEvent};
