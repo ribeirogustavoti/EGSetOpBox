@@ -29,6 +29,8 @@ export component Placeholder inherits Window {
     in property <string> osd-time;
     // The large pause icon: shown only together with `video-visible`.
     in property <bool> pause-icon-visible: false;
+    // The channel number being typed, or `No channel <n>` (D-307); shown when not empty.
+    in property <string> zap-text;
     // true: the test list (D-250); the error and the video win over it.
     in property <bool> list-visible: false;
     in property <string> list-heading;
@@ -52,6 +54,8 @@ export component Placeholder inherits Window {
 
     // Called for every key press, with the key's action.
     callback action(KeyAction);
+    // A number key 0–9 on a USB keyboard, outside the text-entry screen (D-307).
+    callback digit(int);
     // Called on the UI thread when the TV remote has events to take (Chat Master D-247).
     callback remote();
     // The mouse moved (D-251).
@@ -85,6 +89,10 @@ export component Placeholder inherits Window {
             if root.entry-visible && event.text != Key.UpArrow && event.text != Key.DownArrow
                 && event.text != Key.LeftArrow && event.text != Key.RightArrow {
                 root.typed(event.text);
+                return accept;
+            }
+            if event.text.character-count == 1 && event.text.is-float() {
+                root.digit(event.text.to-float());
                 return accept;
             }
             root.action(
@@ -263,5 +271,23 @@ export component Placeholder inherits Window {
     if root.playing-visible && root.pause-icon-visible && !root.osd-visible: PauseIcon {
         x: (parent.width - self.width) / 2;
         y: (parent.height - self.height) / 2;
+    }
+
+    if root.zap-text != "": Rectangle {
+        x: parent.width - self.width - 80px;
+        y: 180px;
+        width: zap.preferred-width + 80px;
+        height: 120px;
+        border-radius: 12px;
+        background: #000000c0;
+
+        zap := Text {
+            x: 40px;
+            height: parent.height;
+            vertical-alignment: center;
+            text: root.zap-text;
+            color: #ffffff;
+            font-size: 72px;
+        }
     }
 }

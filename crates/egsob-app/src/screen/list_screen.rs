@@ -9,6 +9,7 @@ use egsob_core::{Action, Channel, log};
 use slint::{ModelRc, SharedString, VecModel};
 
 use super::State;
+use super::groups::Groups;
 use super::list::{ListFocus, ROWS};
 use super::settings_screen::SETTINGS_TITLE;
 use crate::autoplay::Screen;
@@ -85,6 +86,35 @@ pub(super) fn focus_current(state: &mut State) {
         visible
             .iter()
             .position(|index| *index == current)
+            .unwrap_or(0),
+    );
+}
+
+/// Goes to the channel with `number` typed at `now` (D-307): on the list the focus moves to
+/// it (showing every channel when it is not in the group shown), elsewhere it plays; an
+/// unknown number is shown instead.
+pub(super) fn go_to(state: &mut State, number: u32, on_list: bool, now: Instant) {
+    let Some(index) = state
+        .channels
+        .iter()
+        .position(|channel| channel.number == number)
+    else {
+        state.digits.unknown(number, now);
+        return;
+    };
+    if !on_list {
+        state.autoplay.play(index);
+        return;
+    }
+    if !state.groups.visible(&state.channels).contains(&index) {
+        state.groups = Groups::default();
+        reset(state);
+    }
+    let visible = state.groups.visible(&state.channels);
+    state.list.set(
+        visible
+            .iter()
+            .position(|shown| *shown == index)
             .unwrap_or(0),
     );
 }
