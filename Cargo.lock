@@ -966,15 +966,15 @@ dependencies = [
 
 [[package]]
 name = "egsob-addons"
-version = "0.1.0"
+version = "0.4.0"
 
 [[package]]
 name = "egsob-api"
-version = "0.1.0"
+version = "0.4.0"
 
 [[package]]
 name = "egsob-app"
-version = "0.1.0"
+version = "0.4.0"
 dependencies = [
  "chrono",
  "egsob-core",
@@ -986,11 +986,11 @@ dependencies = [
 
 [[package]]
 name = "egsob-catalog"
-version = "0.1.0"
+version = "0.4.0"
 
 [[package]]
 name = "egsob-core"
-version = "0.1.0"
+version = "0.4.0"
 dependencies = [
  "egsob-addons",
  "egsob-api",
@@ -1009,7 +1009,7 @@ dependencies = [
 
 [[package]]
 name = "egsob-data"
-version = "0.1.0"
+version = "0.4.0"
 dependencies = [
  "chacha20poly1305",
  "getrandom 0.4.3",
@@ -1018,18 +1018,18 @@ dependencies = [
 
 [[package]]
 name = "egsob-epg"
-version = "0.1.0"
+version = "0.4.0"
 
 [[package]]
 name = "egsob-input"
-version = "0.1.0"
+version = "0.4.0"
 dependencies = [
  "cec_linux",
 ]
 
 [[package]]
 name = "egsob-player"
-version = "0.1.0"
+version = "0.4.0"
 dependencies = [
  "khronos-egl",
  "libmpv2",
@@ -1037,7 +1037,7 @@ dependencies = [
 
 [[package]]
 name = "egsob-resolver"
-version = "0.1.0"
+version = "0.4.0"
 dependencies = [
  "sha2",
  "ureq",
@@ -1046,11 +1046,11 @@ dependencies = [
 
 [[package]]
 name = "egsob-subtitles"
-version = "0.1.0"
+version = "0.4.0"
 
 [[package]]
 name = "egsob-torrent"
-version = "0.1.0"
+version = "0.4.0"
 
 [[package]]
 name = "either"
