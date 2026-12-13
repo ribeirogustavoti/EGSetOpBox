@@ -4,7 +4,7 @@
 # VM smoke test against the libvirt VM "egsob" (Chat Master D-51, D-134).
 # Run on the laptop (image host), as a member of the libvirt group, from the
 # copied repository files (M1 checks: Chat Master D-169, D-212, D-237; M2: D-252;
-# M3: D-271; M4: D-291):
+# M3: D-271; M4: D-291; M5: D-313):
 #   vm/smoke.sh
 # Needs the VM from docs/vm-libvirt.md with initial-setup done. Starts the VM
 # if it is off, runs the checks (no screenshot: QEMU cannot capture the 3D
@@ -18,9 +18,11 @@ here="$(cd "$(dirname "$0")" && pwd)"
 domain="${EGSOB_VM:-egsob}"
 virsh=(virsh -c qemu:///system)
 out="${XDG_CACHE_HOME:-${HOME}/.cache}/egsob/smoke/$(date -u +%Y%m%dT%H%M%SZ)"
-# Down then Up leaves the list's focus on the first item (D-252).
+# Down then Up leaves the list's focus on the first item (D-252); Left then Right show the
+# last group, then every channel again, with the focus on the first row (D-305).
 keys=(down up left right)
-first_item="Big Buck Bunny (H.264 1080p file)"
+# Channel 1, the Euronews add-on's YouTube live (D-304).
+first_item="Euronews em Português"
 failures=0
 ip=""
 
@@ -92,7 +94,7 @@ check_cec() {
 	if ((pressed >= ${#keys[@]})); then result cec-keys yes; else result cec-keys no; fi
 }
 
-# Once the list shows, a CEC Select from the TV plays the focused first item (D-252).
+# Once the list shows, a CEC Select from the TV plays the focused first channel (D-252).
 check_select() {
 	check_journal list "egsob: list shown"
 	vivid send select
@@ -166,8 +168,10 @@ main() {
 	check_version
 	check_service
 	check_data
-	# The image ships two add-ons, test.hls and test.resolver (D-284, D-291).
-	check_journal addons "egsob: add-ons ready (2)"
+	# The image ships five add-ons: three news channels and two test ones (D-291, D-304).
+	check_journal addons "egsob: add-ons ready (5)"
+	# Their five channels and the four test items (D-305, D-313).
+	check_journal channels "egsob: channels ready (9)"
 	check_cec
 	check_select
 	check_mpv
