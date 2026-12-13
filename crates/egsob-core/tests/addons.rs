@@ -7,7 +7,9 @@ use std::path::{Path, PathBuf};
 use std::thread;
 use std::time::Duration;
 
-use egsob_core::{LiveResolve, LoadedAddons, Store, Stream, TestItem, TestSource};
+use egsob_core::{
+    LiveResolve, LoadedAddons, Store, Stream, TEST_GROUP, TestItem, TestSource, channel_list,
+};
 
 /// The add-ons the image ships (Chat Master D-284).
 const SHIPPED: &str = concat!(
@@ -106,14 +108,23 @@ fn with_a_store_the_addons_are_recorded_and_can_be_disabled() {
 }
 
 #[test]
-fn the_shipped_addons_give_their_channels() {
-    let items = LoadedAddons::load(Path::new(SHIPPED), None).channels(None);
-    let titles: Vec<_> = items.iter().map(|item| item.title.as_str()).collect();
+fn the_shipped_addons_give_their_numbered_channels() {
+    let addons = LoadedAddons::load(Path::new(SHIPPED), None);
+    let channels = channel_list(Vec::new(), &addons, None);
+    let numbered: Vec<_> = (channels.iter())
+        .map(|channel| {
+            (
+                channel.number,
+                channel.name.as_str(),
+                channel.group.as_str(),
+            )
+        })
+        .collect();
     assert_eq!(
-        titles,
+        numbered,
         [
-            "Blender test stream (add-on)",
-            "Blender test stream (script)"
+            (801, "Blender test stream (add-on)", TEST_GROUP),
+            (802, "Blender test stream (script)", TEST_GROUP)
         ]
     );
 }
