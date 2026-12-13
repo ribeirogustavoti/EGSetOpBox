@@ -14,7 +14,7 @@ mod test_media;
 mod tools;
 
 pub use action::Action;
-pub use addons::{ADDONS_DIR, addon_channels};
+pub use addons::{ADDONS_DIR, LoadedAddons};
 pub use error::CoreError;
 pub use live::{AddonScript, LiveResolve, Stream};
 pub use network::local_ipv4;
