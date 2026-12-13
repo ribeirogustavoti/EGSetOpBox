@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# First-party channel add-on (Chat Master D-284, D-304): the YouTube live of Jovem Pan News.
+# Number 2 in group News on the channel list (D-305).
+
+[addon]
+id = "jovempan.news"
+name = "Jovem Pan News"
+version = "1.0.0"
+api = 1
+description = "Jovem Pan News, live on YouTube"
+languages = ["pt"]
+
+[[channel]]
+name = "Jovem Pan News"
+youtube = "@jovempannews"
+number = 2
+group = "News"

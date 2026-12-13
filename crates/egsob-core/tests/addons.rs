@@ -123,6 +123,9 @@ fn the_shipped_addons_give_their_numbered_channels() {
     assert_eq!(
         numbered,
         [
+            (1, "Euronews em Português", "News"),
+            (2, "Jovem Pan News", "News"),
+            (3, "Revista Oeste", "News"),
             (801, "Blender test stream (add-on)", TEST_GROUP),
             (802, "Blender test stream (script)", TEST_GROUP)
         ]

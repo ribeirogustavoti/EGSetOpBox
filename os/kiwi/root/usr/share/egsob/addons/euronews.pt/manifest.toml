@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# First-party channel add-on (Chat Master D-284, D-304): the YouTube live of Euronews
+# in Portuguese.
+# Number 1 in group News on the channel list (D-305).
+
+[addon]
+id = "euronews.pt"
+name = "Euronews em Português"
+version = "1.0.0"
+api = 1
+description = "Euronews in Portuguese, live on YouTube"
+languages = ["pt"]
+
+[[channel]]
+name = "Euronews em Português"
+youtube = "@euronewspt"
+number = 1
+group = "News"

@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# First-party channel add-on (Chat Master D-284, D-304): Revista Oeste's YouTube live
+# shows; off air, OK shows the error screen with yt-dlp's reason.
+# Number 3 in group News on the channel list (D-305).
+
+[addon]
+id = "revistaoeste"
+name = "Revista Oeste"
+version = "1.0.0"
+api = 1
+description = "Revista Oeste's live shows on YouTube"
+languages = ["pt"]
+
+[[channel]]
+name = "Revista Oeste"
+youtube = "@RevistaOeste"
+number = 3
+group = "News"
