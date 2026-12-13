@@ -24,9 +24,10 @@ pub(super) fn on_hover(state: &mut State, row: i32) {
     }
 }
 
-/// What an action does on the list (D-250, D-305): Up/Down move the focus by one row,
-/// channel up/down by one screen, Left/Right show the previous or next group, OK plays the
-/// focused channel or, on the last row, opens the settings screen (D-269).
+/// What an action does on the list (D-250, D-305, D-308): Up/Down move the focus by one row,
+/// channel up/down by one screen, Left/Right show the previous or next group, the favourite
+/// key marks or unmarks the focused channel, OK plays the focused channel or, on the last
+/// row, opens the settings screen (D-269).
 pub(super) fn on_list(state: &mut State, action: Action) {
     let page = ROWS.cast_signed();
     let visible = state.groups.visible(&state.channels);
@@ -40,11 +41,31 @@ pub(super) fn on_list(state: &mut State, action: Action) {
             state.groups.step(&state.channels, by);
             reset(state);
         }
+        Action::Favourite => {
+            if let Some(index) = visible.get(state.list.focus()) {
+                toggle_favourite(state, *index);
+            }
+        }
         Action::Ok => match visible.get(state.list.focus()) {
             Some(index) => state.autoplay.play(*index),
             None => state.settings.open(),
         },
         _ => {}
+    }
+}
+
+/// Marks channel `index` as a favourite, or unmarks it, when the store takes it; the focus
+/// stays on the same row (or the last one, when the channel left the group shown).
+fn toggle_favourite(state: &mut State, index: usize) {
+    let favourite = !state.channels[index].favourite;
+    if state
+        .settings
+        .set_favourite(&state.channels[index], favourite)
+    {
+        state.channels[index].favourite = favourite;
+        let focus = state.list.focus();
+        reset(state);
+        state.list.set(focus);
     }
 }
 
