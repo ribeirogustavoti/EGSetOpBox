@@ -6,7 +6,7 @@ It plays live channels delivered as add-ons, browses movie and series catalogs, 
 
 ## Status
 
-Milestone M0 (Foundations & spikes) is complete: release `v0.1.0` boots on the Pi and shows a placeholder screen on the Bravia. Next: M1 (Player core).
+Milestone M3 (Data & settings) is complete: release `v0.4.0` plays the test list, takes the TV remote, a keyboard and a mouse, and keeps settings and encrypted API keys in a settings screen. Next: M4 (Add-on system).
 
 ## Project documents
 
@@ -26,7 +26,7 @@ sudo dnf install rustup gcc clang pkgconf-pkg-config \
 rustup-init -y
 cargo build --workspace
 cargo test --workspace
-cargo run -p egsob-app    # prints "egsob 0.1.0 (<git hash>, <build time> UTC)"
+cargo run -p egsob-app    # prints "egsob 0.4.0 (<git hash>, <build time> UTC)"
 ```
 
 ## Images and releases
