@@ -5,7 +5,7 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
-use egsob_core::{Channel, LoadedAddons, TEST_GROUP, TestItem, TestSource, channel_list};
+use egsob_core::{Channel, LoadedAddons, Store, TEST_GROUP, TestItem, TestSource, channel_list};
 
 /// Writes an add-on `id` with `channels` (TOML `[[channel]]` tables) under `dir`.
 fn write_addon(dir: &Path, id: &str, channels: &str) -> io::Result<()> {
@@ -98,4 +98,28 @@ fn test_items_skip_numbers_add_ons_took() {
     let none = channel_list(Vec::new(), &LoadedAddons::default(), None);
     assert_eq!(none, Vec::new());
     fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn with_a_store_favourites_survive_a_new_list_and_a_disabled_addon() {
+    let dir = temp_dir("store").unwrap();
+    let state = temp_dir("store-state").unwrap();
+    let store = Store::open_in(&state).unwrap();
+    let addons = LoadedAddons::load(&dir, Some(&store));
+    let channels = channel_list(vec![test_item("bbb")], &addons, Some(&store));
+    store.set_favourite(&channels[1], true).unwrap();
+    assert!(store.set_favourite(&channels[4], true).is_err());
+    let again = channel_list(Vec::new(), &addons, Some(&store));
+    let favourites: Vec<&str> = (again.iter().filter(|channel| channel.favourite))
+        .map(|channel| channel.name.as_str())
+        .collect();
+    assert_eq!(favourites, ["Five"]);
+    store.set_addon_enabled("a.news", false).unwrap();
+    assert_eq!(channel_list(Vec::new(), &addons, Some(&store)).len(), 2);
+    store.set_addon_enabled("a.news", true).unwrap();
+    let back = channel_list(Vec::new(), &addons, Some(&store));
+    assert!(back[1].favourite);
+    assert!(!channel_list(Vec::new(), &addons, None)[1].favourite);
+    fs::remove_dir_all(dir).unwrap();
+    fs::remove_dir_all(state).unwrap();
 }

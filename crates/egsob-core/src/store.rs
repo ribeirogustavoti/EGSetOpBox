@@ -4,8 +4,12 @@
 
 use std::path::Path;
 
-use egsob_data::{AddonEntry, Addons, Database, KeyOrigin, Secret, SecretKey, Secrets, Settings};
+use egsob_data::{
+    AddonEntry, Addons, ChannelEntry, Channels, Database, KeyOrigin, Secret, SecretKey, Secrets,
+    Settings,
+};
 
+use crate::channels::Channel;
 use crate::error::CoreError;
 use crate::log;
 use crate::tools::STATE_DIR;
@@ -154,6 +158,35 @@ impl Store {
     pub fn addon_enabled(&self, id: &str) -> Result<Option<bool>, CoreError> {
         Addons::new(&self.database)
             .enabled(id)
+            .map_err(CoreError::service)
+    }
+
+    /// Makes the channels table match the add-ons' channels (D-306).
+    pub(crate) fn sync_channels(&self, shipped: &[ChannelEntry<'_>]) -> Result<(), CoreError> {
+        Channels::new(&self.database)
+            .sync(shipped)
+            .map_err(CoreError::service)
+    }
+
+    /// Whether the channel `name` of add-on `addon` is a favourite (D-306).
+    pub(crate) fn favourite(&self, addon: &str, name: &str) -> Result<Option<bool>, CoreError> {
+        Channels::new(&self.database)
+            .favourite(addon, name)
+            .map_err(CoreError::service)
+    }
+
+    /// Marks `channel` as a favourite or not (D-308).
+    ///
+    /// # Errors
+    ///
+    /// When `channel` is a test item, which cannot be a favourite (D-306), or when the
+    /// database cannot be written.
+    pub fn set_favourite(&self, channel: &Channel, favourite: bool) -> Result<(), CoreError> {
+        let Some(addon) = &channel.addon else {
+            return Err(CoreError::message("a test item cannot be a favourite"));
+        };
+        Channels::new(&self.database)
+            .set_favourite(addon, &channel.name, favourite)
             .map_err(CoreError::service)
     }
 
