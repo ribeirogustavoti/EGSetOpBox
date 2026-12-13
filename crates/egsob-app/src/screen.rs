@@ -9,8 +9,8 @@ use std::rc::Rc;
 use std::time::{Duration, Instant};
 
 use egsob_core::{
-    ADDONS_DIR, Action, Playback, PlaybackEvent, Remote, RemoteEvent, Store, TEST_MEDIA_PATH,
-    addon_channels, load_test_media, log,
+    ADDONS_DIR, Action, LoadedAddons, Playback, PlaybackEvent, Remote, RemoteEvent, Store,
+    TEST_MEDIA_PATH, load_test_media, log,
 };
 use slint::{ComponentHandle, ModelRc, SharedString, Timer, TimerMode, VecModel, Weak};
 
@@ -67,7 +67,8 @@ pub fn start(
     let timer = Timer::default();
     let items = match load_test_media(Path::new(TEST_MEDIA_PATH)) {
         Ok(mut items) => {
-            items.extend(addon_channels(Path::new(ADDONS_DIR), store.as_ref().ok()));
+            let addons = LoadedAddons::load(Path::new(ADDONS_DIR), store.as_ref().ok());
+            items.extend(addons.channels(store.as_ref().ok()));
             items
         }
         Err(error) => {

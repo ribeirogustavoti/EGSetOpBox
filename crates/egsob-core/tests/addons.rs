@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! The channels of the shipped add-ons as list items (Chat Master D-286, D-288).
+//! Loaded add-ons, their names and their channels as list items (Chat Master D-286 … D-289).
 
 use std::fs;
 use std::io;
@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use std::thread;
 use std::time::Duration;
 
-use egsob_core::{LiveResolve, Store, Stream, TestItem, TestSource, addon_channels};
+use egsob_core::{LiveResolve, LoadedAddons, Store, Stream, TestItem, TestSource};
 
 /// The add-ons the image ships (Chat Master D-284).
 const SHIPPED: &str = concat!(
@@ -69,30 +69,45 @@ fn wait(resolve: &LiveResolve) -> Option<Result<Stream, String>> {
 #[test]
 fn channels_of_good_addons_become_items_without_a_store() {
     let dir = temp_dir("plain").unwrap();
-    let items = addon_channels(&dir.join("addons"), None);
+    let addons = LoadedAddons::load(&dir.join("addons"), None);
+    assert_eq!(
+        addons.names().collect::<Vec<_>>(),
+        [("test.multi", "Multi")]
+    );
+    let items = addons.channels(None);
     assert_eq!(titles(&items), ["HLS", "Scripted", "YouTube"]);
     assert_eq!(
         items[0].source,
         TestSource::Url("https://example.org/live.m3u8".to_owned())
     );
     assert_eq!(items[2].source, TestSource::YouTube("@example".to_owned()));
-    assert_eq!(addon_channels(&dir.join("none"), None), Vec::new());
+    let none = LoadedAddons::load(&dir.join("none"), None);
+    assert_eq!((none.names().count(), none.channels(None)), (0, Vec::new()));
     fs::remove_dir_all(dir).unwrap();
 }
 
 #[test]
-fn with_a_store_the_addons_are_recorded_and_stay_enabled() {
+fn with_a_store_the_addons_are_recorded_and_can_be_disabled() {
     let dir = temp_dir("store").unwrap();
     let store = Store::open_in(&dir).unwrap();
-    let first = addon_channels(&dir.join("addons"), Some(&store));
+    let addons = LoadedAddons::load(&dir.join("addons"), Some(&store));
+    assert_eq!(store.addon_enabled("test.multi").unwrap(), Some(true));
+    let first = addons.channels(Some(&store));
     assert_eq!(titles(&first), ["HLS", "Scripted", "YouTube"]);
-    assert_eq!(addon_channels(&dir.join("addons"), Some(&store)), first);
+    store.set_addon_enabled("test.multi", false).unwrap();
+    assert_eq!(addons.channels(Some(&store)), Vec::new());
+    let again = LoadedAddons::load(&dir.join("addons"), Some(&store));
+    assert_eq!(store.addon_enabled("test.multi").unwrap(), Some(false));
+    assert_eq!(again.channels(Some(&store)), Vec::new());
+    assert_eq!(again.channels(None), first);
+    store.set_addon_enabled("test.multi", true).unwrap();
+    assert_eq!(addons.channels(Some(&store)), first);
     fs::remove_dir_all(dir).unwrap();
 }
 
 #[test]
 fn the_shipped_addons_give_their_channels() {
-    let items = addon_channels(Path::new(SHIPPED), None);
+    let items = LoadedAddons::load(Path::new(SHIPPED), None).channels(None);
     let titles: Vec<_> = items.iter().map(|item| item.title.as_str()).collect();
     assert_eq!(
         titles,
@@ -106,7 +121,7 @@ fn the_shipped_addons_give_their_channels() {
 #[test]
 fn a_script_channel_resolves_when_it_plays() {
     let dir = temp_dir("script").unwrap();
-    let items = addon_channels(&dir.join("addons"), None);
+    let items = LoadedAddons::load(&dir.join("addons"), None).channels(None);
     let TestSource::Script(script) = &items[1].source else {
         panic!("not a script channel: {:?}", items[1].source);
     };

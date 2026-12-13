@@ -147,9 +147,24 @@ impl Store {
     }
 
     /// Whether the add-on `id` is enabled; `None` when the table does not know it.
-    pub(crate) fn addon_enabled(&self, id: &str) -> Result<Option<bool>, CoreError> {
+    ///
+    /// # Errors
+    ///
+    /// When the database cannot be read.
+    pub fn addon_enabled(&self, id: &str) -> Result<Option<bool>, CoreError> {
         Addons::new(&self.database)
             .enabled(id)
+            .map_err(CoreError::service)
+    }
+
+    /// Enables or disables the add-on `id` (D-289).
+    ///
+    /// # Errors
+    ///
+    /// When the database cannot be written.
+    pub fn set_addon_enabled(&self, id: &str, enabled: bool) -> Result<(), CoreError> {
+        Addons::new(&self.database)
+            .set_enabled(id, enabled)
             .map_err(CoreError::service)
     }
 
