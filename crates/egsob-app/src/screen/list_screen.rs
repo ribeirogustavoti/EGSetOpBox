@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! The list on the window: its keys, the mouse over its rows and what it shows (Chat Master
-//! D-250, D-251, D-257, D-269).
+//! The list on the window: its keys, the mouse over its rows and what it shows: the channels
+//! with their numbers and favourites (Chat Master D-250, D-251, D-257, D-269, D-305).
 
 use std::iter;
 use std::time::Instant;
 
-use egsob_core::{Action, log};
+use egsob_core::{Action, Channel, log};
 use slint::{ModelRc, SharedString, VecModel};
 
 use super::State;
@@ -56,8 +56,8 @@ pub(super) fn show_list(window: &Placeholder, state: &mut State, screen: &Screen
         log::info("list shown");
     }
     if state.shown_top != Some(top) {
-        let titles = state.autoplay.titles().chain(iter::once(SETTINGS_TITLE));
-        let titles: Vec<SharedString> = (titles.skip(top).take(ROWS))
+        let rows = (state.channels.iter().map(row)).chain(iter::once(SETTINGS_TITLE.to_owned()));
+        let titles: Vec<SharedString> = (rows.skip(top).take(ROWS))
             .map(SharedString::from)
             .collect();
         window.set_list_titles(ModelRc::new(VecModel::from(titles)));
@@ -66,3 +66,12 @@ pub(super) fn show_list(window: &Placeholder, state: &mut State, screen: &Screen
     let focus = state.list.focus() - top;
     window.set_list_focus(i32::try_from(focus).unwrap_or_default());
 }
+
+/// A channel's row: its number, name and a star for a favourite.
+fn row(channel: &Channel) -> String {
+    let star = if channel.favourite { "  ★" } else { "" };
+    format!("{}  {}{star}", channel.number, channel.name)
+}
+
+#[cfg(test)]
+mod tests;

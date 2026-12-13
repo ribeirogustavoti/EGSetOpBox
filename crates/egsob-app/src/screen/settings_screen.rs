@@ -2,7 +2,7 @@
 //! The settings screen on the window: opened from the list's last row, its actions and its
 //! rows (Chat Master D-269, D-274, D-289).
 
-use egsob_core::{Action, LoadedAddons, SecretStatus, Store, TestItem, log};
+use egsob_core::{Action, Channel, LoadedAddons, SecretStatus, Store, TestItem, channel_list, log};
 use slint::{ModelRc, SharedString, VecModel};
 
 use super::entry_screen::{EntryOutcome, EntryScreen};
@@ -85,9 +85,9 @@ impl SettingsScreen {
         false
     }
 
-    /// The channels of the enabled add-ons, as list items (D-288).
-    pub fn addon_items(&self) -> Vec<TestItem> {
-        self.addons.channels(self.store.as_ref().ok())
+    /// The channel list of the enabled add-ons and `tests`, with the favourites (D-305).
+    pub fn channels(&self, tests: &[TestItem]) -> Vec<Channel> {
+        channel_list(tests.to_vec(), &self.addons, self.store.as_ref().ok())
     }
 
     /// The mouse is over key `index` of the text-entry screen (D-251).
