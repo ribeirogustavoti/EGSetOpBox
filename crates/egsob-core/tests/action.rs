@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! The CEC key map (Chat Master D-248).
+//! The CEC key map (Chat Master D-248, D-308).
 
 use egsob_core::Action;
 
@@ -28,6 +28,14 @@ fn channels_and_numbers() {
     assert_eq!(Action::from_cec_key(0x31), Some(Action::ChannelDown));
     assert_eq!(Action::from_cec_key(0x20), Some(Action::Digit(0)));
     assert_eq!(Action::from_cec_key(0x29), Some(Action::Digit(9)));
+}
+
+#[test]
+fn the_yellow_key_marks_a_favourite() {
+    assert_eq!(Action::from_cec_key(0x74), Some(Action::Favourite));
+    for code in [0x71, 0x72, 0x73] {
+        assert_eq!(Action::from_cec_key(code), None, "code {code:#04x}");
+    }
 }
 
 #[test]
