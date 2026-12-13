@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! The settings screen on the window: opened from the list's last row, its actions and its
-//! rows (Chat Master D-269, D-274).
+//! rows (Chat Master D-269, D-274, D-289).
 
-use egsob_core::{Action, SecretStatus, Store, log};
+use egsob_core::{Action, LoadedAddons, SecretStatus, Store, log};
 use slint::{ModelRc, SharedString, VecModel};
 
 use super::entry_screen::{EntryOutcome, EntryScreen};
@@ -23,16 +23,19 @@ pub struct SettingsScreen {
     entry: Option<EntryScreen>,
     store: Result<Store, String>,
     logging: Logging,
+    addons: LoadedAddons,
 }
 
 impl SettingsScreen {
-    /// A closed screen over `store` (or why it did not open) and `logging`.
-    pub fn new(store: Result<Store, String>, logging: Logging) -> Self {
+    /// A closed screen over `store` (or why it did not open), `logging` and the loaded
+    /// `addons`.
+    pub fn new(store: Result<Store, String>, logging: Logging, addons: LoadedAddons) -> Self {
         Self {
             focus: None,
             entry: None,
             store,
             logging,
+            addons,
         }
     }
 
@@ -43,7 +46,7 @@ impl SettingsScreen {
 
     /// Opens the screen on the first category.
     pub fn open(&mut self) {
-        self.focus = Some(SettingsFocus::default());
+        self.focus = Some(SettingsFocus::new(self.addons.names().count()));
     }
 
     /// Does `action` on the open screen, or on the text-entry screen over it; Back on the
@@ -64,6 +67,11 @@ impl SettingsScreen {
                 action,
                 ..
             } => self.step_level(action == Action::Left),
+            Outcome::Row {
+                category: Category::Addons,
+                row,
+                ..
+            } => self.toggle_addon(row),
             Outcome::Row {
                 category,
                 row,
@@ -155,6 +163,21 @@ impl SettingsScreen {
         log::warn(&format!("log level {}", level.name()));
     }
 
+    /// Enables add-on `row` when it is disabled, else disables it, and writes `add-on <id>
+    /// enabled|disabled` (D-289); with a database only.
+    fn toggle_addon(&self, row: usize) {
+        let (Some((id, _)), Ok(store)) = (self.addons.names().nth(row), &self.store) else {
+            return;
+        };
+        // Enabled unless the table says disabled, as for the list (D-288).
+        let enabled = matches!(store.addon_enabled(id), Ok(Some(false)));
+        match store.set_addon_enabled(id, enabled) {
+            Ok(()) if enabled => log::info(&format!("add-on {id} enabled")),
+            Ok(()) => log::info(&format!("add-on {id} disabled")),
+            Err(error) => log::warn(&format!("add-on {id}: {error}")),
+        }
+    }
+
     /// The mouse is over category `index` (D-251).
     pub fn hover_category(&mut self, index: i32) {
         if let (Some(focus), Ok(index)) = (&mut self.focus, usize::try_from(index)) {
@@ -186,9 +209,13 @@ impl SettingsScreen {
             .map(|category| category.name().into())
             .collect();
         let category = focus.category();
-        let rows: Vec<SettingsRow> = (category.labels().iter().enumerate())
+        let labels: Vec<&str> = match category {
+            Category::Addons => self.addons.names().map(|(_, name)| name).collect(),
+            category => category.labels().to_vec(),
+        };
+        let rows: Vec<SettingsRow> = (labels.into_iter().enumerate())
             .map(|(row, label)| SettingsRow {
-                label: (*label).into(),
+                label: label.into(),
                 value: self.value(window, category, row).into(),
             })
             .collect();
@@ -203,6 +230,7 @@ impl SettingsScreen {
     fn value(&self, window: &Placeholder, category: Category, row: usize) -> String {
         match (category, row) {
             (Category::Logging, _) => self.logging.level().name().to_owned(),
+            (Category::Addons, row) => self.addon_value(row),
             (Category::About, 0) => {
                 format!("{} ({})", env!("CARGO_PKG_VERSION"), env!("EGSOB_GIT_HASH"))
             }
@@ -219,6 +247,22 @@ impl SettingsScreen {
             (category, row) => category
                 .secret(row)
                 .map_or_else(String::new, |name| self.secret_value(name)),
+        }
+    }
+
+    /// An add-on's row value (D-289): `enabled` or `disabled`; `unavailable` without a
+    /// database, where every add-on is enabled.
+    fn addon_value(&self, row: usize) -> String {
+        let (Some((id, _)), Ok(store)) = (self.addons.names().nth(row), &self.store) else {
+            return "unavailable".to_owned();
+        };
+        match store.addon_enabled(id) {
+            Ok(Some(false)) => "disabled".to_owned(),
+            Ok(_) => "enabled".to_owned(),
+            Err(error) => {
+                log::warn(&format!("add-on {id}: {error}"));
+                "unreadable".to_owned()
+            }
         }
     }
 

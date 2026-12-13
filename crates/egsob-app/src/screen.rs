@@ -65,12 +65,8 @@ pub fn start(
     logging: Logging,
 ) -> Timer {
     let timer = Timer::default();
-    let items = match load_test_media(Path::new(TEST_MEDIA_PATH)) {
-        Ok(mut items) => {
-            let addons = LoadedAddons::load(Path::new(ADDONS_DIR), store.as_ref().ok());
-            items.extend(addons.channels(store.as_ref().ok()));
-            items
-        }
+    let mut items = match load_test_media(Path::new(TEST_MEDIA_PATH)) {
+        Ok(items) => items,
         Err(error) => {
             log::error(&format!("test list {TEST_MEDIA_PATH}: {error}"));
             let reason = error.to_string();
@@ -84,6 +80,8 @@ pub fn start(
             return timer;
         }
     };
+    let addons = LoadedAddons::load(Path::new(ADDONS_DIR), store.as_ref().ok());
+    items.extend(addons.channels(store.as_ref().ok()));
     let Some(autoplay) = AutoPlay::new(items, Instant::now()) else {
         return timer;
     };
@@ -91,7 +89,7 @@ pub fn start(
     let state = Rc::new(RefCell::new(State {
         autoplay,
         list,
-        settings: SettingsScreen::new(store, logging),
+        settings: SettingsScreen::new(store, logging, addons),
         shown_top: None,
         pointer: Pointer::default(),
         loader: Loader::default(),
