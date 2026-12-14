@@ -346,6 +346,9 @@ Act as a senior software engineer experienced in embedded Linux, TV/set-top-box 
 | D-313 | Smoke checks (M5) | `vm/smoke.sh`: `check_journal channels "egsob: channels ready (<n>)"` (wave 1: 9 — five add-on channels and four test items) and `check_journal guide "egsob: guide ready ("` (wave 2). The add-ons check becomes `add-ons ready (5)` and the first channel, which Select plays, is `Euronews em Português`. |
 | D-314 | M5 waves | Each issue after the previous one merges, created at once per wave after the samples were built and tested in a dry run (D-127); waves 2 and 3 drafted after the previous wave merges. **Wave 1 — channels and zapping:** M5-01…M5-14 (§8); Pi check: the Bravia's number, yellow and guide keys over CEC. **Wave 2 — DRM and guide:** DRM detection, `epg_id`, the grabber workflow and `epg/channels.xml`, download, parse and store, now on the rows, the grid, smoke check. **Wave 3 — RTBF** (D-312), then version 0.6.0 and the exit run. |
 | D-315 | M5 wave 1 details | Core: **`Channel`** (number, name, group, favourite, add-on, source), **`channel_list(tests, addons, store)`** and `TEST_GROUP`; `Store::set_favourite`. Data: **`Channels`** (`sync`, `favourite`, `set_favourite`) over `ChannelEntry`; the stored source is `url:<url>`, `youtube:<handle>` or `resolve:<function>`. App: the list code moves to `screen/list_screen.rs` first (M5-05, Code Master file limit); `screen/groups.rs` (the group shown) and `screen/digits.rs` (the number typed); `Action::Favourite`; keyboard digits through a `digit(int)` callback; window properties `list-heading` and `zap-text`. The M4 test add-ons become version 1.1.0. |
+| D-316 | M5 wave 1 VM result | Run on 2026-12-14 with the image of **`00dd30a`** (merge of PR #418): `vm/smoke.sh` gave **`Failures: 0`** with `PASS addons` (5), `PASS channels` (9) and `egsob: playing: Euronews em Português`; the engineer reported the list, favourite and zapping checks of M5-14 passing on the VM. The Pi check of the Bravia's number, yellow and Guide keys over CEC (D-314) is still to be run. |
+| D-317 | M5 wave 2 details | Within D-309…D-311. **DRM**: `egsob-resolver` gets `Manifest` (`of`), `hls_has_drm`, `hls_first_variant`, `dash_has_drm` and `has_drm`; core's `LiveResolve::start_url` runs the check on its own thread for a URL source (`LiveResolve::checks`) and after a script gives a URL, with `DRM_REASON`; a failed check writes `egsob: warning: DRM check: <error>` and plays; the app's loader keeps the item's title for the `<title>: DRM-protected` line. Streams from yt-dlp are not checked. A test add-on **`test.drm`** (number **803**, group `Test`, `Sintel with Widevine (DRM test)`, the Shaka demo `sintel-widevine/dash.mpd`) shows the DRM error. **Guide sources**, the engineer's choice (2026-12-14): Euronews em Português from **`meo.pt`** (`EURN`; real titles, in English: the English Euronews schedule) and Jovem Pan News from **`i.mjh.nz`** (`PlutoTV/br#6317ba014d4d040007227f72`; one generic programme an hour); their ids **`EuronewsPortuguese.fr@SD`** and **`JovemPanNews.br@SD`** are the manifests' `epg_id`. iptv-org/epg is pinned at **`954422f`**; the workflow runs daily at 03:30 UTC; the release `epg` is a pre-release made by the first run, which Claude starts by hand once its item merges (engineer's choice). **Crates**: `egsob-epg` gets `quick-xml` 0.42 (MIT) and `flate2` 1.1 (MIT/Apache-2.0) with `ureq` 3: `parse_guide`, `parse_time`, `read_guide_gz` (at most 200 MiB once uncompressed) and `download_guide`; `egsob-data` gets `Guide` (`replace`, `between`) over the schema 1 `epg_programmes` table (no new migration); core gets `GuideUpdates`, `update_guide`, `LoadedAddons::guide_channels` (every loaded add-on, enabled or not), `Store::programmes` and `Programme`; without a database no guide is downloaded. **App**: the rows' programme now on is read again each minute and when a new guide is stored; the grid (`screen/guide_grid.rs`, `ui/guide.slint`) shows `No guide for this channel` for a row without programmes, closes when the list is left, and the mouse does not move the list under it; `Action::Guide` (CEC 0x53, G). **Smoke**: `add-ons ready (6)`, `channels ready (10)`, `guide ready (`. |
+| D-318 | M5 wave 2 | **M5-15 → M5-16 → … → M5-30**, each after the previous one merges, created at once after the samples were built and tested in a dry run (D-127), implemented by subagents and merged on green CI; after M5-19 merges Claude starts the `epg` workflow and checks the release before M5-20 starts. The grid's component (M5-28) comes before its logic (M5-29), and the rows' programme (M5-25) before the updates (M5-26), because of the Code Master file limit. |
  
 ---
  
@@ -425,6 +428,7 @@ name = "Euronews (EN)"
 youtube = "@euronews"           # exactly one of: url | youtube | resolve
 number = 101                    # optional, for Live TV (M5)
 group = "News"                  # optional, for Live TV (M5)
+epg_id = "EuronewsPortuguese.fr@SD"   # optional, the channel's id in the guide feed (D-310)
  
 [script]                        # required when a channel uses resolve (M4 wave 2)
 entry = "main.rhai"
@@ -812,7 +816,7 @@ Wave 1: M4-01…M4-07 (D-292). Wave 2: M4-08…M4-14 (D-295). Wave 3: M4-15…M4
 
 ### M5 — Live TV
 
-Exit criteria: D-303. No due date. Decisions: D-301…D-315. Items are listed **in implementation order**.
+Exit criteria: D-303. No due date. Decisions: D-301…D-318. Items are listed **in implementation order**.
 
 | ID | Title | Epic | Deps |
 |---|---|---|---|
@@ -830,20 +834,30 @@ Exit criteria: D-303. No due date. Decisions: D-301…D-315. Items are listed **
 | M5-12 | `Image — test add-ons numbered 801 and 802` (D-304) | E5.2 | 11 |
 | M5-13 | `Image — Euronews, Jovem Pan News and Revista Oeste add-ons` (D-304) | E5.2 | 12 |
 | M5-14 | `VM — smoke check for the channels` (D-313) | E5.3 | 13 |
+| M5-15 | `Docs — record M5 wave 2 details` (D-316…D-318) | E5.0 | 14 |
+| M5-16 | `Resolver — DRM detection in HLS and DASH manifests` (D-309, D-317) | E5.1 | 15 |
+| M5-17 | `Core — manifests are checked for DRM before they play` (D-309, D-317) | E5.1 | 16 |
+| M5-18 | `Addons — epg_id in a channel's manifest` (D-310) | E5.4 | 17 |
+| M5-19 | `EPG — grabber workflow publishing guide.xml.gz` (D-310, D-317) | E5.4 | 18 |
+| M5-20 | `Image — test.drm add-on` (D-309, D-317) | E5.1 | 19 |
+| M5-21 | `EPG — read XMLTV guides` (D-311, D-317) | E5.4 | 20 |
+| M5-22 | `EPG — download the gzip guide` (D-311, D-317) | E5.4 | 21 |
+| M5-23 | `Data — the programme guide table` (D-311, D-317) | E5.4 | 22 |
+| M5-24 | `Core — guide updates at start and every 24 h` (D-311, D-317) | E5.4 | 23 |
+| M5-25 | `UI — the programme now on, on the list rows` (D-311) | E5.4 | 24 |
+| M5-26 | `App — start the guide updates` (D-311, D-317) | E5.4 | 25 |
+| M5-27 | `Core — the Guide key on CEC and the keyboard` (D-311) | E5.4 | 26 |
+| M5-28 | `UI — the guide grid` (D-311) | E5.4 | 27 |
+| M5-29 | `App — the guide grid opens with the Guide key` (D-311, D-317) | E5.4 | 28 |
+| M5-30 | `VM — smoke check for the guide` (D-313, D-317) | E5.4 | 29 |
 
-Wave 2 and wave 3 titles, numbered when drafted (D-314):
-- **E5.1 Resolvers** (managed yt-dlp and the YouTube resolver moved to M1, D-167, D-168)
-  - `Resolver — HLS/DASH passthrough with DRM detection` (D-309)
+Wave 3 titles, numbered when drafted (D-314):
 - **E5.2 Channel add-ons**
   - `Addon — RTBF channel` (D-312)
-- **E5.4 EPG**
-  - `EPG — grabber workflow publishing guide.xml.gz` (D-310)
-  - `EPG — guide data import and storage` (D-311)
-  - `LiveTV — now on the rows and the guide grid` (D-311)
 
 Epics: E5.0 Setup · E5.1 Resolvers · E5.2 Channel add-ons · E5.3 Channel list & zapping · E5.4 EPG.
 
-Wave 1: M5-01…M5-14 (D-314). Pi check after wave 1 (engineer): the Bravia's number, yellow and guide keys over CEC. Release step (engineer, not an issue): the M5 exit run on tag `v0.6.0` (D-303), after wave 3.
+Wave 1: M5-01…M5-14 (D-314). Wave 2: M5-15…M5-30 (D-318). Pi check after wave 1 (engineer): the Bravia's number, yellow and guide keys over CEC. Release step (engineer, not an issue): the M5 exit run on tag `v0.6.0` (D-303), after wave 3.
 
 ### M6 — VOD catalog
 - **E6.1 Metadata**
@@ -951,3 +965,4 @@ when the session ends.
 - **v42 (2026-12-13):** M4 wave 3 planning after wave 2 merged. Added D-296 (wave 2 VM result), D-297 (wave 3 details: `LoadedAddons`, the toggle, the list update) and D-298 (M4 wave 3 order). §8 M4: M4-15…M4-19 replace the wave 3 titles.
 - **v43 (2026-12-13):** Added D-299 (M4 wave 3 VM result) and D-300 (version 0.5.0 in the workspace and the image before the M4 exit tag; README status). D-76 points to D-300. §8 M4: added M4-20.
 - **v44 (2026-12-13):** M5 planning after the M4 exit. Added D-301 (M4 exit result) and D-302…D-315 (M5 milestone and exit on `v0.6.0`; the three news add-ons and the test add-ons' numbers; the channel list, its table, zapping and favourites; DRM detection; the guide feed and the guide on the box; RTBF in wave 3; smoke checks; M5 waves; wave 1 details). D-47 points to D-310, D-50 to D-312. §8 M5: M5-01…M5-14 and the wave 2 and 3 titles.
+- **v45 (2026-12-14):** M5 wave 2 planning after wave 1 merged. Added D-316 (wave 1 VM result), D-317 (wave 2 details: DRM check, the `test.drm` add-on, the guide sources, the new crates' functions, the app's guide and grid, smoke counts) and D-318 (M5 wave 2 order). §4.3: `epg_id`. §8 M5: M5-15…M5-30 replace the wave 2 titles.
