@@ -1132,7 +1132,9 @@ dependencies = [
 name = "egsob-epg"
 version = "0.5.0"
 dependencies = [
+ "flate2",
  "quick-xml",
+ "ureq",
 ]
 
 [[package]]
