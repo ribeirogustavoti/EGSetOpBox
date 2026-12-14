@@ -22,6 +22,7 @@ use crate::osd::Osd;
 use crate::ui::Placeholder;
 
 mod callbacks;
+mod details;
 mod digits;
 mod entry_screen;
 mod groups;
