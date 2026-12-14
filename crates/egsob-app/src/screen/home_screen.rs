@@ -7,13 +7,13 @@
 
 use std::rc::Rc;
 
-use egsob_core::{Action, CatalogQueries, HomeFeed, MediaKind, Poster, log};
+use egsob_core::{Action, CatalogQueries, HomeFeed, MediaKind, Poster, Query, log};
 use slint::{Model, ModelRc, SharedString, VecModel};
 
 use super::State;
 use super::details::{DetailsState, Outcome};
 use super::entry_screen::EntryScreen;
-use super::home::{Entry, Grid, HomeFocus, MENU, Picked};
+use super::home::{Entry, Grid, HomeFocus, MENU, Page, Picked};
 use super::home_rows::{Images, details_view, index};
 use crate::autoplay::Screen;
 use crate::ui::{DetailsView, HomeRow, HomeView, Placeholder};
@@ -36,8 +36,8 @@ pub(super) struct HomeScreen {
     open: bool,
     feed: HomeFeed,
     queries: CatalogQueries,
-    /// The Movies or Series grid shown instead of Home's rows, and its message.
-    grid: Option<(Grid, &'static str)>,
+    /// The grid or search results shown instead of Home's rows, and its message.
+    page: Option<(Page, &'static str)>,
     /// The focus goes to the rows once they come.
     to_rows: bool,
     no_key: bool,
@@ -65,7 +65,7 @@ impl HomeScreen {
             open: true,
             feed,
             queries,
-            grid: None,
+            page: None,
             to_rows: false,
             no_key: false,
             feed_rows: Vec::new(),
@@ -113,7 +113,7 @@ pub(super) fn act(state: &mut State, action: Action) {
         Action::Left => home.focus.side(-1),
         Action::Right => home.focus.side(1),
         Action::Ok => ok(state),
-        Action::Back if home.grid.take().is_some() => {
+        Action::Back if home.page.take().is_some() => {
             home.focus.focus_menu(Entry::Home);
             home.favourites.1 = -1;
         }
@@ -121,7 +121,9 @@ pub(super) fn act(state: &mut State, action: Action) {
     }
     let home = &mut state.home;
     let (line, _, _) = home.focus.position();
-    if let Some(query) = (home.grid.as_mut()).and_then(|(grid, _)| grid.next(line)) {
+    if let Some((Page::Grid(grid), _)) = &mut home.page
+        && let Some(query) = grid.next(line)
+    {
         home.queries.ask(query);
     }
 }
@@ -131,7 +133,7 @@ fn ok(state: &mut State) {
     let home = &mut state.home;
     match home.focus.ok() {
         Picked::Entry(Entry::Home) => {
-            if home.grid.take().is_some() {
+            if home.page.take().is_some() {
                 home.favourites.1 = -1;
             }
             home.focus.focus_rows();
@@ -140,7 +142,9 @@ fn ok(state: &mut State) {
         Picked::Entry(Entry::Settings) => state.settings.open(),
         Picked::Entry(Entry::Movies) => open_grid(home, MediaKind::Movie),
         Picked::Entry(Entry::Series) => open_grid(home, MediaKind::Series),
-        Picked::Entry(Entry::Search) => {}
+        Picked::Entry(Entry::Search) => {
+            home.entry = Some(EntryScreen::new("search", "Search", false));
+        }
         Picked::Poster { row, column } => {
             if let Some(poster) = poster(home, row, column) {
                 let (details, query) = DetailsState::new(&poster);
@@ -148,7 +152,7 @@ fn ok(state: &mut State) {
                 home.details = Some(details);
                 return;
             }
-            let favourite = (home.grid.is_none() && row == home.feed_rows.len())
+            let favourite = (home.page.is_none() && row == home.feed_rows.len())
                 .then(|| home.favourites.0.get(column).copied())
                 .flatten();
             if let Some(index) = favourite {
@@ -158,11 +162,11 @@ fn ok(state: &mut State) {
     }
 }
 
-/// The title at `column` of row `row`: on the grid, or on a feed row; `None` on the
-/// favourite channels.
+/// The title at `column` of row `row`: on the grid or search results, or on a feed row;
+/// `None` on the favourite channels.
 fn poster(home: &HomeScreen, row: usize, column: usize) -> Option<Poster> {
-    match &home.grid {
-        Some((grid, _)) => grid.lines().get(row)?.get(column).cloned(),
+    match &home.page {
+        Some((page, _)) => page.rows().get(row)?.1.get(column).cloned(),
         None => home.feed_posters.get(row)?.get(column).cloned(),
     }
 }
@@ -170,8 +174,13 @@ fn poster(home: &HomeScreen, row: usize, column: usize) -> Option<Poster> {
 /// Shows the grid of `kind`, asking its first page.
 fn open_grid(home: &mut HomeScreen, kind: MediaKind) {
     let (grid, query) = Grid::new(kind);
+    show_page(home, Page::Grid(grid), query);
+}
+
+/// Shows `page` in place of Home's rows, asking `query` for it.
+fn show_page(home: &mut HomeScreen, page: Page, query: Query) {
     home.queries.ask(query);
-    home.grid = Some((grid, ""));
+    home.page = Some((page, ""));
     home.favourites.1 = -1;
 }
 
@@ -219,7 +228,7 @@ pub(super) fn show(window: &Placeholder, state: &mut State, screen: &Screen) {
         top: index(top),
         row: index(row),
         column: index(column),
-        message: match &home.grid {
+        message: match &home.page {
             Some((_, message)) => message,
             None if home.no_key => NO_KEY,
             None => "",
