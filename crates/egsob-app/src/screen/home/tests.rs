@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! Home's focus: the menu, the rows and their scroll.
 
-use super::{Entry, HomeFocus, Picked};
+use egsob_core::{MediaKind, Poster, Query};
+
+use super::{Entry, Grid, HomeFocus, Picked};
 
 fn home(lengths: &[usize]) -> HomeFocus {
     let mut home = HomeFocus::default();
@@ -87,4 +89,53 @@ fn rows_that_grow_keep_the_focus() {
     assert_eq!(home.position(), (3, 0, 2));
     home.set_rows(vec![6, 6]);
     assert_eq!(home.position(), (0, 0, 0));
+}
+
+#[test]
+fn back_focuses_a_menu_entry() {
+    let mut home = home(&[3]);
+    home.focus_menu(Entry::Series);
+    assert_eq!(home.menu(), (3, true));
+    assert_eq!(home.ok(), Picked::Entry(Entry::Series));
+}
+
+fn posters(count: u64) -> Vec<Poster> {
+    (0..count)
+        .map(|id| Poster {
+            kind: MediaKind::Movie,
+            tmdb_id: id,
+            title: format!("Movie {id}"),
+            poster_url: None,
+            image: None,
+        })
+        .collect()
+}
+
+#[test]
+fn a_grid_asks_the_next_page_on_its_last_line() {
+    let (mut grid, first) = Grid::new(MediaKind::Movie);
+    assert_eq!(
+        first,
+        Query::Popular {
+            kind: MediaKind::Movie,
+            page: 1
+        }
+    );
+    assert_eq!(grid.next(0), None);
+    assert!(grid.take(1, 2, posters(20)));
+    let lengths: Vec<usize> = grid.lines().iter().map(Vec::len).collect();
+    assert_eq!(lengths, [6, 6, 6, 2]);
+    assert_eq!(grid.next(2), None);
+    assert_eq!(
+        grid.next(3),
+        Some(Query::Popular {
+            kind: MediaKind::Movie,
+            page: 2
+        })
+    );
+    assert_eq!(grid.next(3), None, "page 2 is still coming");
+    assert!(!grid.take(2, 2, posters(20)));
+    assert_eq!(grid.lines().len(), 7);
+    assert_eq!(grid.next(6), None, "no page 3");
+    assert_eq!(grid.kind(), MediaKind::Movie);
 }

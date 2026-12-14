@@ -9,8 +9,8 @@ use std::rc::Rc;
 use std::time::{Duration, Instant};
 
 use egsob_core::{
-    ADDONS_DIR, Action, Channel, HomeFeed, LoadedAddons, Playback, PlaybackEvent, Remote,
-    RemoteEvent, Store, TEST_MEDIA_PATH, TestItem, load_test_media, log,
+    ADDONS_DIR, Action, CatalogQueries, Channel, HomeFeed, LoadedAddons, Playback, PlaybackEvent,
+    Remote, RemoteEvent, Store, TEST_MEDIA_PATH, TestItem, load_test_media, log,
 };
 use slint::{ComponentHandle, Timer, TimerMode, Weak};
 
@@ -106,7 +106,10 @@ pub fn start(
     };
     let addons = LoadedAddons::load(Path::new(ADDONS_DIR), store.as_ref().ok());
     let guide = GuideView::start(&addons, store.is_ok());
-    let home = HomeScreen::new(HomeFeed::start(store.as_ref().ok()));
+    let home = HomeScreen::new(
+        HomeFeed::start(store.as_ref().ok()),
+        CatalogQueries::start(store.as_ref().ok()),
+    );
     let settings = SettingsScreen::new(store, logging, addons);
     let channels = settings.channels(&tests);
     let Some(autoplay) = AutoPlay::new(relist::items(&channels), Instant::now()) else {

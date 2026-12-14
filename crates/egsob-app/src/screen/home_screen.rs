@@ -1,15 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! Home on the window (Chat Master D-327): the rows from the home feed and the favourite
-//! channels, the keys, and what it shows. Writes `home shown (<rows> rows)` each time Home
-//! appears and each time its number of rows changes while it shows.
+//! Home on the window (Chat Master D-327, D-342): the rows from the home feed and the
+//! favourite channels, or the Movies or Series grid; the keys, and what it shows. Writes
+//! `home shown (<rows> rows)` each time Home appears and each time its number of rows
+//! changes while it shows.
 
 use std::rc::Rc;
 
-use egsob_core::{Action, HomeFeed, HomeRows, log};
+use egsob_core::{Action, Answer, CatalogQueries, HomeFeed, HomeRows, MediaKind, log};
 use slint::{Model, ModelRc, SharedString, VecModel};
 
 use super::State;
-use super::home::{Entry, HomeFocus, MENU, Picked};
+use super::home::{Entry, Grid, HomeFocus, MENU, Picked};
 use super::home_rows::{Images, favourites_row, poster_row};
 use super::list_screen::unix_now;
 use crate::autoplay::Screen;
@@ -18,14 +19,23 @@ use crate::ui::{HomeRow, HomeView, Placeholder};
 /// Shown on Home without a TMDB API key (D-327).
 pub(super) const NO_KEY: &str = "Add a TMDB API key in Settings";
 
+/// Shown on a grid when TMDB did not answer (D-342).
+const FAILED: &str = "Could not load from TMDB";
+
 /// Home's state: open or not, its feed, its rows as the window shows them and its focus.
 pub(super) struct HomeScreen {
     open: bool,
     feed: HomeFeed,
+    queries: CatalogQueries,
+    /// The Movies or Series grid shown instead of Home's rows, and its message.
+    grid: Option<(Grid, &'static str)>,
+    /// The focus goes to the rows once they come.
+    to_rows: bool,
     no_key: bool,
     /// The rows from the feed, with their posters loaded.
     feed_rows: Vec<HomeRow>,
-    /// The favourite channels, by index, and the minute their tiles were made.
+    /// The favourite channels, by index, and the minute the rows were made (-1: make them
+    /// again).
     favourites: (Vec<usize>, i64),
     model: Rc<VecModel<HomeRow>>,
     focus: HomeFocus,
@@ -35,11 +45,14 @@ pub(super) struct HomeScreen {
 }
 
 impl HomeScreen {
-    /// Home, open, its rows coming from `feed`.
-    pub(super) fn new(feed: HomeFeed) -> Self {
+    /// Home, open, its rows coming from `feed` and its grids from `queries`.
+    pub(super) fn new(feed: HomeFeed, queries: CatalogQueries) -> Self {
         Self {
             open: true,
             feed,
+            queries,
+            grid: None,
+            to_rows: false,
             no_key: false,
             feed_rows: Vec::new(),
             favourites: (Vec::new(), -1),
@@ -61,37 +74,69 @@ impl HomeScreen {
     }
 }
 
-/// What an action does on Home (D-327): the arrows move the focus, OK picks the focused
-/// entry or poster; Back and the other keys do nothing.
+/// What an action does on Home (D-327, D-342): the arrows move the focus (a grid asks its
+/// next page on its last line), OK picks the focused entry or poster, Back on a grid returns
+/// to Home; the other keys do nothing.
 pub(super) fn act(state: &mut State, action: Action) {
-    let focus = &mut state.home.focus;
+    let home = &mut state.home;
     match action {
-        Action::Up => focus.down(-1),
-        Action::Down => focus.down(1),
-        Action::Left => focus.side(-1),
-        Action::Right => focus.side(1),
-        Action::Ok => match focus.ok() {
-            Picked::Entry(Entry::Home) => focus.focus_rows(),
-            Picked::Entry(Entry::LiveTv) => state.home.open = false,
-            Picked::Entry(Entry::Settings) => state.settings.open(),
-            Picked::Entry(Entry::Movies | Entry::Series | Entry::Search) => {}
-            Picked::Poster { row, column } => {
-                let favourite = (row == state.home.feed_rows.len())
-                    .then(|| state.home.favourites.0.get(column).copied())
-                    .flatten();
-                if let Some(index) = favourite {
-                    state.autoplay.play(index);
-                }
-            }
-        },
+        Action::Up => home.focus.down(-1),
+        Action::Down => home.focus.down(1),
+        Action::Left => home.focus.side(-1),
+        Action::Right => home.focus.side(1),
+        Action::Ok => ok(state),
+        Action::Back if home.grid.take().is_some() => {
+            home.focus.focus_menu(Entry::Home);
+            home.favourites.1 = -1;
+        }
         _ => {}
     }
+    let home = &mut state.home;
+    let (line, _, _) = home.focus.position();
+    if let Some(query) = (home.grid.as_mut()).and_then(|(grid, _)| grid.next(line)) {
+        home.queries.ask(query);
+    }
+}
+
+/// What OK does on the focused menu entry or poster.
+fn ok(state: &mut State) {
+    let home = &mut state.home;
+    match home.focus.ok() {
+        Picked::Entry(Entry::Home) => {
+            if home.grid.take().is_some() {
+                home.favourites.1 = -1;
+            }
+            home.focus.focus_rows();
+        }
+        Picked::Entry(Entry::LiveTv) => home.open = false,
+        Picked::Entry(Entry::Settings) => state.settings.open(),
+        Picked::Entry(Entry::Movies) => open_grid(home, MediaKind::Movie),
+        Picked::Entry(Entry::Series) => open_grid(home, MediaKind::Series),
+        Picked::Entry(Entry::Search) => {}
+        Picked::Poster { row, column } => {
+            let favourite = (home.grid.is_none() && row == home.feed_rows.len())
+                .then(|| home.favourites.0.get(column).copied())
+                .flatten();
+            if let Some(index) = favourite {
+                state.autoplay.play(index);
+            }
+        }
+    }
+}
+
+/// Shows the grid of `kind`, asking its first page.
+fn open_grid(home: &mut HomeScreen, kind: MediaKind) {
+    let (grid, query) = Grid::new(kind);
+    home.queries.ask(query);
+    home.grid = Some((grid, ""));
+    home.favourites.1 = -1;
 }
 
 /// Shows Home when it is open on the list screen and the settings are closed, with the
 /// rows the feed sent and the favourite channels.
 pub(super) fn show(window: &Placeholder, state: &mut State, screen: &Screen) {
     take_feed(state);
+    take_answers(&mut state.home);
     let visible = *screen == Screen::List && state.home.open && !state.settings.is_open();
     if !visible {
         state.home.logged = None;
@@ -100,8 +145,9 @@ pub(super) fn show(window: &Placeholder, state: &mut State, screen: &Screen) {
     }
     if state.home.logged.is_none() && state.home.no_key {
         state.home.feed = HomeFeed::start(state.settings.store());
+        state.home.queries = CatalogQueries::start(state.settings.store());
     }
-    favourites(state);
+    rows(state);
     let home = &mut state.home;
     let rows = home.model.row_count();
     if home.logged != Some(rows) {
@@ -129,7 +175,12 @@ pub(super) fn show(window: &Placeholder, state: &mut State, screen: &Screen) {
         top: index(top),
         row: index(row),
         column: index(column),
-        message: if home.no_key { NO_KEY } else { "" }.into(),
+        message: match &home.grid {
+            Some((_, message)) => message,
+            None if home.no_key => NO_KEY,
+            None => "",
+        }
+        .into(),
     });
 }
 
@@ -149,25 +200,57 @@ fn take_feed(state: &mut State) {
     home.favourites.1 = -1;
 }
 
-/// Makes the rows again when the favourite channels, the feed's rows or the minute changed:
-/// the feed's rows, then the favourite channels with the programme now on.
-fn favourites(state: &mut State) {
+/// Takes the catalog's answers: the grid's pages, or why it has none.
+fn take_answers(home: &mut HomeScreen) {
+    while let Some(answer) = home.queries.take() {
+        let Some((grid, message)) = &mut home.grid else {
+            continue;
+        };
+        match answer {
+            Answer::Page {
+                kind,
+                page,
+                total_pages,
+                posters,
+            } if kind == grid.kind() => {
+                home.to_rows |= grid.take(page, total_pages, posters);
+                home.favourites.1 = -1;
+            }
+            Answer::NoKey => *message = NO_KEY,
+            Answer::Failed(_) => *message = FAILED,
+            _ => {}
+        }
+    }
+}
+
+/// Makes the rows again when they changed: the grid's lines, or the feed's rows then the
+/// favourite channels with the programme now on (also each minute).
+fn rows(state: &mut State) {
     let channels: Vec<usize> = (state.channels.iter().enumerate())
         .filter(|(_, channel)| channel.favourite)
         .map(|(index, _)| index)
         .collect();
     let now = unix_now();
-    if state.home.favourites == (channels.clone(), now / 60) {
+    let key = (channels, now / 60);
+    let home = &state.home;
+    if home.favourites == key {
         return;
     }
-    let tiles = favourites_row(&state.channels, &channels, state.settings.store(), now);
+    let tiles = favourites_row(&state.channels, &key.0, state.settings.store(), now);
     let home = &mut state.home;
-    let mut rows = home.feed_rows.clone();
-    rows.extend(tiles);
+    let rows: Vec<HomeRow> = match &home.grid {
+        Some((grid, _)) => (grid.lines().iter())
+            .filter_map(|line| poster_row("", line, &mut home.images))
+            .collect(),
+        None => home.feed_rows.iter().cloned().chain(tiles).collect(),
+    };
     home.focus
         .set_rows(rows.iter().map(|row| row.posters.row_count()).collect());
+    if std::mem::take(&mut home.to_rows) {
+        home.focus.focus_rows();
+    }
     home.model.set_vec(rows);
-    home.favourites = (channels, now / 60);
+    home.favourites = key;
 }
 
 /// `value` for the window.

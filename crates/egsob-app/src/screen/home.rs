@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! Home's focus (Chat Master D-327): the menu on the left and the poster rows on the right,
-//! two rows and six posters on screen. Pure state, tested without a window.
+//! Home's focus (Chat Master D-327, D-342): the menu on the left and the poster rows on the
+//! right, two rows and six posters on screen, and the Movies and Series grids' pages. Pure
+//! state, tested without a window.
+
+use egsob_core::{MediaKind, Poster, Query};
 
 /// Posters on screen in a row.
 pub const POSTERS: usize = 6;
@@ -95,6 +98,12 @@ impl HomeFocus {
         self.in_menu = self.in_menu || self.lengths.is_empty();
     }
 
+    /// The menu entry `entry` is focused, in the menu (Back to Home, D-342).
+    pub fn focus_menu(&mut self, entry: Entry) {
+        self.menu = MENU.iter().position(|shown| *shown == entry).unwrap_or(0);
+        self.in_menu = true;
+    }
+
     /// Down (`by` +1) or Up (−1): to the next menu entry, or the next row, scrolling the
     /// rows two on screen.
     pub fn down(&mut self, by: isize) {
@@ -165,6 +174,72 @@ impl HomeFocus {
     #[must_use]
     pub fn first(&self, row: usize) -> usize {
         self.firsts.get(row).copied().unwrap_or(0)
+    }
+}
+
+/// A grid of TMDB's popular movies or series (D-342): six posters a line, the next page
+/// asked when the focus reaches the last line.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Grid {
+    kind: MediaKind,
+    pages: Vec<Vec<Poster>>,
+    total: u32,
+    asked: u32,
+}
+
+impl Grid {
+    /// A grid of `kind`, and the query for its first page.
+    pub fn new(kind: MediaKind) -> (Self, Query) {
+        let grid = Self {
+            kind,
+            pages: Vec::new(),
+            total: 1,
+            asked: 1,
+        };
+        (grid, Query::Popular { kind, page: 1 })
+    }
+
+    /// Movies or series.
+    pub fn kind(&self) -> MediaKind {
+        self.kind
+    }
+
+    /// Takes page `page` (from 1) of `total` pages; true when it is the first to come.
+    pub fn take(&mut self, page: u32, total: u32, posters: Vec<Poster>) -> bool {
+        let first = self.pages.is_empty();
+        let at = usize::try_from(page.max(1) - 1).unwrap_or_default();
+        if self.pages.len() <= at {
+            self.pages.resize(at + 1, Vec::new());
+        }
+        self.pages[at] = posters;
+        self.total = total;
+        first
+    }
+
+    /// The posters, six a line.
+    pub fn lines(&self) -> Vec<Vec<Poster>> {
+        let all: Vec<Poster> = self.pages.iter().flatten().cloned().collect();
+        all.chunks(POSTERS).map(<[Poster]>::to_vec).collect()
+    }
+
+    /// The query for the next page when the focus is on line `line`: on the last line,
+    /// once every page asked has come, while there are more.
+    pub fn next(&mut self, line: usize) -> Option<Query> {
+        let lines = self
+            .pages
+            .iter()
+            .map(Vec::len)
+            .sum::<usize>()
+            .div_ceil(POSTERS);
+        let loaded = u32::try_from(self.pages.len()).unwrap_or(u32::MAX);
+        if line + 1 < lines || loaded < self.asked || self.asked >= self.total {
+            return None;
+        }
+        self.asked += 1;
+        Some(Query::Popular {
+            kind: self.kind,
+            page: self.asked,
+        })
     }
 }
 
