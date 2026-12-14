@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! Keyboard keys as actions, and what an action does on the video (Chat Master D-248, D-308).
+//! Keyboard keys as actions, and what an action does on the video (Chat Master D-248, D-308,
+//! D-311).
 
 use egsob_core::{Action, Playback, log};
 
@@ -18,6 +19,7 @@ pub fn action(key: KeyAction) -> Option<Action> {
         KeyAction::ChannelUp => Some(Action::ChannelUp),
         KeyAction::ChannelDown => Some(Action::ChannelDown),
         KeyAction::Favourite => Some(Action::Favourite),
+        KeyAction::Guide => Some(Action::Guide),
         KeyAction::Other => None,
     }
 }
