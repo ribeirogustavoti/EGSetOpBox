@@ -127,22 +127,25 @@ fn load(tmdb: &Tmdb, cache: &ImageCache, sender: &Sender<HomeRows>) {
         return;
     }
     for poster in rows.iter_mut().flat_map(|row| row.posters.iter_mut()) {
-        poster.image = poster
-            .poster_url
-            .as_deref()
-            .and_then(|url| match cache.fetch(url) {
-                Ok(path) => Some(path),
-                Err(error) => {
-                    log::warn(&format!("home: image {error}"));
-                    None
-                }
-            });
+        poster.image = fetch_image(cache, poster.poster_url.as_deref());
     }
     sender.send(HomeRows::Rows(rows)).ok();
 }
 
+/// The file of the image at `url` from `cache`; `None` without a URL or when it cannot be
+/// downloaded (a warning in the journal).
+pub(crate) fn fetch_image(cache: &ImageCache, url: Option<&str>) -> Option<PathBuf> {
+    url.and_then(|url| match cache.fetch(url) {
+        Ok(path) => Some(path),
+        Err(error) => {
+            log::warn(&format!("home: image {error}"));
+            None
+        }
+    })
+}
+
 /// A TMDB title as a poster without its file yet.
-fn poster(title: &TmdbTitle) -> Poster {
+pub(crate) fn poster(title: &TmdbTitle) -> Poster {
     Poster {
         kind: match title.kind {
             Kind::Movie => MediaKind::Movie,
