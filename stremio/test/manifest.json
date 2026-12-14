@@ -1,0 +1,10 @@
+{
+  "id": "org.egsetopbox.test",
+  "version": "1.0.0",
+  "name": "EGSetOpBox test",
+  "description": "EGSetOpBox's test add-on: two Blender open movies (CC BY 3.0, Blender Foundation) over HTTP, as a video id and as a torrent.",
+  "resources": ["catalog", "meta", "stream"],
+  "types": ["movie"],
+  "idPrefixes": ["tt"],
+  "catalogs": [{ "type": "movie", "id": "blender", "name": "Blender open movies" }]
+}
