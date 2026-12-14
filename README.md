@@ -6,7 +6,7 @@ It plays live channels delivered as add-ons, browses movie and series catalogs, 
 
 ## Status
 
-Milestone M5 (Live TV) is complete: release `v0.6.0` lists the channels with numbers, groups and favourites, zaps with CH+/CH− and the number keys, shows the programme on now and a guide grid, and tells when a stream is DRM-protected. Next: M6 (VOD catalog).
+Milestone M6 (VOD catalog) is complete: release `v0.7.0` starts on Home with rows of TMDB's popular movies and series and of Stremio add-ons' catalogs, shows a title's details with its seasons and episodes, searches with the on-screen keyboard, plays a title's HTTP or YouTube streams from the Stremio add-ons, and offers to resume it where it was left from Continue watching. Next: M7 (Torrent streaming).
 
 ## Project documents
 
@@ -26,7 +26,7 @@ sudo dnf install rustup gcc clang pkgconf-pkg-config \
 rustup-init -y
 cargo build --workspace
 cargo test --workspace
-cargo run -p egsob-app    # prints "egsob 0.6.0 (<git hash>, <build time> UTC)"
+cargo run -p egsob-app    # prints "egsob 0.7.0 (<git hash>, <build time> UTC)"
 ```
 
 ## Images and releases
