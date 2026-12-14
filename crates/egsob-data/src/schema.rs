@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! The schema migrations (Chat Master D-264). Times are Unix seconds (UTC).
+//! The schema migrations (Chat Master D-264, D-336). Times are Unix seconds (UTC).
 
 /// The migrations, in order: entry `n` brings the schema to version `n + 1`. Never change
 /// an entry once released; add a new one.
-pub(crate) const MIGRATIONS: &[&str] = &[V1];
+pub(crate) const MIGRATIONS: &[&str] = &[V1, V2];
 
 /// Schema 1: every table of Chat Master §4.4.
 const V1: &str = "
@@ -65,4 +65,21 @@ CREATE TABLE remote_tokens (
     created_at INTEGER NOT NULL,
     last_used INTEGER
 );
+";
+
+/// Schema 2: the Stremio add-ons typed in Settings, and what the Continue watching row shows
+/// of a title in progress (D-336).
+const V2: &str = "
+CREATE TABLE stremio_addons (
+    id INTEGER PRIMARY KEY,
+    url TEXT NOT NULL UNIQUE,
+    name TEXT NOT NULL,
+    enabled INTEGER NOT NULL DEFAULT 1,
+    position INTEGER NOT NULL,
+    added_at INTEGER NOT NULL
+);
+ALTER TABLE watch_progress ADD COLUMN kind TEXT;
+ALTER TABLE watch_progress ADD COLUMN title TEXT;
+ALTER TABLE watch_progress ADD COLUMN poster_url TEXT;
+ALTER TABLE watch_progress ADD COLUMN tmdb_id INTEGER;
 ";
