@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! Resolver: yt-dlp management, HLS/DASH and DRM detection.
 
+mod drm;
 mod error;
 mod fetch;
 mod install;
@@ -10,6 +11,7 @@ mod unpack;
 mod update;
 mod youtube;
 
+pub use drm::{Manifest, dash_has_drm, has_drm, hls_first_variant, hls_has_drm};
 pub use error::ResolverError;
 pub use fetch::{download_verified, fetch_text, published_sha256, sha256_of_file};
 pub use install::{make_executable, previous_path, read_hash_file, swap_in, write_hash_file};
