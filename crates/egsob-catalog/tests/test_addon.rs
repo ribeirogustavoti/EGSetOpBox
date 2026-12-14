@@ -3,12 +3,14 @@
 
 mod server;
 
-use egsob_catalog::Stremio;
+use egsob_catalog::{StreamTarget, Stremio};
 
 const MANIFEST: &str = include_str!("../../../stremio/test/manifest.json");
 const CATALOG: &str = include_str!("../../../stremio/test/catalog/movie/blender.json");
 const BUNNY: &str = include_str!("../../../stremio/test/meta/movie/tt1254207.json");
 const SINTEL: &str = include_str!("../../../stremio/test/meta/movie/tt1727587.json");
+const BUNNY_STREAMS: &str = include_str!("../../../stremio/test/stream/movie/tt1254207.json");
+const SINTEL_STREAMS: &str = include_str!("../../../stremio/test/stream/movie/tt1727587.json");
 
 #[test]
 fn the_test_addon_has_a_catalog_of_two_movies_with_their_meta() {
@@ -38,5 +40,36 @@ fn the_test_addon_has_a_catalog_of_two_movies_with_their_meta() {
         assert_eq!(meta.preview.name, title.name);
         assert_eq!(meta.runtime_minutes, Some(minutes));
         assert!(meta.background.is_some() && !meta.overview.is_empty());
+    }
+}
+
+#[test]
+fn each_test_movie_has_a_file_a_video_and_a_torrent() {
+    let bodies = [BUNNY_STREAMS, SINTEL_STREAMS].map(str::to_owned).to_vec();
+    let (base, _requests) = server::serve(bodies).unwrap();
+    let addon = Stremio::new(&format!("{base}/manifest.json")).unwrap();
+    for (id, file) in [
+        ("tt1254207", "bbb_sunflower_1080p_30fps_normal.mp4"),
+        ("tt1727587", "Sintel.2010.1080p.mkv"),
+    ] {
+        let streams = addon.streams("movie", id).unwrap();
+        assert_eq!(streams.len(), 3, "{id}");
+        assert!(
+            matches!(&streams[0].target, StreamTarget::Url(url) if url.ends_with(file)),
+            "{id}"
+        );
+        assert!(
+            matches!(streams[1].target, StreamTarget::YouTube(_)),
+            "{id}"
+        );
+        assert!(
+            matches!(streams[2].target, StreamTarget::Torrent(_)),
+            "{id}"
+        );
+        assert!(
+            streams
+                .iter()
+                .all(|stream| stream.name == "EGSetOpBox test")
+        );
     }
 }
