@@ -5,12 +5,13 @@
 use std::path::Path;
 
 use egsob_data::{
-    AddonEntry, Addons, ChannelEntry, Channels, Database, KeyOrigin, Secret, SecretKey, Secrets,
-    Settings,
+    AddonEntry, Addons, ChannelEntry, ChannelGuide, Channels, Database, Guide, KeyOrigin, Secret,
+    SecretKey, Secrets, Settings,
 };
 
 use crate::channels::Channel;
 use crate::error::CoreError;
+use crate::guide::Programme;
 use crate::log;
 use crate::tools::STATE_DIR;
 
@@ -188,6 +189,41 @@ impl Store {
         Channels::new(&self.database)
             .set_favourite(addon, &channel.name, favourite)
             .map_err(CoreError::service)
+    }
+
+    /// Replaces the stored programmes of the channels in `guide` (D-311); the number stored.
+    pub(crate) fn replace_guide(&self, guide: &[ChannelGuide<'_>]) -> Result<usize, CoreError> {
+        Guide::new(&self.database)
+            .replace(guide)
+            .map_err(CoreError::service)
+    }
+
+    /// The programmes of `channel` that overlap `from`…`to` (Unix seconds), by start time;
+    /// none for a test item (D-311).
+    ///
+    /// # Errors
+    ///
+    /// When the database cannot be read.
+    pub fn programmes(
+        &self,
+        channel: &Channel,
+        from: i64,
+        to: i64,
+    ) -> Result<Vec<Programme>, CoreError> {
+        let Some(addon) = &channel.addon else {
+            return Ok(Vec::new());
+        };
+        let stored = Guide::new(&self.database)
+            .between(addon, &channel.name, from, to)
+            .map_err(CoreError::service)?;
+        Ok((stored.into_iter())
+            .map(|programme| Programme {
+                start: programme.start,
+                stop: programme.stop,
+                title: programme.title,
+                description: programme.description,
+            })
+            .collect())
     }
 
     /// Enables or disables the add-on `id` (D-289).

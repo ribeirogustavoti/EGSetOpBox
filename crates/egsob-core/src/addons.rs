@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! The add-ons the image ships, loaded at start, their names for Settings and the channels
-//! of the enabled ones as list items (Chat Master D-284, D-286 … D-289).
+//! The add-ons the image ships, loaded at start, their names for Settings, the channels
+//! of the enabled ones as list items and the channels with a guide id (Chat Master D-284,
+//! D-286 … D-289, D-311).
 
 use std::path::{Path, PathBuf};
 
 use egsob_addons::{ChannelSource, Manifest, ScriptCall, load_dir};
 use egsob_data::AddonEntry;
 
+use crate::guide::GuideChannel;
 use crate::live::AddonScript;
 use crate::log;
 use crate::store::Store;
@@ -56,6 +58,25 @@ impl LoadedAddons {
     pub fn names(&self) -> impl Iterator<Item = (&str, &str)> {
         (self.addons.iter())
             .map(|manifest| (manifest.addon.id.as_str(), manifest.addon.name.as_str()))
+    }
+
+    /// The channels of every loaded add-on, enabled or not, whose manifest gives an `epg_id`
+    /// (D-310), for the guide updates.
+    #[must_use]
+    pub fn guide_channels(&self) -> Vec<GuideChannel> {
+        let mut channels = Vec::new();
+        for manifest in &self.addons {
+            for channel in &manifest.channels {
+                if let Some(epg_id) = &channel.epg_id {
+                    channels.push(GuideChannel {
+                        addon: manifest.addon.id.clone(),
+                        name: channel.name.clone(),
+                        epg_id: epg_id.clone(),
+                    });
+                }
+            }
+        }
+        channels
     }
 
     /// The channels of the enabled add-ons, in order, as list items (D-288). With `store`,
