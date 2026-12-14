@@ -2,6 +2,7 @@
 //! The position of a stream played on its own, saved as its movie's or episode's (Chat
 //! Master D-335): every 10 s while the video shows, when Back or Stop leaves it (writes
 //! `progress: <title> at <h:mm:ss>` or `watched: <title>`), and as watched when it ends.
+//! A resumed one starts where it was left (writes `resume: <title> from <h:mm:ss>`).
 
 use std::time::Instant;
 
@@ -11,27 +12,34 @@ use super::State;
 use super::list_screen::unix_now;
 use crate::autoplay::Report;
 
-/// The movie or episode playing, and when its position is saved next.
+/// The movie or episode playing, where to start it until it started, and when its
+/// position is saved next.
 pub(super) struct Watching {
     watch: Watch,
+    start: Option<f64>,
     next_save: Instant,
 }
 
 impl Watching {
-    /// `watch` starts playing at `now`.
-    pub(super) fn new(watch: Watch, now: Instant) -> Self {
+    /// `watch` starts playing at `now`, from `start` seconds or from the start.
+    pub(super) fn new(watch: Watch, start: Option<f64>, now: Instant) -> Self {
         Self {
             watch,
+            start,
             next_save: now + SAVE_EVERY,
         }
     }
 }
 
-/// Saves the position every 10 s while the video shows.
+/// Once the video shows, a resumed title goes to where it was left; then its position is
+/// saved every 10 s.
 pub(super) fn tick(state: &mut State, playback: Playback, video: bool, now: Instant) {
     let Some(watching) = &mut state.watching else {
         return;
     };
+    if video {
+        resume(watching, playback);
+    }
     if video && now >= watching.next_save {
         watching.next_save = now + SAVE_EVERY;
         save(state.settings.store(), &watching.watch, playback);
@@ -69,6 +77,18 @@ pub(super) fn report(state: &mut State, report: &Report) {
     match store.mark_watched(&watching.watch, unix_now()) {
         Ok(()) => log::info(&format!("watched: {}", watching.watch.title)),
         Err(error) => log::warn(&format!("watched: {error}")),
+    }
+}
+
+/// Seeks `watching` to where it was left, once.
+fn resume(watching: &mut Watching, playback: Playback) {
+    let Some(at) = watching.start.take() else {
+        return;
+    };
+    let title = &watching.watch.title;
+    match playback.seek_to(at) {
+        Ok(()) => log::info(&format!("resume: {title} from {}", hms(at))),
+        Err(error) => log::warn(&format!("resume: {error}")),
     }
 }
 
