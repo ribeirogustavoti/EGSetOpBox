@@ -42,6 +42,16 @@ fn loads_pauses_seeks_and_stops_a_video() {
 }
 
 #[test]
+fn seeks_to_a_position_from_the_start() {
+    let player = common::headless();
+    player.load(common::TEST_VIDEO).unwrap();
+    assert!(common::wait_for(|| player.seek_to(6.0).ok().map(|()| true)));
+    let position = common::wait_for(|| player.time_pos().filter(|position| *position >= 5.5));
+    assert!(position < 10.0, "{position}");
+    player.stop().unwrap();
+}
+
+#[test]
 fn loads_an_audio_only_source() {
     let player = common::headless();
     player.load(common::TEST_AUDIO).unwrap();
