@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! Catalog: TMDB, Stremio bridge and search (Chat Master D-328).
 
+mod details;
 mod tmdb;
 
 use std::fmt;
 
+pub use details::{Details, Episode, Season};
 pub use tmdb::{IMAGE_BASE, Kind, Page, TMDB_API, Tmdb, TmdbTitle};
 
 /// A failure while asking a catalog. It never carries an API key.
