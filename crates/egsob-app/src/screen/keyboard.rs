@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! The on-screen keyboard (Chat Master D-270, D-276): its keys, where they are and the
-//! focus, moved with the arrows.
+//! The on-screen keyboard (Chat Master D-270, D-276, D-345): its keys, where they are and
+//! the focus, moved with the arrows.
 
 use egsob_core::Action;
 
@@ -23,8 +23,9 @@ pub enum Key {
     Cancel,
 }
 
-/// The rows of characters, top to bottom; the last row is [`LAST_ROW`].
-const CHAR_ROWS: [&str; 4] = ["1234567890", "qwertyuiop", "asdfghjkl", "zxcvbnm"];
+/// The rows of characters, top to bottom; the last row is [`LAST_ROW`]. `/` and `:` type a
+/// Stremio add-on's URL (D-345).
+const CHAR_ROWS: [&str; 4] = ["1234567890", "qwertyuiop", "asdfghjkl", "zxcvbnm/:"];
 
 /// The bottom row.
 const LAST_ROW: [Key; 10] = [
