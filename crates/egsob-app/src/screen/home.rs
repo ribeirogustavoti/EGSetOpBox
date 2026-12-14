@@ -77,10 +77,15 @@ pub struct HomeFocus {
 }
 
 impl HomeFocus {
-    /// The rows are now `lengths` posters long; the focus starts on the first row when the
-    /// rows are new, and stays in the menu when there is none.
+    /// The rows are now `lengths` posters long. Rows that only grew (a grid's next page,
+    /// D-342) keep the focus; other new rows put it on the first row. The focus stays in
+    /// the menu when there is no row.
     pub fn set_rows(&mut self, lengths: Vec<usize>) {
-        if lengths != self.lengths {
+        if grew(&self.lengths, &lengths) {
+            self.columns.resize(lengths.len(), 0);
+            self.firsts.resize(lengths.len(), 0);
+            self.lengths = lengths;
+        } else if lengths != self.lengths {
             self.columns = vec![0; lengths.len()];
             self.firsts = vec![0; lengths.len()];
             self.row = 0;
@@ -161,6 +166,17 @@ impl HomeFocus {
     pub fn first(&self, row: usize) -> usize {
         self.firsts.get(row).copied().unwrap_or(0)
     }
+}
+
+/// Whether `new` is `old` with more rows or a longer last row, and not empty before.
+fn grew(old: &[usize], new: &[usize]) -> bool {
+    let Some((last, before)) = old.split_last() else {
+        return false;
+    };
+    new.len() >= old.len()
+        && new[..before.len()] == *before
+        && new[before.len()] >= *last
+        && new != old
 }
 
 /// `at` moved by `by` within `0..len`, stopping at the ends.
