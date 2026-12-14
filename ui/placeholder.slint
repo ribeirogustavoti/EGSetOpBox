@@ -38,6 +38,8 @@ export component Placeholder inherits Window {
     in property <string> list-heading;
     in property <[string]> list-titles;
     in property <[string]> list-nows;
+    // Whether each row of `list-titles` is a favourite: its star (D-340).
+    in property <[bool]> list-stars;
     in property <int> list-focus;
     // true: the guide grid (D-311) over the list.
     in property <bool> guide-visible: false;
@@ -193,6 +195,7 @@ export component Placeholder inherits Window {
         heading: root.list-heading;
         titles: root.list-titles;
         nows: root.list-nows;
+        stars: root.list-stars;
         focused: root.list-focus;
         clock: root.clock;
         build-line: root.build-line;

@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// The channel list (Chat Master D-250, D-257, D-305, D-311): the group shown and the clock at
-// the top, the visible titles in a centred column with the focused row highlighted and the
-// programme now on in grey, and the build line with the box's address at the bottom. The mouse focuses the row under it, a left click is
-// OK and a right click Back (D-251).
+// The channel list (Chat Master D-250, D-257, D-305, D-311, D-340): the group shown and the
+// clock at the top, the visible titles in a centred column 1600 px wide with the focused row
+// highlighted, a favourite's star after its name (a long name is cut with … so the star always
+// shows) and the programme now on in grey, and the build line with the box's address at the
+// bottom. The mouse focuses the row under it, a left click is OK and a right click Back (D-251).
 
 export component TestList inherits Rectangle {
     // The group shown, e.g. `All channels` (D-305).
@@ -11,6 +12,8 @@ export component TestList inherits Rectangle {
     in property <[string]> titles;
     // The programme now on each row's channel, or empty (D-311).
     in property <[string]> nows;
+    // Whether each row is a favourite (D-340).
+    in property <[bool]> stars;
     // Index in `titles` of the focused row.
     in property <int> focused;
     in property <string> clock;
@@ -30,7 +33,7 @@ export component TestList inherits Rectangle {
     // The row of `titles` at (`x`, `y`), or -1 outside the rows.
     pure function row-at(x: length, y: length) -> int {
         let row = Math.floor((y - 220px) / 90px);
-        if x < (root.width - 1200px) / 2 || x > (root.width + 1200px) / 2 || y < 220px
+        if x < (root.width - 1600px) / 2 || x > (root.width + 1600px) / 2 || y < 220px
             || row >= root.titles.length || y - 220px - row * 90px > 80px {
             return -1;
         }
@@ -60,25 +63,44 @@ export component TestList inherits Rectangle {
     for title[index] in root.titles: Rectangle {
         x: (parent.width - self.width) / 2;
         y: 220px + index * 90px;
-        width: 1200px;
+        width: 1600px;
         height: 80px;
         border-radius: 12px;
         background: index == root.focused ? #2a6ad8 : transparent;
 
-        Text {
+        HorizontalLayout {
             x: 40px;
-            width: root.nows[index] == "" ? parent.width - 80px : 620px;
+            width: root.nows[index] == "" ? parent.width - 80px : 880px;
             height: parent.height;
-            vertical-alignment: center;
-            overflow: elide;
-            text: title;
-            color: #ffffff;
-            font-size: 48px;
+            spacing: 20px;
+
+            Text {
+                min-width: 0px;
+                max-width: self.preferred-width;
+                horizontal-stretch: 1;
+                vertical-alignment: center;
+                overflow: elide;
+                text: title;
+                color: #ffffff;
+                font-size: 48px;
+            }
+
+            if root.stars[index]: Text {
+                horizontal-stretch: 0;
+                vertical-alignment: center;
+                text: "★";
+                color: #ffffff;
+                font-size: 48px;
+            }
+
+            Rectangle {
+                horizontal-stretch: 1;
+            }
         }
 
         Text {
-            x: 680px;
-            width: parent.width - 720px;
+            x: 960px;
+            width: parent.width - 1000px;
             height: parent.height;
             horizontal-alignment: right;
             vertical-alignment: center;

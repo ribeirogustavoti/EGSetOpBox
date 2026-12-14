@@ -161,6 +161,10 @@ pub(super) fn show_list(window: &Placeholder, state: &mut State, screen: &Screen
             .map(SharedString::from)
             .collect();
         window.set_list_titles(ModelRc::new(VecModel::from(titles)));
+        let stars: Vec<bool> = (visible.iter().skip(top).take(ROWS))
+            .map(|index| state.channels[*index].favourite)
+            .collect();
+        window.set_list_stars(ModelRc::new(VecModel::from(stars)));
         let nows: Vec<SharedString> = (visible.iter().skip(top).take(ROWS))
             .map(|index| now_on(state.settings.store(), &state.channels[*index], at).into())
             .collect();
@@ -187,10 +191,10 @@ pub(super) fn now_on(store: Option<&Store>, channel: &Channel, at: i64) -> Strin
         .map_or_else(String::new, |programme| programme.title)
 }
 
-/// A channel's row: its number, name and a star for a favourite.
+/// A channel's row: its number and name; the window draws a favourite's star after it
+/// (D-340).
 fn row(channel: &Channel) -> String {
-    let star = if channel.favourite { "  ★" } else { "" };
-    format!("{}  {}{star}", channel.number, channel.name)
+    format!("{}  {}", channel.number, channel.name)
 }
 
 #[cfg(test)]
