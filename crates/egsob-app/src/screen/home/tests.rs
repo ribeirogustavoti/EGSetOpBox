@@ -75,3 +75,16 @@ fn new_rows_put_the_focus_back_on_the_first_poster() {
     home.focus_rows();
     assert_eq!(home.menu(), (0, false));
 }
+
+#[test]
+fn rows_that_grow_keep_the_focus() {
+    let mut home = home(&[6, 2]);
+    home.down(1);
+    home.side(1);
+    home.set_rows(vec![6, 6, 6, 1]);
+    assert_eq!(home.position(), (1, 1, 0));
+    home.down(2);
+    assert_eq!(home.position(), (3, 0, 2));
+    home.set_rows(vec![6, 6]);
+    assert_eq!(home.position(), (0, 0, 0));
+}
