@@ -6,13 +6,14 @@ use std::path::Path;
 
 use egsob_data::{
     AddonEntry, Addons, ChannelEntry, ChannelGuide, Channels, Database, Guide, KeyOrigin, Secret,
-    SecretKey, Secrets, Settings,
+    SecretKey, Secrets, Settings, StremioAddons,
 };
 
 use crate::channels::Channel;
 use crate::error::CoreError;
 use crate::guide::Programme;
 use crate::log;
+use crate::stremio::StremioAddon;
 use crate::tools::STATE_DIR;
 
 /// The database file in the state directory (D-263).
@@ -247,6 +248,38 @@ impl Store {
         Addons::new(&self.database)
             .set_enabled(id, enabled)
             .map_err(CoreError::service)
+    }
+
+    /// The Stremio add-ons, in the order they were added (D-332).
+    ///
+    /// # Errors
+    ///
+    /// When the database cannot be read.
+    pub fn stremio_addons(&self) -> Result<Vec<StremioAddon>, CoreError> {
+        let stored = (StremioAddons::new(&self.database).list()).map_err(CoreError::service)?;
+        Ok((stored.into_iter())
+            .map(|entry| StremioAddon {
+                id: entry.id,
+                url: entry.url,
+                name: entry.name,
+                enabled: entry.enabled,
+            })
+            .collect())
+    }
+
+    /// Stores the Stremio add-on at `url` named `name`, on and last.
+    pub(crate) fn add_stremio(&self, url: &str, name: &str) -> Result<(), CoreError> {
+        (StremioAddons::new(&self.database).add(url, name)).map_err(CoreError::service)
+    }
+
+    /// Turns the Stremio add-on `id` on or off.
+    pub(crate) fn set_stremio_enabled(&self, id: i64, enabled: bool) -> Result<(), CoreError> {
+        (StremioAddons::new(&self.database).set_enabled(id, enabled)).map_err(CoreError::service)
+    }
+
+    /// Removes the Stremio add-on `id`.
+    pub(crate) fn remove_stremio(&self, id: i64) -> Result<(), CoreError> {
+        (StremioAddons::new(&self.database).remove(id)).map_err(CoreError::service)
     }
 
     /// The secret `name` as the database gives it.

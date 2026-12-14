@@ -14,6 +14,7 @@ mod network;
 mod playback;
 mod remote;
 mod store;
+mod stremio;
 mod test_media;
 mod tools;
 
@@ -29,5 +30,9 @@ pub use network::local_ipv4;
 pub use playback::{FrameStats, Playback, PlaybackEvent, VideoSurface};
 pub use remote::{CEC_DEVICE, Remote, RemoteEvent};
 pub use store::{SecretStatus, Store};
+pub use stremio::{
+    STREMIO_ADDON_ENV, StremioAdd, StremioAddon, remove_stremio, set_stremio_enabled,
+    stremio_at_start,
+};
 pub use test_media::{TEST_MEDIA_PATH, TestItem, TestSource, load_test_media, parse_test_media};
 pub use tools::{STATE_DIR, ToolReport, update_tools};
