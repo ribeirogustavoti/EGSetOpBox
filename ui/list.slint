@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// The channel list (Chat Master D-250, D-257, D-305): the group shown and the clock at the
-// top, the visible titles in a centred column with the focused row highlighted, and the
-// build line with the box's address at the bottom. The mouse focuses the row under it, a left click is
+// The channel list (Chat Master D-250, D-257, D-305, D-311): the group shown and the clock at
+// the top, the visible titles in a centred column with the focused row highlighted and the
+// programme now on in grey, and the build line with the box's address at the bottom. The mouse focuses the row under it, a left click is
 // OK and a right click Back (D-251).
 
 export component TestList inherits Rectangle {
@@ -9,6 +9,8 @@ export component TestList inherits Rectangle {
     in property <string> heading;
     // The titles on screen: at most 8, the rows that fit (D-257).
     in property <[string]> titles;
+    // The programme now on each row's channel, or empty (D-311).
+    in property <[string]> nows;
     // Index in `titles` of the focused row.
     in property <int> focused;
     in property <string> clock;
@@ -65,13 +67,25 @@ export component TestList inherits Rectangle {
 
         Text {
             x: 40px;
-            width: parent.width - 80px;
+            width: root.nows[index] == "" ? parent.width - 80px : 620px;
             height: parent.height;
             vertical-alignment: center;
             overflow: elide;
             text: title;
             color: #ffffff;
             font-size: 48px;
+        }
+
+        Text {
+            x: 680px;
+            width: parent.width - 720px;
+            height: parent.height;
+            horizontal-alignment: right;
+            vertical-alignment: center;
+            overflow: elide;
+            text: root.nows[index];
+            color: index == root.focused ? #dde6f8 : #9a9a9a;
+            font-size: 40px;
         }
     }
 
