@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! Runs auto-play every 250 ms, handles the keys and shows the screen (Chat Master D-188,
-//! D-191, D-250, D-269); the list has the add-ons' channels after the test items (D-288).
+//! D-191, D-250, D-269, D-327): Home first; the list has the add-ons' channels after the
+//! test items (D-288).
 
 use std::cell::RefCell;
 use std::path::Path;
@@ -8,8 +9,8 @@ use std::rc::Rc;
 use std::time::{Duration, Instant};
 
 use egsob_core::{
-    ADDONS_DIR, Action, Channel, LoadedAddons, Playback, PlaybackEvent, Remote, RemoteEvent, Store,
-    TEST_MEDIA_PATH, TestItem, load_test_media, log,
+    ADDONS_DIR, Action, Channel, HomeFeed, LoadedAddons, Playback, PlaybackEvent, Remote,
+    RemoteEvent, Store, TEST_MEDIA_PATH, TestItem, load_test_media, log,
 };
 use slint::{ComponentHandle, Timer, TimerMode, Weak};
 
@@ -26,6 +27,8 @@ mod entry_screen;
 mod groups;
 mod guide;
 mod guide_grid;
+mod home;
+mod home_screen;
 mod keyboard;
 mod keys;
 mod list;
@@ -39,6 +42,7 @@ mod tick;
 use digits::Digits;
 use groups::Groups;
 use guide::GuideView;
+use home_screen::HomeScreen;
 use list::ListFocus;
 use pointer::Pointer;
 use settings_screen::SettingsScreen;
@@ -59,6 +63,7 @@ struct State {
     digits: Digits,
     guide: GuideView,
     guide_grid: Option<guide_grid::GuideGrid>,
+    home: HomeScreen,
     list: ListFocus,
     settings: SettingsScreen,
     /// The first row the list shows, while it shows.
@@ -100,6 +105,7 @@ pub fn start(
     };
     let addons = LoadedAddons::load(Path::new(ADDONS_DIR), store.as_ref().ok());
     let guide = GuideView::start(&addons, store.is_ok());
+    let home = HomeScreen::new(HomeFeed::start(store.as_ref().ok()));
     let settings = SettingsScreen::new(store, logging, addons);
     let channels = settings.channels(&tests);
     let Some(autoplay) = AutoPlay::new(relist::items(&channels), Instant::now()) else {
@@ -114,6 +120,7 @@ pub fn start(
         digits: Digits::default(),
         guide,
         guide_grid: None,
+        home,
         list,
         settings,
         shown_top: None,
@@ -141,10 +148,10 @@ fn on_remote(state: &mut State, playback: Playback, event: RemoteEvent) {
     }
 }
 
-/// What a key or remote action does (Chat Master D-248, D-250): on the list, the focus moves
-/// and OK plays; elsewhere channel up/down move on and Back or Stop return to the list; the
-/// player actions only on the video, where any key shows the OSD. No key acts on the start
-/// splash. `None` is a key without an action.
+/// What a key or remote action does (Chat Master D-248, D-250, D-327): on Home and on the
+/// list, the focus moves and OK picks; elsewhere channel up/down move on and Back or Stop
+/// return to Home or the list; the player actions only on the video, where any key shows the
+/// OSD. No key acts on the start splash. `None` is a key without an action.
 fn on_key(state: &mut State, playback: Playback, action: Option<Action>) {
     let now = Instant::now();
     let screen = state.autoplay.screen(now);
@@ -155,6 +162,10 @@ fn on_key(state: &mut State, playback: Playback, action: Option<Action>) {
         if state.settings.act(action) {
             relist::relist(state);
         }
+        return;
+    }
+    if screen == Screen::List && state.home.is_open() {
+        home_screen::act(state, action);
         return;
     }
     if screen == Screen::List && guide_grid::act(state, action, list_screen::unix_now()) {
@@ -222,6 +233,7 @@ fn step(state: &mut State, playback: Playback, window: &Placeholder) {
         state.osd.hide();
     }
     show(window, &screen);
+    home_screen::show(window, state, &screen);
     list_screen::show_list(window, state, &screen);
     tick::hide_pointer(window, state, now);
     tick::show_osd(window, state, playback, now);
@@ -234,6 +246,7 @@ fn refresh(window: &Weak<Placeholder>, state: &mut State) {
     if let Some(window) = window.upgrade() {
         let screen = state.autoplay.screen(Instant::now());
         show(&window, &screen);
+        home_screen::show(&window, state, &screen);
         list_screen::show_list(&window, state, &screen);
         state.settings.show(&window, screen == Screen::List);
     }

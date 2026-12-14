@@ -30,7 +30,7 @@ pub(super) fn on_hover(state: &mut State, row: i32) {
 /// What an action does on the list (D-250, D-305, D-308): Up/Down move the focus by one row,
 /// channel up/down by one screen, Left/Right show the previous or next group, the favourite
 /// key marks or unmarks the focused channel, OK plays the focused channel or, on the last
-/// row, opens the settings screen (D-269).
+/// row, opens the settings screen (D-269), Back returns to Home (D-327).
 pub(super) fn on_list(state: &mut State, action: Action) {
     let page = ROWS.cast_signed();
     let visible = state.groups.visible(&state.channels);
@@ -53,6 +53,7 @@ pub(super) fn on_list(state: &mut State, action: Action) {
             Some(index) => state.autoplay.play(*index),
             None => state.settings.open(),
         },
+        Action::Back => state.home.open(),
         _ => {}
     }
 }
@@ -139,10 +140,10 @@ pub(super) fn zap(state: &mut State, by: isize) {
 /// list scrolls, a new guide is stored or a new minute begins. Writes `list shown` (D-252)
 /// each time the list appears.
 pub(super) fn show_list(window: &Placeholder, state: &mut State, screen: &Screen) {
-    let on_list = *screen == Screen::List && !state.settings.is_open();
+    let on_list = *screen == Screen::List && !state.settings.is_open() && !state.home.is_open();
     guide_grid::show(window, state, on_list);
     window.set_list_visible(on_list);
-    if *screen != Screen::List || state.settings.is_open() {
+    if !on_list {
         state.shown_top = None;
         return;
     }
@@ -180,7 +181,7 @@ pub(super) fn unix_now() -> i64 {
 
 /// The title of the programme on `channel` at `at` (Unix seconds); empty without a store or
 /// a programme (D-311).
-fn now_on(store: Option<&Store>, channel: &Channel, at: i64) -> String {
+pub(super) fn now_on(store: Option<&Store>, channel: &Channel, at: i64) -> String {
     (store.and_then(|store| store.programmes(channel, at, at + 1).ok()))
         .and_then(|programmes| programmes.into_iter().next())
         .map_or_else(String::new, |programme| programme.title)
