@@ -56,6 +56,7 @@ pub(super) fn take_answers(home: &mut HomeScreen) {
                 } => {
                     details.take_season(*id, *number, episodes.clone());
                 }
+                Answer::Streams { id, streams } => details.take_streams(id, streams.clone()),
                 Answer::NoKey => details.set_message(NO_KEY),
                 Answer::Failed(_) => details.set_message(FAILED),
                 _ => {}

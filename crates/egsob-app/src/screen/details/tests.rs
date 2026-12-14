@@ -2,10 +2,11 @@
 //! A title's details and their focus.
 
 use egsob_core::{
-    Action, EpisodeInfo, MediaKind, Poster, Query, SeasonInfo, StremioTitle, TitleDetails,
+    Action, EpisodeInfo, MediaKind, Poster, Query, SeasonInfo, StreamChoice, StremioTitle,
+    TestSource, TitleDetails,
 };
 
-use super::{DetailsState, NO_STREAMS, Outcome, episode_line, facts};
+use super::{DetailsState, FINDING, NO_STREAMS, Outcome, episode_line, facts};
 
 fn poster(kind: MediaKind, id: u64) -> Poster {
     Poster {
@@ -49,6 +50,15 @@ fn episodes(count: u32) -> Vec<EpisodeInfo> {
         .collect()
 }
 
+fn stream(url: Option<&str>) -> StreamChoice {
+    StreamChoice {
+        addon: "Add-on".to_owned(),
+        name: "Name".to_owned(),
+        title: "1080p\nfile".to_owned(),
+        source: url.map(|url| TestSource::Url(url.to_owned())),
+    }
+}
+
 #[test]
 fn a_movie_asks_its_details_and_says_no_streams_on_play() {
     let (mut movie, query) = DetailsState::new(&poster(MediaKind::Movie, 7));
@@ -65,8 +75,58 @@ fn a_movie_asks_its_details_and_says_no_streams_on_play() {
     assert_eq!(movie.act(Action::Down), Outcome::Stay);
     assert_eq!(movie.message(), "");
     movie.act(Action::Ok);
-    assert_eq!(movie.message(), NO_STREAMS);
+    assert_eq!(movie.message(), NO_STREAMS, "no IMDB id to ask with");
     assert_eq!(movie.act(Action::Back), Outcome::Close);
+}
+
+#[test]
+fn play_asks_the_streams_and_lists_them_over_the_details() {
+    let (mut movie, _) = DetailsState::new(&poster(MediaKind::Movie, 7));
+    let mut details = info(MediaKind::Movie, 7, &[]);
+    details.stream_id = Some("tt1".to_owned());
+    movie.take_details(details);
+    let asked = Query::Streams {
+        kind: MediaKind::Movie,
+        id: "tt1".to_owned(),
+    };
+    assert_eq!(movie.act(Action::Ok), Outcome::Ask(asked.clone()));
+    assert_eq!((movie.message(), movie.streams()), (FINDING, None));
+    movie.take_streams("tt2", vec![stream(None)]);
+    assert_eq!(movie.streams(), None, "another title's streams are ignored");
+    movie.take_streams("tt1", vec![stream(Some("https://v/1.mp4")), stream(None)]);
+    let lines = vec![
+        "Add-on · Name · 1080p file".to_owned(),
+        "Add-on · Torrent – needs the torrent engine (M7)".to_owned(),
+    ];
+    assert_eq!(movie.streams(), Some((lines, 0, 0)));
+    movie.act(Action::Down);
+    movie.act(Action::Down);
+    assert_eq!(movie.streams().map(|(_, at, _)| at), Some(1));
+    assert_eq!(
+        movie.act(Action::Back),
+        Outcome::Stay,
+        "back to the details"
+    );
+    assert_eq!(movie.streams(), None);
+    movie.act(Action::Ok);
+    movie.take_streams("tt1", Vec::new());
+    assert_eq!((movie.message(), movie.streams()), (NO_STREAMS, None));
+}
+
+#[test]
+fn an_episode_asks_its_streams_with_the_series_id() {
+    let (mut series, _) = DetailsState::new(&poster(MediaKind::Series, 2));
+    let mut details = info(MediaKind::Series, 2, &[1]);
+    details.stream_id = Some("tt9".to_owned());
+    series.take_details(details);
+    series.take_season(2, 1, episodes(3));
+    series.act(Action::Right);
+    series.act(Action::Down);
+    let asked = Query::Streams {
+        kind: MediaKind::Series,
+        id: "tt9:1:2".to_owned(),
+    };
+    assert_eq!(series.act(Action::Ok), Outcome::Ask(asked));
 }
 
 #[test]

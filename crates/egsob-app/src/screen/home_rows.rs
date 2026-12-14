@@ -92,6 +92,9 @@ pub(super) fn details_view(details: &DetailsState, images: &mut Images) -> Detai
     let (season, seasons_top, in_episodes) = details.seasons_focus();
     let (episodes, episode, episodes_top) = details.episodes();
     let episodes: Vec<SharedString> = episodes.iter().map(|e| episode_line(e).into()).collect();
+    let streams = details.streams();
+    let (lines, stream, streams_top) = streams.clone().unwrap_or_default();
+    let stream_lines: Vec<SharedString> = lines.into_iter().map(Into::into).collect();
     DetailsView {
         visible: true,
         title: details.title().into(),
@@ -111,10 +114,10 @@ pub(super) fn details_view(details: &DetailsState, images: &mut Images) -> Detai
         episodes: ModelRc::new(VecModel::from(episodes)),
         episode: index(episode),
         episodes_top: index(episodes_top),
-        in_streams: false,
-        streams: ModelRc::default(),
-        stream: 0,
-        streams_top: 0,
+        in_streams: streams.is_some(),
+        streams: ModelRc::new(VecModel::from(stream_lines)),
+        stream: index(stream),
+        streams_top: index(streams_top),
         message: details.message().into(),
     }
 }
