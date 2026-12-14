@@ -8,7 +8,10 @@ use std::path::PathBuf;
 use std::thread;
 use std::time::{Duration, Instant};
 
-use egsob_core::{HomeFeed, HomeRows, MediaKind, Store, StremioAdd, StremioTitle, TMDB_KEY};
+use egsob_core::{
+    CONTINUE_WATCHING, CoreError, HomeFeed, HomeRows, MediaKind, Saved, Store, StremioAdd,
+    StremioTitle, TMDB_KEY, Watch, episode_id, movie_id,
+};
 
 const MOVIES: &str =
     r#"{"page":1,"total_pages":1,"results":[{"id":1,"title":"Movie","poster_path":"/m.jpg"}]}"#;
@@ -23,7 +26,7 @@ fn temp_dir(name: &str) -> io::Result<PathBuf> {
 }
 
 /// A Stremio add-on with a catalog of movies, one of channels and one that needs a search.
-const MANIFEST: &str = r#"{"id":"x","name":"Example","resources":["catalog"],"types":["movie"],
+const MANIFEST: &str = r#"{"id":"x","name":"Example","resources":["catalog","meta"],"types":["movie"],
  "catalogs":[{"type":"movie","id":"top","name":"Top"},{"type":"tv","id":"tv"},
   {"type":"movie","id":"find","extra":[{"name":"search","isRequired":true}]}]}"#;
 
@@ -96,18 +99,82 @@ fn without_a_key_home_says_so() {
     assert_eq!(feed.take(), Some(HomeRows::NoKey(Vec::new())));
 }
 
+/// Adds the add-on at `url` to `store`.
+fn add_addon(store: &Store, url: &str) {
+    let add = StremioAdd::start(url);
+    let until = Instant::now() + Duration::from_secs(5);
+    while add.poll(store).is_none() {
+        assert!(Instant::now() < until, "the add-on was not added");
+        thread::sleep(Duration::from_millis(20));
+    }
+}
+
+/// Saves `media_id` of `kind` (TMDB id `tmdb_id`) half watched at `at`.
+fn half_watched(
+    store: &Store,
+    media_id: String,
+    kind: MediaKind,
+    tmdb_id: u64,
+    at: i64,
+) -> Result<Saved, CoreError> {
+    let title = format!("{media_id} title");
+    let watch = Watch {
+        media_id,
+        kind,
+        title,
+        poster_url: None,
+        tmdb_id,
+    };
+    store.save_progress(&watch, 300.0, Some(600.0), at)
+}
+
+#[test]
+fn continue_watching_comes_first_one_tile_per_title() {
+    let dir = temp_dir("continue").unwrap();
+    let store = Store::open_in(&dir).unwrap();
+    store.set_secret(TMDB_KEY, "key").unwrap();
+    let base = serve().unwrap();
+    let url = format!("{base}/manifest.json");
+    add_addon(&store, &url);
+    half_watched(&store, movie_id("tt1"), MediaKind::Movie, 0, 100).unwrap();
+    half_watched(&store, movie_id("tt7"), MediaKind::Movie, 7, 200).unwrap();
+    half_watched(&store, episode_id("tt9", 1, 1), MediaKind::Series, 9, 300).unwrap();
+    half_watched(&store, episode_id("tt9", 1, 2), MediaKind::Series, 9, 400).unwrap();
+    half_watched(&store, episode_id("tt5", 1, 1), MediaKind::Series, 0, 500).unwrap();
+    let feed = HomeFeed::start_from((&base, &base), &dir.join("images"), Some(&store));
+    let Some(HomeRows::Rows(rows)) = last_rows(&feed) else {
+        panic!("no rows");
+    };
+    let titles: Vec<&str> = rows.iter().map(|row| row.title.as_str()).collect();
+    let catalog = "Top · Example";
+    let expected = [
+        CONTINUE_WATCHING,
+        "Popular movies",
+        "Popular series",
+        catalog,
+    ];
+    assert_eq!(titles, expected);
+    let shown: Vec<(u64, &str)> = (rows[0].posters.iter())
+        .map(|poster| (poster.tmdb_id, poster.title.as_str()))
+        .collect();
+    let series = "series:tt9:1:2 title";
+    let movies = ["movie:tt7 title", "movie:tt1 title"];
+    assert_eq!(shown, [(9, series), (7, movies[0]), (0, movies[1])]);
+    let stremio = StremioTitle {
+        addon: url,
+        id: "tt1".to_owned(),
+    };
+    assert_eq!(rows[0].posters[2].stremio, Some(stremio));
+    assert_eq!(rows[0].posters[0].kind, MediaKind::Series);
+}
+
 #[test]
 fn without_a_key_the_stremio_catalogs_still_show() {
     let dir = temp_dir("stremio").unwrap();
     let store = Store::open_in(&dir).unwrap();
     let base = serve().unwrap();
     let url = format!("{base}/manifest.json");
-    let add = StremioAdd::start(&url);
-    let until = Instant::now() + Duration::from_secs(5);
-    while add.poll(&store).is_none() {
-        assert!(Instant::now() < until, "the add-on was not added");
-        thread::sleep(Duration::from_millis(20));
-    }
+    add_addon(&store, &url);
     let feed = HomeFeed::start_from((&base, &base), &dir.join("images"), Some(&store));
     let Some(HomeRows::NoKey(rows)) = last_rows(&feed) else {
         panic!("no rows");

@@ -1,15 +1,28 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! The library (Chat Master D-335): where a movie or an episode was left, whether to offer
-//! to resume it, and the titles watched to their end.
+//! to resume it, the titles watched to their end, and the Continue watching row (D-327).
 
+use std::collections::HashSet;
 use std::time::Duration;
 
+use egsob_catalog::{Stremio, StremioManifest};
 use egsob_data::{Progress, ProgressEntry};
 
 use crate::catalog_stremio::stremio_kind;
 use crate::error::CoreError;
-use crate::home::MediaKind;
+use crate::home::{HomeRow, MediaKind, Poster, StremioTitle};
+use crate::log;
 use crate::store::Store;
+use crate::stremio::media_kind;
+
+/// The title of Home's first row.
+pub const CONTINUE_WATCHING: &str = "Continue watching";
+
+/// Titles at most in Continue watching.
+const CONTINUE_MAX: usize = 20;
+
+/// Positions read to find them: a series may have several episodes in progress.
+const READ_MAX: usize = 200;
 
 /// How often the position is saved while a title plays.
 pub const SAVE_EVERY: Duration = Duration::from_secs(10);
@@ -58,6 +71,88 @@ pub fn movie_id(id: &str) -> String {
 #[must_use]
 pub fn episode_id(id: &str, season: u32, episode: u32) -> String {
     format!("series:{id}:{season}:{episode}")
+}
+
+/// The title's id in a media id: `tt0944947` for `series:tt0944947:1:1`.
+fn title_id(media_id: &str) -> Option<&str> {
+    if let Some(id) = media_id.strip_prefix("movie:") {
+        return Some(id);
+    }
+    let rest = media_id.strip_prefix("series:")?;
+    rest.rsplitn(3, ':').nth(2)
+}
+
+/// The titles in progress in `store`, most recent first: one per movie or series, at most
+/// 20; none when they cannot be read (a warning in the journal).
+pub(crate) fn in_progress(store: &Store) -> Vec<ProgressEntry> {
+    let recent = Progress::new(store.database()).recent(READ_MAX);
+    let entries = recent.unwrap_or_else(|error| {
+        log::warn(&format!("continue watching: {error}"));
+        Vec::new()
+    });
+    let mut seen = HashSet::new();
+    (entries.into_iter())
+        .filter(|entry| {
+            title_id(&entry.media_id)
+                .is_some_and(|id| seen.insert((entry.kind.clone(), id.to_owned())))
+        })
+        .take(CONTINUE_MAX)
+        .collect()
+}
+
+/// The Continue watching row of `entries`, without the posters' files: a TMDB title when
+/// `tmdb` (a key is stored), a Stremio title when one of `addons` answers its meta;
+/// the others are left out. `None` when no title is left.
+pub(crate) fn continue_row(
+    entries: &[ProgressEntry],
+    tmdb: bool,
+    addons: &[(String, String)],
+) -> Option<HomeRow> {
+    let stremio = entries.iter().any(|entry| entry.tmdb_id == 0);
+    let manifests: Vec<Option<StremioManifest>> = (addons.iter())
+        .filter(|_| stremio)
+        .map(|(url, _)| Stremio::new(url).and_then(|addon| addon.manifest().ok()))
+        .collect();
+    let posters: Vec<Poster> = (entries.iter())
+        .filter_map(|entry| {
+            let kind = media_kind(&entry.kind)?;
+            let id = title_id(&entry.media_id)?;
+            let stremio = match entry.tmdb_id {
+                0 => Some(meta_addon(addons, &manifests, &entry.kind, id)?),
+                _ if tmdb => None,
+                _ => return None,
+            };
+            Some(Poster {
+                kind,
+                tmdb_id: entry.tmdb_id,
+                stremio,
+                title: entry.title.clone(),
+                poster_url: entry.poster_url.clone(),
+                image: None,
+            })
+        })
+        .collect();
+    (!posters.is_empty()).then(|| HomeRow {
+        title: CONTINUE_WATCHING.to_owned(),
+        posters,
+    })
+}
+
+/// The first of `addons` whose manifest (in `manifests`, when it could be read) answers the
+/// meta of the title `id` of Stremio type `kind`.
+fn meta_addon(
+    addons: &[(String, String)],
+    manifests: &[Option<StremioManifest>],
+    kind: &str,
+    id: &str,
+) -> Option<StremioTitle> {
+    let (url, _) = (addons.iter().zip(manifests))
+        .find(|(_, manifest)| (manifest.as_ref()).is_some_and(|m| m.answers("meta", kind, id)))?
+        .0;
+    Some(StremioTitle {
+        addon: url.clone(),
+        id: id.to_owned(),
+    })
 }
 
 impl Store {
