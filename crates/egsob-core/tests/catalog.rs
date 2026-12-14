@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! Catalog queries against a local TMDB and image server (Chat Master D-327…D-331, D-342).
+//! Catalog queries against a local TMDB, Stremio add-on and image server (Chat Master
+//! D-327…D-334, D-342, D-345).
 
 use std::fs;
 use std::io::{self, BufRead, BufReader, Write};
@@ -8,9 +9,27 @@ use std::path::PathBuf;
 use std::thread;
 use std::time::{Duration, Instant};
 
-use egsob_core::{Answer, CatalogQueries, MediaKind, Query, Store, TMDB_KEY};
+use egsob_core::{
+    Answer, CatalogQueries, MediaKind, Poster, Query, Store, StremioAdd, StremioTitle, TMDB_KEY,
+    TestSource,
+};
 
 const ROUTES: &[(&str, &str)] = &[
+    (
+        "/manifest.json",
+        r#"{"id":"x","name":"Example","resources":["meta","stream"],"types":["movie","series"],"idPrefixes":["tt"]}"#,
+    ),
+    (
+        "/meta/series/tt9.json",
+        r#"{"meta":{"id":"tt9","type":"series","name":"Nine","releaseInfo":"2020","description":"Story.",
+            "videos":[{"id":"tt9:0:1","title":"Extra","season":0,"episode":1},
+              {"id":"tt9:1:1","title":"Pilot","season":1,"episode":1}]}}"#,
+    ),
+    (
+        "/stream/movie/tt9.json",
+        r#"{"streams":[{"name":"Ex","title":"1080p","url":"https://v/9.mp4"},{"ytId":"abc"},
+            {"infoHash":"0123"},{"externalUrl":"https://site"}]}"#,
+    ),
     (
         "/movie/popular",
         r#"{"page":2,"total_pages":7,"results":[{"id":1,"title":"Movie","poster_path":"/m.jpg"}]}"#,
@@ -208,4 +227,65 @@ fn without_a_key_or_a_server_each_query_says_so() {
     };
     assert!(message.starts_with("Search(\"x\"): "), "{message}");
     assert!(!message.contains("secret-key"), "{message}");
+}
+
+#[test]
+fn without_a_key_a_stremio_title_has_its_details_and_streams() {
+    let dir = temp_dir("stremio").unwrap();
+    let store = Store::open_in(&dir).unwrap();
+    let base = serve().unwrap();
+    let add = StremioAdd::start(&format!("{base}/manifest.json"));
+    let until = Instant::now() + Duration::from_secs(5);
+    while add.poll(&store).is_none() {
+        assert!(Instant::now() < until, "the add-on was not added");
+        thread::sleep(Duration::from_millis(20));
+    }
+    let queries = CatalogQueries::start_from((&base, &base), &dir.join("images"), Some(&store));
+    let poster = Poster {
+        kind: MediaKind::Series,
+        tmdb_id: 0,
+        stremio: Some(StremioTitle {
+            addon: format!("{base}/manifest.json"),
+            id: "tt9".to_owned(),
+        }),
+        title: "Nine".to_owned(),
+        poster_url: None,
+        image: None,
+    };
+    queries.ask(Query::Meta(poster));
+    queries.ask(Query::Streams {
+        kind: MediaKind::Movie,
+        id: "tt9".to_owned(),
+    });
+    let got = answers(&queries, 2);
+    let [Answer::Details(details), Answer::Streams { id, streams }] = got.as_slice() else {
+        panic!("{got:?}");
+    };
+    assert_eq!(
+        (details.year, details.overview.as_str()),
+        (Some(2020), "Story.")
+    );
+    assert_eq!(details.stream_id.as_deref(), Some("tt9"));
+    let seasons: Vec<(u32, &str, u32)> = (details.seasons.iter())
+        .map(|season| (season.number, season.name.as_str(), season.episodes))
+        .collect();
+    assert_eq!(seasons, [(1, "Season 1", 1), (0, "Specials", 1)]);
+    assert_eq!(details.episodes[1].0, 1);
+    assert_eq!(details.episodes[1].1.id.as_deref(), Some("tt9:1:1"));
+    assert_eq!(id, "tt9");
+    let sources: Vec<Option<&TestSource>> = streams.iter().map(|s| s.source.as_ref()).collect();
+    assert_eq!(
+        sources,
+        [
+            Some(&TestSource::Url("https://v/9.mp4".to_owned())),
+            Some(&TestSource::Video("abc".to_owned())),
+            None,
+        ]
+    );
+    assert_eq!(
+        (streams[0].addon.as_str(), streams[0].title.as_str()),
+        ("Example", "1080p")
+    );
+    queries.ask(Query::Search("x".to_owned()));
+    assert_eq!(answers(&queries, 1), [Answer::NoKey]);
 }

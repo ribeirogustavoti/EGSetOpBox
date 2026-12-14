@@ -4,6 +4,7 @@
 mod action;
 mod addons;
 mod catalog;
+mod catalog_stremio;
 mod channels;
 mod error;
 mod guide;
@@ -21,6 +22,7 @@ mod tools;
 pub use action::Action;
 pub use addons::{ADDONS_DIR, LoadedAddons};
 pub use catalog::{Answer, CatalogQueries, EpisodeInfo, Query, SeasonInfo, TitleDetails};
+pub use catalog_stremio::StreamChoice;
 pub use channels::{Channel, TEST_GROUP, channel_list};
 pub use error::CoreError;
 pub use guide::{GUIDE_URL, GuideChannel, GuideUpdates, Programme, update_guide};
