@@ -154,6 +154,13 @@ EOF
 [Service]
 Environment=EGSOB_CEC_DEVICE=/dev/cec1
 EOF
+	# VM only: egsob adds the repo's test Stremio add-on at start when it is not stored
+	# yet, so the smoke test sees its catalog row without typing (D-337, D-345); to be
+	# removed later, at the engineer's request (O-31)
+	cat > /usr/lib/systemd/system/egsob.service.d/50-egsob-vm-stremio.conf << 'EOF'
+[Service]
+Environment=EGSOB_STREMIO_ADDON=https://raw.githubusercontent.com/ribeirogustavoti/EGSetOpBox/main/stremio/test/manifest.json
+EOF
 fi
 
 systemctl set-default multi-user.target
