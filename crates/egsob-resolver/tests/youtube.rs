@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! Live resolve against a fake yt-dlp: one stream, separate video and audio, no stream.
+//! Live and video resolve against a fake yt-dlp: one stream, separate video and audio, no
+//! stream.
 
 use std::fs;
 use std::io;
@@ -7,7 +8,9 @@ use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 use std::time::Duration;
 
-use egsob_resolver::{LIVE_FORMAT, LiveStream, make_executable, resolve_live};
+use egsob_resolver::{
+    LIVE_FORMAT, LiveStream, make_executable, resolve_live, resolve_video, video_page_url,
+};
 
 const LIMIT: Duration = Duration::from_secs(5);
 
@@ -17,7 +20,7 @@ fn fake_yt_dlp(name: &str, lines: &str) -> io::Result<PathBuf> {
     fs::create_dir_all(&dir)?;
     let script = dir.join("yt-dlp");
     let body = format!(
-        "#!/bin/sh\n[ \"$5\" = '{LIVE_FORMAT}' ] || {{ echo 'ERROR: wrong format' >&2; exit 2; }}\nprintf '{lines}'\n"
+        "#!/bin/sh\n[ \"$5\" = '{LIVE_FORMAT}' ] || {{ echo 'ERROR: wrong format' >&2; exit 2; }}\n[ \"$7\" = https://www.youtube.com/@test/live ] || [ \"$7\" = 'https://www.youtube.com/watch?v=abc' ] || exit 3\nprintf '{lines}'\n"
     );
     fs::write(&script, body)?;
     make_executable(&script).map_err(io::Error::other)?;
@@ -74,4 +77,13 @@ fn two_lines_are_video_then_audio() {
 fn no_output_is_an_error() {
     let error = resolve(&fakes().none).unwrap_err();
     assert_eq!(error.to_string(), "yt-dlp: no stream URL for @test");
+}
+
+#[test]
+fn a_video_is_resolved_from_its_page() {
+    assert_eq!(video_page_url("abc"), "https://www.youtube.com/watch?v=abc");
+    let stream = resolve_video(&fakes().two, Path::new("/bin/true"), "abc", LIMIT).unwrap();
+    assert_eq!(stream.video, "https://example/v.m3u8");
+    let error = resolve_video(&fakes().none, Path::new("/bin/true"), "abc", LIMIT).unwrap_err();
+    assert_eq!(error.to_string(), "yt-dlp: no stream URL for abc");
 }
