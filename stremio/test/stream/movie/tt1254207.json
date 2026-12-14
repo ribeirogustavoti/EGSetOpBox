@@ -1,0 +1,19 @@
+{
+  "streams": [
+    {
+      "name": "EGSetOpBox test",
+      "title": "1080p H.264 file",
+      "url": "https://mirrors.mit.edu/kodi/demo-files/BBB/bbb_sunflower_1080p_30fps_normal.mp4"
+    },
+    {
+      "name": "EGSetOpBox test",
+      "title": "Blender's video",
+      "ytId": "aqz-KE-bpKQ"
+    },
+    {
+      "name": "EGSetOpBox test",
+      "title": "Torrent",
+      "infoHash": "dd8255ecdc7ca55fb0bbf81323d87062db1f6d1c"
+    }
+  ]
+}
