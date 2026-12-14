@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! A title's details and their focus.
 
-use egsob_core::{Action, EpisodeInfo, MediaKind, Poster, Query, SeasonInfo, TitleDetails};
+use egsob_core::{
+    Action, EpisodeInfo, MediaKind, Poster, Query, SeasonInfo, StremioTitle, TitleDetails,
+};
 
 use super::{DetailsState, NO_STREAMS, Outcome, episode_line, facts};
 
@@ -98,6 +100,33 @@ fn a_series_asks_each_focused_season_and_moves_in_its_episodes() {
     );
     series.act(Action::Down);
     assert_eq!(series.act(Action::Down), Outcome::Stay, "the last season");
+}
+
+#[test]
+fn a_stremio_series_asks_its_meta_and_has_its_episodes_from_it() {
+    let mut shown = poster(MediaKind::Series, 0);
+    shown.stremio = Some(StremioTitle {
+        addon: "https://a/manifest.json".to_owned(),
+        id: "tt9".to_owned(),
+    });
+    let (mut series, query) = DetailsState::new(&shown);
+    assert_eq!(query, Query::Meta(shown.clone()));
+    assert_eq!(series.take_details(info(MediaKind::Series, 0, &[1])), None);
+    assert_eq!(
+        series.info(),
+        None,
+        "a TMDB title with id 0 is not this one"
+    );
+    let mut details = info(MediaKind::Series, 0, &[1, 2]);
+    details.poster = shown;
+    details.episodes = (episodes(3).into_iter())
+        .map(|episode| (if episode.number == 3 { 2 } else { 1 }, episode))
+        .collect();
+    assert_eq!(series.take_details(details), None, "no season query");
+    assert_eq!(series.episodes().0.len(), 2);
+    assert_eq!(series.act(Action::Down), Outcome::Stay);
+    let (second, _, _) = series.episodes();
+    assert_eq!(second[0].name, "Episode 3");
 }
 
 #[test]

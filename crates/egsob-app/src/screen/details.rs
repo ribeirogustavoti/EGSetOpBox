@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! A title's details and their focus (Chat Master D-330, D-342): a movie's `Play`, or a
-//! series' seasons and the focused season's episodes. Play comes with the Stremio streams
-//! in wave 3, so OK on `Play` or an episode says `No streams found`. Pure state, tested
+//! series' seasons and the focused season's episodes; a Stremio add-on's title has its
+//! details and episodes from the add-on's meta (D-345). Play comes with the stream list, so
+//! until then OK on `Play` or an episode says `No streams found`. Pure state, tested
 //! without a window.
 
-use egsob_core::{Action, EpisodeInfo, MediaKind, Poster, Query, TitleDetails};
+use egsob_core::{Action, EpisodeInfo, MediaKind, Poster, Query, StremioTitle, TitleDetails};
 
 /// Shown on OK on `Play` or an episode until wave 3 brings the streams (D-334, D-342).
 pub const NO_STREAMS: &str = "No streams found";
@@ -28,6 +29,7 @@ pub enum Outcome {
 pub struct DetailsState {
     kind: MediaKind,
     id: u64,
+    stremio: Option<StremioTitle>,
     title: String,
     info: Option<TitleDetails>,
     season: usize,
@@ -39,11 +41,12 @@ pub struct DetailsState {
 }
 
 impl DetailsState {
-    /// The details of `poster`, and the query for them.
+    /// The details of `poster`, and the query for them: TMDB's, or its add-on's meta.
     pub fn new(poster: &Poster) -> (Self, Query) {
         let state = Self {
             kind: poster.kind,
             id: poster.tmdb_id,
+            stremio: poster.stremio.clone(),
             title: poster.title.clone(),
             info: None,
             season: 0,
@@ -52,17 +55,21 @@ impl DetailsState {
             episode: 0,
             message: "",
         };
-        let query = Query::Details {
-            kind: poster.kind,
-            id: poster.tmdb_id,
+        let query = match poster.stremio {
+            Some(_) => Query::Meta(poster.clone()),
+            None => Query::Details {
+                kind: poster.kind,
+                id: poster.tmdb_id,
+            },
         };
         (state, query)
     }
 
     /// Takes the details when they are this title's; the query for the first season's
-    /// episodes of a series.
+    /// episodes of a TMDB series (a Stremio series' come with its details).
     pub fn take_details(&mut self, info: TitleDetails) -> Option<Query> {
-        if info.poster.tmdb_id != self.id || info.poster.kind != self.kind {
+        let poster = &info.poster;
+        if (poster.tmdb_id, poster.kind) != (self.id, self.kind) || poster.stremio != self.stremio {
             return None;
         }
         self.info = Some(info);
@@ -154,12 +161,22 @@ impl DetailsState {
         self.season_query().map_or(Outcome::Stay, Outcome::Ask)
     }
 
-    /// The query for the focused season's episodes.
-    fn season_query(&self) -> Option<Query> {
-        self.season_number().map(|number| Query::Season {
-            id: self.id,
-            number,
-        })
+    /// The query for the focused season's episodes; for a Stremio series, its episodes
+    /// from the details instead.
+    fn season_query(&mut self) -> Option<Query> {
+        let number = self.season_number()?;
+        if self.stremio.is_none() {
+            return Some(Query::Season {
+                id: self.id,
+                number,
+            });
+        }
+        let all = self.info.iter().flat_map(|info| info.episodes.iter());
+        let episodes = (all.filter(|(season, _)| *season == number))
+            .map(|(_, episode)| episode.clone())
+            .collect();
+        self.episodes = Some((number, episodes));
+        None
     }
 
     /// The focused season's number.
