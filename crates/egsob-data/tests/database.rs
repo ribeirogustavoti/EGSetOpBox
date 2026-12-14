@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! Opening the database and its migrations (Chat Master D-263, D-264).
+//! Opening the database and its migrations (Chat Master D-263, D-264, D-336).
 
 use std::fs;
 use std::io;
@@ -26,9 +26,9 @@ impl Drop for TempDir {
 }
 
 #[test]
-fn a_new_database_gets_schema_1() {
+fn a_new_database_gets_schema_2() {
     let database = Database::open_in_memory().unwrap();
-    assert_eq!(database.schema_version().unwrap(), 1);
+    assert_eq!(database.schema_version().unwrap(), 2);
 }
 
 #[test]
@@ -37,18 +37,18 @@ fn opening_again_applies_nothing_twice() {
     let path = dir.0.join("egsob.db");
     drop(Database::open(&path).unwrap());
     let database = Database::open(&path).unwrap();
-    assert_eq!(database.schema_version().unwrap(), 1);
+    assert_eq!(database.schema_version().unwrap(), 2);
     let connection = rusqlite::Connection::open(&path).unwrap();
     let rows: u32 = connection
         .query_row("SELECT COUNT(*) FROM schema_migrations", [], |row| {
             row.get(0)
         })
         .unwrap();
-    assert_eq!(rows, 1);
+    assert_eq!(rows, 2);
 }
 
 #[test]
-fn schema_1_has_every_table() {
+fn the_schema_has_every_table() {
     let dir = TempDir::new("tables").unwrap();
     let path = dir.0.join("egsob.db");
     drop(Database::open(&path).unwrap());
@@ -71,9 +71,37 @@ fn schema_1_has_every_table() {
         "schema_migrations",
         "secrets",
         "settings",
+        "stremio_addons",
         "watch_progress",
     ];
     assert_eq!(tables, expected);
+}
+
+#[test]
+fn schema_2_adds_the_continue_watching_columns() {
+    let dir = TempDir::new("progress").unwrap();
+    let path = dir.0.join("egsob.db");
+    drop(Database::open(&path).unwrap());
+    let connection = rusqlite::Connection::open(&path).unwrap();
+    let mut statement = connection
+        .prepare("SELECT name FROM pragma_table_info('watch_progress') ORDER BY cid")
+        .unwrap();
+    let columns: Vec<String> = statement
+        .query_map([], |row| row.get(0))
+        .unwrap()
+        .collect::<Result<_, _>>()
+        .unwrap();
+    let expected = [
+        "media_id",
+        "position_s",
+        "duration_s",
+        "updated_at",
+        "kind",
+        "title",
+        "poster_url",
+        "tmdb_id",
+    ];
+    assert_eq!(columns, expected);
 }
 
 #[test]
@@ -93,7 +121,7 @@ fn a_database_from_a_newer_egsob_is_refused() {
         Database::open(&path),
         Err(DataError::TooNew {
             found: 99,
-            known: 1
+            known: 2
         })
     ));
 }
