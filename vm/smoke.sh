@@ -178,6 +178,10 @@ main() {
 	check_journal channels "egsob: channels ready (10)"
 	# The guide feed is downloaded and stored at start (D-311, D-313).
 	check_journal guide "egsob: guide ready ("
+	# The image adds the test Stremio add-on, whose catalog becomes a row of Home (D-337,
+	# D-345).
+	check_journal stremio "egsob: stremio add-ons ready ("
+	check_journal stremio-row 'egsob: stremio catalog "Blender open movies · EGSetOpBox test": 2 titles'
 	check_cec
 	check_select
 	check_mpv
