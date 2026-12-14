@@ -28,7 +28,7 @@ pub use channels::{Channel, TEST_GROUP, channel_list};
 pub use error::CoreError;
 pub use guide::{GUIDE_URL, GuideChannel, GuideUpdates, Programme, update_guide};
 pub use home::{HomeFeed, HomeRow, HomeRows, MediaKind, Poster, StremioTitle, TMDB_KEY};
-pub use library::{SAVE_EVERY, Saved, Watch, episode_id, movie_id};
+pub use library::{CONTINUE_WATCHING, SAVE_EVERY, Saved, Watch, episode_id, movie_id};
 pub use live::{AddonScript, DRM_REASON, LiveResolve, Stream};
 pub use network::local_ipv4;
 pub use playback::{FrameStats, Playback, PlaybackEvent, VideoSurface};

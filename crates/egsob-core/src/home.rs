@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! Home's poster rows (Chat Master D-327, D-328, D-329, D-333): TMDB's popular movies and
-//! series, then the catalogs of the Stremio add-ons that are on, loaded on a background
-//! thread with their posters.
+//! Home's poster rows (Chat Master D-327, D-328, D-329, D-333, D-335): Continue watching,
+//! TMDB's popular movies and series, then the catalogs of the Stremio add-ons that are on,
+//! loaded on a background thread with their posters.
 
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{self, Receiver, Sender};
@@ -10,7 +10,9 @@ use std::thread;
 use egsob_catalog::{
     IMAGE_BASE, IMAGES_DIR, ImageCache, Kind, MAX_IMAGES, TMDB_API, Tmdb, TmdbTitle,
 };
+use egsob_data::ProgressEntry;
 
+use crate::library::{continue_row, in_progress};
 use crate::log;
 use crate::store::Store;
 use crate::stremio::{catalog_rows, enabled_addons};
@@ -97,12 +99,14 @@ impl HomeFeed {
             }
         });
         let addons = store.map_or_default(enabled_addons);
+        let entries = store.map_or_default(in_progress);
         let tmdb = key.map(|key| Tmdb::with_base(tmdb.0, &key).with_images(tmdb.1));
         if tmdb.is_none() && addons.is_empty() {
             sender.send(HomeRows::NoKey(Vec::new())).ok();
         } else {
             let cache = ImageCache::new(images, MAX_IMAGES);
-            thread::spawn(move || load(tmdb.as_ref(), &addons, &cache, &sender));
+            let sources = (tmdb, addons, entries);
+            thread::spawn(move || load(&sources, &cache, &sender));
         }
         Self { receiver }
     }
@@ -114,15 +118,18 @@ impl HomeFeed {
     }
 }
 
-/// Loads the popular movies and series with `tmdb`, then the catalogs of `addons`, sends
-/// them, then sends them again once their posters are on disk.
-fn load(
-    tmdb: Option<&Tmdb>,
-    addons: &[(String, String)],
-    cache: &ImageCache,
-    sender: &Sender<HomeRows>,
-) {
-    let mut rows = tmdb.map_or_default(popular_rows);
+/// TMDB, when a key is stored; the Stremio add-ons that are on; the titles in progress.
+type Sources = (Option<Tmdb>, Vec<(String, String)>, Vec<ProgressEntry>);
+
+/// Loads Continue watching (D-335), the popular movies and series with TMDB, then the
+/// catalogs of the add-ons, sends them, then sends them again once their posters are on
+/// disk.
+fn load((tmdb, addons, entries): &Sources, cache: &ImageCache, sender: &Sender<HomeRows>) {
+    let tmdb = tmdb.as_ref();
+    let mut rows: Vec<HomeRow> = continue_row(entries, tmdb.is_some(), addons)
+        .into_iter()
+        .collect();
+    rows.extend(tmdb.map_or_default(popular_rows));
     rows.extend(catalog_rows(addons));
     let send = |rows| match tmdb {
         Some(_) => HomeRows::Rows(rows),
