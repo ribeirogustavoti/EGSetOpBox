@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# First-party test add-on (Chat Master D-284, D-309): one DASH channel protected by
+# Widevine, which the box does not play: OK shows `DRM-protected – not playable`.
+# Its channel is number 803 in group Test on the channel list (D-305).
+
+[addon]
+id = "test.drm"
+name = "Test DRM"
+version = "1.0.0"
+api = 1
+description = "A Widevine-protected DASH test stream, to check DRM detection"
+languages = ["en"]
+
+[[channel]]
+name = "Sintel with Widevine (DRM test)"
+url = "https://storage.googleapis.com/shaka-demo-assets/sintel-widevine/dash.mpd"
+number = 803
+group = "Test"
