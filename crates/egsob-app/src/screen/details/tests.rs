@@ -6,6 +6,7 @@ use egsob_core::{
     TestItem, TestSource, TitleDetails, Watch,
 };
 
+use super::resume::START_OVER;
 use super::{DetailsState, FINDING, NO_STREAMS, Outcome, Play, episode_line, facts};
 
 fn poster(kind: MediaKind, id: u64) -> Poster {
@@ -119,7 +120,12 @@ fn play_asks_the_streams_and_lists_them_over_the_details() {
         poster_url: None,
         tmdb_id: 7,
     };
-    assert_eq!(movie.act(Action::Ok), Outcome::Play(Play { item, watch }));
+    let play = Play {
+        item,
+        watch,
+        start: None,
+    };
+    assert_eq!(movie.act(Action::Ok), Outcome::Pick(play));
     assert_eq!(
         movie.act(Action::Back),
         Outcome::Stay,
@@ -146,7 +152,7 @@ fn an_episode_asks_its_streams_with_the_series_id() {
     };
     assert_eq!(series.act(Action::Ok), Outcome::Ask(asked));
     series.take_streams("tt9:1:2", vec![stream(Some("https://v/2.mp4"))]);
-    let Outcome::Play(play) = series.act(Action::Ok) else {
+    let Outcome::Pick(play) = series.act(Action::Ok) else {
         panic!("the episode does not play");
     };
     assert_eq!(play.watch.media_id, "series:tt9:1:2");
@@ -154,6 +160,35 @@ fn an_episode_asks_its_streams_with_the_series_id() {
         (play.watch.kind, play.watch.tmdb_id),
         (MediaKind::Series, 2)
     );
+}
+
+#[test]
+fn a_stream_picked_can_resume_where_it_was_left_or_start_over() {
+    let (mut movie, _) = DetailsState::new(&poster(MediaKind::Movie, 7));
+    let mut details = info(MediaKind::Movie, 7, &[]);
+    details.stream_id = Some("tt1".to_owned());
+    movie.take_details(details);
+    movie.act(Action::Ok);
+    movie.take_streams("tt1", vec![stream(Some("https://v/1.mp4"))]);
+    let Outcome::Pick(play) = movie.act(Action::Ok) else {
+        panic!("no stream picked");
+    };
+    movie.offer_resume(play.clone(), 252.0);
+    let lines = vec!["Resume from 0:04:12".to_owned(), START_OVER.to_owned()];
+    assert_eq!(movie.streams(), Some((lines, 0, 0)));
+    let resumed = Play {
+        start: Some(252.0),
+        ..play.clone()
+    };
+    assert_eq!(movie.act(Action::Ok), Outcome::Play(resumed));
+    movie.act(Action::Down);
+    assert_eq!(movie.act(Action::Ok), Outcome::Play(play));
+    assert_eq!(
+        movie.act(Action::Back),
+        Outcome::Stay,
+        "back to the streams"
+    );
+    assert_eq!(movie.streams().map(|(lines, _, _)| lines.len()), Some(1));
 }
 
 #[test]

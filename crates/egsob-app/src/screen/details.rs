@@ -3,8 +3,8 @@
 //! series' seasons and the focused season's episodes; a Stremio add-on's title has its
 //! details and episodes from the add-on's meta (D-345). OK on `Play` or an episode asks
 //! the Stremio add-ons for its streams and lists them over the details; OK on a stream
-//! plays it, its position saved as the movie's or the episode's (D-335). Pure state, tested
-//! without a window.
+//! plays it, its position saved as the movie's or the episode's, after offering to resume
+//! it where it was left (D-335). Pure state, tested without a window.
 
 use egsob_core::{
     Action, EpisodeInfo, MediaKind, Poster, Query, StreamChoice, StremioTitle, TestItem,
@@ -20,8 +20,12 @@ pub const FINDING: &str = "Finding streams…";
 /// Season or episode lines on screen.
 pub const LINES: usize = 6;
 
+mod resume;
+
+use resume::Resume;
+
 /// What a key on the details asks of Home.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum Outcome {
     /// Nothing more.
     Stay,
@@ -29,21 +33,26 @@ pub enum Outcome {
     Close,
     /// Ask the catalog.
     Ask(Query),
+    /// This stream was picked: Home offers to resume it ([`DetailsState::offer_resume`])
+    /// or plays it.
+    Pick(Play),
     /// Play this stream on its own (D-345).
     Play(Play),
 }
 
 /// A stream to play on its own, and the movie or episode to save its position as (D-335).
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct Play {
     /// The stream, with the title's name.
     pub item: TestItem,
     /// The movie or the episode.
     pub watch: Watch,
+    /// Where to start, in seconds; `None` from the start.
+    pub start: Option<f64>,
 }
 
 /// The details shown: the title, its details once they come, and the focus.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct DetailsState {
     kind: MediaKind,
     id: u64,
@@ -59,6 +68,8 @@ pub struct DetailsState {
     streams: Option<(String, Option<Vec<StreamChoice>>, usize)>,
     /// The media id of the movie or the episode the streams are of.
     media_id: String,
+    /// The choice to resume the stream picked, over the streams.
+    resume: Option<Resume>,
     message: &'static str,
 }
 
@@ -77,6 +88,7 @@ impl DetailsState {
             episode: 0,
             streams: None,
             media_id: String::new(),
+            resume: None,
             message: "",
         };
         let query = match poster.stremio {
@@ -126,6 +138,11 @@ impl DetailsState {
         }
     }
 
+    /// Offers to resume `play` at `at` seconds, or to start it over.
+    pub fn offer_resume(&mut self, play: Play, at: f64) {
+        self.resume = Some(Resume::new(play, at));
+    }
+
     /// Shows `message` (why the details or episodes did not come).
     pub fn set_message(&mut self, message: &'static str) {
         self.message = message;
@@ -137,6 +154,11 @@ impl DetailsState {
     /// the seasons (asking the season's episodes) or the episodes, Right/OK go to the
     /// episodes, Left back to the seasons, OK on an episode asks its streams.
     pub fn act(&mut self, action: Action) -> Outcome {
+        if let Some(resume) = &mut self.resume {
+            let outcome = resume.act(action);
+            self.resume = self.resume.take().filter(|_| outcome.is_some());
+            return outcome.unwrap_or(Outcome::Stay);
+        }
         if let Some((_, list, at)) = &mut self.streams {
             match action {
                 Action::Back => {
@@ -153,7 +175,8 @@ impl DetailsState {
                         let title = self.title.clone();
                         let item = TestItem { title, source };
                         let watch = self.watch();
-                        return Outcome::Play(Play { item, watch });
+                        let start = None;
+                        return Outcome::Pick(Play { item, watch, start });
                     }
                 }
                 _ => {}
@@ -184,9 +207,12 @@ impl DetailsState {
         Outcome::Stay
     }
 
-    /// The streams' lines (`<add-on> · <name> · <title>`), the focused one and the first
-    /// on screen; `None` unless the streams came.
+    /// The streams' lines (`<add-on> · <name> · <title>`), or the choice to resume, the
+    /// focused one and the first on screen; `None` unless the streams came.
     pub fn streams(&self) -> Option<(Vec<String>, usize, usize)> {
+        if let Some(resume) = &self.resume {
+            return Some(resume.lines());
+        }
         let (_, Some(list), at) = self.streams.as_ref()? else {
             return None;
         };

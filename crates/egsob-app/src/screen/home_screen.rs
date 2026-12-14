@@ -12,7 +12,7 @@ use egsob_core::{Action, CatalogQueries, HomeFeed, MediaKind, Poster, Query, log
 use slint::{Model, ModelRc, SharedString, VecModel};
 
 use super::State;
-use super::details::{DetailsState, Outcome};
+use super::details::{DetailsState, Outcome, Play};
 use super::entry_screen::EntryScreen;
 use super::home::{Entry, Grid, HomeFocus, MENU, Page, Picked};
 use super::home_rows::{Images, details_view, index};
@@ -96,7 +96,8 @@ impl HomeScreen {
 /// What an action does on Home (D-327, D-342): the arrows move the focus (a grid asks its
 /// next page on its last line), OK picks the focused entry or poster, Back on a grid returns
 /// to Home; the other keys do nothing. On the details, a stream picked plays on its own,
-/// its position saved (D-335), and Home with the details comes back after it (D-345).
+/// after offering to resume it where it was left, its position saved (D-335), and Home
+/// with the details comes back after it (D-345).
 pub(super) fn act(state: &mut State, action: Action) {
     if entry::act(state, action) {
         return;
@@ -106,11 +107,14 @@ pub(super) fn act(state: &mut State, action: Action) {
         match details.act(action) {
             Outcome::Close => home.details = None,
             Outcome::Ask(query) => home.queries.ask(query),
-            Outcome::Play(play) => {
-                log::info(&format!("stremio stream: {}", play.item.title));
-                state.watching = Some(Watching::new(play.watch, Instant::now()));
-                state.autoplay.play_once(play.item);
+            Outcome::Pick(play) => {
+                let store = state.settings.store();
+                match store.and_then(|store| store.resume_at(&play.watch.media_id)) {
+                    Some(at) => details.offer_resume(play, at),
+                    None => play_stream(state, play),
+                }
             }
+            Outcome::Play(play) => play_stream(state, play),
             Outcome::Stay => {}
         }
         return;
@@ -134,6 +138,13 @@ pub(super) fn act(state: &mut State, action: Action) {
     {
         home.queries.ask(query);
     }
+}
+
+/// Plays `play` on its own, its position saved (D-335, D-345).
+fn play_stream(state: &mut State, play: Play) {
+    log::info(&format!("stremio stream: {}", play.item.title));
+    state.watching = Some(Watching::new(play.watch, play.start, Instant::now()));
+    state.autoplay.play_once(play.item);
 }
 
 /// What OK does on the focused menu entry or poster.
