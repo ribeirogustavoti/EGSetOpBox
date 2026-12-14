@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! Add-on manifests (Chat Master D-285).
+//! Add-on manifests (Chat Master D-285, D-310).
 
 use egsob_addons::{AddonError, ChannelSource, Script, parse_manifest};
 
@@ -33,6 +33,7 @@ name = "News"
 url = "https://example.org/live.m3u8"
 number = 101
 group = "News"
+epg_id = "News.example@SD"
 
 [[channel]]
 name = "Live"
@@ -61,6 +62,11 @@ net_allow = ["example.org"]
     );
     assert_eq!(manifest.channels[0].number, Some(101));
     assert_eq!(manifest.channels[0].group.as_deref(), Some("News"));
+    assert_eq!(
+        manifest.channels[0].epg_id.as_deref(),
+        Some("News.example@SD")
+    );
+    assert_eq!(manifest.channels[1].epg_id, None);
     assert_eq!(
         manifest.script,
         Some(Script {
