@@ -2,11 +2,12 @@
 //! A title's details and their focus (Chat Master D-330, D-342): a movie's `Play`, or a
 //! series' seasons and the focused season's episodes; a Stremio add-on's title has its
 //! details and episodes from the add-on's meta (D-345). OK on `Play` or an episode asks
-//! the Stremio add-ons for its streams and lists them over the details. Pure state, tested
-//! without a window.
+//! the Stremio add-ons for its streams and lists them over the details; OK on a stream
+//! plays it. Pure state, tested without a window.
 
 use egsob_core::{
-    Action, EpisodeInfo, MediaKind, Poster, Query, StreamChoice, StremioTitle, TitleDetails,
+    Action, EpisodeInfo, MediaKind, Poster, Query, StreamChoice, StremioTitle, TestItem,
+    TitleDetails,
 };
 
 /// Shown when no add-on has a stream for the movie or episode (D-334, D-342).
@@ -27,6 +28,8 @@ pub enum Outcome {
     Close,
     /// Ask the catalog.
     Ask(Query),
+    /// Play this stream on its own (D-345).
+    Play(TestItem),
 }
 
 /// The details shown: the title, its details once they come, and the focus.
@@ -115,7 +118,8 @@ impl DetailsState {
         self.message = message;
     }
 
-    /// What `action` does: on the streams, Up/Down move and Back returns to the details;
+    /// What `action` does: on the streams, Up/Down move, OK plays the focused one (not a
+    /// torrent) and Back returns to the details;
     /// otherwise Back closes; on a movie OK asks its streams; on a series Up/Down move in
     /// the seasons (asking the season's episodes) or the episodes, Right/OK go to the
     /// episodes, Left back to the seasons, OK on an episode asks its streams.
@@ -129,6 +133,13 @@ impl DetailsState {
                 Action::Up | Action::Down => {
                     let count = list.as_ref().map_or(0, Vec::len);
                     *at = step(*at, by(action), count);
+                }
+                Action::Ok => {
+                    let stream = list.as_ref().and_then(|list| list.get(*at));
+                    if let Some(source) = stream.and_then(|stream| stream.source.clone()) {
+                        let title = self.title.clone();
+                        return Outcome::Play(TestItem { title, source });
+                    }
                 }
                 _ => {}
             }

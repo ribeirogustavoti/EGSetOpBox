@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! Auto-play of the test list (Chat Master D-188, D-250): order, timing and the screen to show.
-//! Pure state with the time passed in, so it is tested without a player or a clock.
+//! Auto-play of the test list (Chat Master D-188, D-250): order, timing and the screen to show;
+//! and one stream played on its own (a Stremio stream from Home, D-345), after which the list
+//! comes back. Pure state with the time passed in, so it is tested without a player or a
+//! clock.
 
 use std::time::{Duration, Instant};
 
@@ -58,6 +60,8 @@ pub struct AutoPlay {
     splash_until: Instant,
     pending: Option<TestSource>,
     stop: bool,
+    /// The item played on its own, if one is.
+    once: Option<TestItem>,
 }
 
 impl AutoPlay {
@@ -74,7 +78,17 @@ impl AutoPlay {
             splash_until: now + SPLASH_TIME,
             pending: None,
             stop: false,
+            once: None,
         })
+    }
+
+    /// Plays `item` on its own (OK on a stream, D-345): when it ends, or its error has
+    /// shown, the list comes back; channel up and down do nothing meanwhile.
+    pub fn play_once(&mut self, item: TestItem) {
+        self.phase = Phase::Loading;
+        self.pending = Some(item.source.clone());
+        self.stop = false;
+        self.once = Some(item);
     }
 
     /// Plays item `index` (OK on the list, D-250); the last item when past the end.
@@ -90,6 +104,7 @@ impl AutoPlay {
             self.pending = None;
             self.stop = true;
         }
+        self.once = None;
     }
 
     /// Index of the current item: the one to focus on the list after [`Self::back`].
@@ -172,12 +187,13 @@ impl AutoPlay {
     /// Title of the current item.
     #[must_use]
     pub fn title(&self) -> &str {
-        &self.items[self.index].title
+        let item = self.once.as_ref().unwrap_or(&self.items[self.index]);
+        &item.title
     }
 
     /// Skips to the next item (channel up), on any screen but the splash and the list.
     pub fn next(&mut self) {
-        if self.phase != Phase::Listing {
+        if self.phase != Phase::Listing && self.once.is_none() {
             self.advance();
         }
     }
@@ -185,13 +201,18 @@ impl AutoPlay {
     /// Goes back to the previous item (channel down), on any screen but the splash and the
     /// list; before the first comes the last.
     pub fn previous(&mut self) {
-        if self.phase != Phase::Listing {
+        if self.phase != Phase::Listing && self.once.is_none() {
             self.index = (self.index + self.items.len() - 1) % self.items.len();
             self.load_current();
         }
     }
 
+    /// The next item, or the list after an item played on its own.
     fn advance(&mut self) {
+        if self.once.is_some() {
+            self.back();
+            return;
+        }
         self.index = (self.index + 1) % self.items.len();
         self.load_current();
     }

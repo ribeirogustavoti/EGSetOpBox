@@ -3,7 +3,7 @@
 
 use egsob_core::{
     Action, EpisodeInfo, MediaKind, Poster, Query, SeasonInfo, StreamChoice, StremioTitle,
-    TestSource, TitleDetails,
+    TestItem, TestSource, TitleDetails,
 };
 
 use super::{DetailsState, FINDING, NO_STREAMS, Outcome, episode_line, facts};
@@ -102,6 +102,17 @@ fn play_asks_the_streams_and_lists_them_over_the_details() {
     movie.act(Action::Down);
     movie.act(Action::Down);
     assert_eq!(movie.streams().map(|(_, at, _)| at), Some(1));
+    assert_eq!(
+        movie.act(Action::Ok),
+        Outcome::Stay,
+        "a torrent does not play"
+    );
+    movie.act(Action::Up);
+    let item = TestItem {
+        title: "Title".to_owned(),
+        source: TestSource::Url("https://v/1.mp4".to_owned()),
+    };
+    assert_eq!(movie.act(Action::Ok), Outcome::Play(item));
     assert_eq!(
         movie.act(Action::Back),
         Outcome::Stay,

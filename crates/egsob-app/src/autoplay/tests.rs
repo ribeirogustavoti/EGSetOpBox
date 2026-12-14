@@ -206,3 +206,30 @@ fn the_items_after_the_kept_ones_can_be_replaced() {
     autoplay.replace_after(0, Vec::new());
     assert_eq!(autoplay.titles().collect::<Vec<_>>(), ["Title a"]);
 }
+
+#[test]
+fn an_item_played_once_returns_to_the_list_after_its_end_or_error() {
+    let start = Instant::now();
+    let mut autoplay = playing(start);
+    let start = start + SPLASH_TIME;
+    autoplay.report(Report::Started, start);
+    let stream = TestItem {
+        title: "Stream".to_owned(),
+        source: url("https://v/9.mp4"),
+    };
+    autoplay.play_once(stream.clone());
+    assert_eq!(autoplay.take_load(), Some(url("https://v/9.mp4")));
+    assert_eq!(autoplay.title(), "Stream");
+    autoplay.next();
+    autoplay.previous();
+    assert_eq!(autoplay.take_load(), None, "no channel keys");
+    autoplay.report(Report::Started, start);
+    autoplay.report(Report::Ended, start);
+    assert_eq!(autoplay.screen(start), Screen::List);
+    assert_eq!((autoplay.index(), autoplay.title()), (0, "Title a"));
+    autoplay.play_once(stream);
+    autoplay.report(Report::Failed("gone".to_owned()), start);
+    autoplay.tick(start + ERROR_TIME);
+    assert_eq!(autoplay.screen(start + ERROR_TIME), Screen::List);
+    assert_eq!(autoplay.take_load(), None);
+}

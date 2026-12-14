@@ -93,7 +93,8 @@ impl HomeScreen {
 
 /// What an action does on Home (D-327, D-342): the arrows move the focus (a grid asks its
 /// next page on its last line), OK picks the focused entry or poster, Back on a grid returns
-/// to Home; the other keys do nothing.
+/// to Home; the other keys do nothing. On the details, a stream picked plays on its own
+/// and Home with the details comes back after it (D-345).
 pub(super) fn act(state: &mut State, action: Action) {
     if entry::act(state, action) {
         return;
@@ -103,6 +104,10 @@ pub(super) fn act(state: &mut State, action: Action) {
         match details.act(action) {
             Outcome::Close => home.details = None,
             Outcome::Ask(query) => home.queries.ask(query),
+            Outcome::Play(item) => {
+                log::info(&format!("stremio stream: {}", item.title));
+                state.autoplay.play_once(item);
+            }
             Outcome::Stay => {}
         }
         return;
