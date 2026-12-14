@@ -6,6 +6,7 @@
 //! changes while it shows.
 
 use std::rc::Rc;
+use std::time::Instant;
 
 use egsob_core::{Action, CatalogQueries, HomeFeed, MediaKind, Poster, Query, log};
 use slint::{Model, ModelRc, SharedString, VecModel};
@@ -15,6 +16,7 @@ use super::details::{DetailsState, Outcome};
 use super::entry_screen::EntryScreen;
 use super::home::{Entry, Grid, HomeFocus, MENU, Page, Picked};
 use super::home_rows::{Images, details_view, index};
+use super::watching::Watching;
 use crate::autoplay::Screen;
 use crate::ui::{DetailsView, HomeRow, HomeView, Placeholder};
 
@@ -93,8 +95,8 @@ impl HomeScreen {
 
 /// What an action does on Home (D-327, D-342): the arrows move the focus (a grid asks its
 /// next page on its last line), OK picks the focused entry or poster, Back on a grid returns
-/// to Home; the other keys do nothing. On the details, a stream picked plays on its own
-/// and Home with the details comes back after it (D-345).
+/// to Home; the other keys do nothing. On the details, a stream picked plays on its own,
+/// its position saved (D-335), and Home with the details comes back after it (D-345).
 pub(super) fn act(state: &mut State, action: Action) {
     if entry::act(state, action) {
         return;
@@ -104,9 +106,10 @@ pub(super) fn act(state: &mut State, action: Action) {
         match details.act(action) {
             Outcome::Close => home.details = None,
             Outcome::Ask(query) => home.queries.ask(query),
-            Outcome::Play(item) => {
-                log::info(&format!("stremio stream: {}", item.title));
-                state.autoplay.play_once(item);
+            Outcome::Play(play) => {
+                log::info(&format!("stremio stream: {}", play.item.title));
+                state.watching = Some(Watching::new(play.watch, Instant::now()));
+                state.autoplay.play_once(play.item);
             }
             Outcome::Stay => {}
         }

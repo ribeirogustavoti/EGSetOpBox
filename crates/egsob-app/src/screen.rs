@@ -40,6 +40,7 @@ mod relist;
 mod settings;
 mod settings_screen;
 mod tick;
+mod watching;
 
 use digits::Digits;
 use groups::Groups;
@@ -48,6 +49,7 @@ use home_screen::HomeScreen;
 use list::ListFocus;
 use pointer::Pointer;
 use settings_screen::SettingsScreen;
+use watching::Watching;
 
 /// How often the player is polled and the screen updated.
 const TICK: Duration = Duration::from_millis(250);
@@ -71,6 +73,8 @@ struct State {
     /// The first row the list shows, while it shows.
     shown_top: Option<usize>,
     pointer: Pointer,
+    /// The movie or episode of a stream played on its own (D-335).
+    watching: Option<Watching>,
     loader: Loader,
     osd: Osd,
     frames: FrameLog,
@@ -130,6 +134,7 @@ pub fn start(
         settings,
         shown_top: None,
         pointer: Pointer::default(),
+        watching: None,
         loader: Loader::default(),
         osd: Osd::default(),
         frames: FrameLog::default(),
@@ -190,6 +195,7 @@ fn on_key(state: &mut State, playback: Playback, action: Option<Action>) {
         Action::ChannelUp => list_screen::zap(state, 1),
         Action::ChannelDown => list_screen::zap(state, -1),
         Action::Back | Action::Stop => {
+            watching::stop(state, playback);
             state.autoplay.back();
             list_screen::focus_current(state);
         }
@@ -206,14 +212,15 @@ fn on_key(state: &mut State, playback: Playback, action: Option<Action>) {
 /// writes the frame statistics.
 fn step(state: &mut State, playback: Playback, window: &Placeholder) {
     let now = Instant::now();
-    let autoplay = &mut state.autoplay;
     while let Some(event) = playback.next_event() {
         let report = report(event);
         if report == Report::Started {
-            log::info(&playing_line(autoplay.title()));
+            log::info(&playing_line(state.autoplay.title()));
         }
-        autoplay.report(report, now);
+        watching::report(state, &report);
+        state.autoplay.report(report, now);
     }
+    let autoplay = &mut state.autoplay;
     if autoplay.take_stop() {
         state.loader = Loader::default();
         if let Err(error) = playback.stop() {
@@ -243,6 +250,7 @@ fn step(state: &mut State, playback: Playback, window: &Placeholder) {
     if state.settings.poll_stremio() {
         state.settings.show(window, screen == Screen::List);
     }
+    watching::tick(state, playback, screen == Screen::Video, now);
     tick::hide_pointer(window, state, now);
     tick::show_osd(window, state, playback, now);
     tick::log_frames(state, playback, &screen, now);
