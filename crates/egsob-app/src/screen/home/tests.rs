@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! Home's focus: the menu, the rows and their scroll.
 
-use egsob_core::{MediaKind, Poster, Query};
+use egsob_core::{HomeRow, MediaKind, Poster, Query};
 
 use super::{Entry, Grid, HomeFocus, Page, Picked, Search};
 
@@ -147,21 +147,33 @@ fn a_search_shows_movies_then_series() {
     assert_eq!(query, Query::Search("in".to_owned()));
     let mut found = posters(2);
     found[0].kind = MediaKind::Series;
-    assert_eq!(search.take("other", found.clone()), None);
-    assert_eq!(search.take("in", found.clone()), Some(2));
+    let catalogs = vec![
+        HomeRow {
+            title: "Top · Example".to_owned(),
+            posters: posters(3),
+        },
+        HomeRow {
+            title: "Empty · Example".to_owned(),
+            posters: Vec::new(),
+        },
+    ];
+    assert_eq!(search.take("other", found.clone(), Vec::new()), None);
+    assert_eq!(search.take("in", found.clone(), catalogs.clone()), Some(5));
     assert_eq!(
-        search.take("in", found),
+        search.take("in", found, catalogs),
         None,
         "the second answer has the images"
     );
-    let rows: Vec<(&str, usize)> = (Page::Search(search).rows().iter())
-        .map(|(title, posters)| (*title, posters.len()))
+    let rows: Vec<(String, usize)> = (Page::Search(search).rows().into_iter())
+        .map(|(title, posters)| (title, posters.len()))
         .collect();
-    assert_eq!(rows, [("Movies", 1), ("Series", 1)]);
+    let rows: Vec<(&str, usize)> = rows.iter().map(|(t, n)| (t.as_str(), *n)).collect();
+    assert_eq!(rows, [("Movies", 1), ("Series", 1), ("Top · Example", 3)]);
     let (mut grid, _) = Grid::new(MediaKind::Movie);
     grid.take(1, 1, posters(7));
-    let lines: Vec<(&str, usize)> = (Page::Grid(grid).rows().iter())
-        .map(|(title, posters)| (*title, posters.len()))
+    let lines: Vec<(String, usize)> = (Page::Grid(grid).rows().into_iter())
+        .map(|(title, posters)| (title, posters.len()))
         .collect();
+    let lines: Vec<(&str, usize)> = lines.iter().map(|(t, n)| (t.as_str(), *n)).collect();
     assert_eq!(lines, [("", 6), ("", 1)]);
 }
