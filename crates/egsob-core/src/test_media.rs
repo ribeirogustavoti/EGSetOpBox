@@ -22,6 +22,8 @@ pub enum TestSource {
     YouTube(String),
     /// An add-on channel whose script gives the stream each time it plays (D-287).
     Script(AddonScript),
+    /// A video, by id (a Stremio stream's `ytId`, D-334), resolved each time it plays.
+    Video(String),
 }
 
 /// One entry of the test list.

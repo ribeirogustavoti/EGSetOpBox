@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! Starts the player on an item's source: at once for a URL, after a background resolve for a
-//! live channel or an add-on script (Chat Master D-235, D-287), after a DRM check for an HLS
-//! or DASH manifest (D-309).
+//! live channel, a video or an add-on script (Chat Master D-235, D-287, D-334), after a DRM
+//! check for an HLS or DASH manifest (D-309).
 
 use egsob_core::{DRM_REASON, LiveResolve, Playback, TestSource, log};
 
@@ -36,6 +36,10 @@ impl Loader {
             }
             TestSource::Script(script) => {
                 self.resolving = Some(LiveResolve::start_script(&script));
+                playback.stop()
+            }
+            TestSource::Video(id) => {
+                self.resolving = Some(LiveResolve::start_video(&id));
                 playback.stop()
             }
         }

@@ -141,6 +141,7 @@ fn source(source: &TestSource) -> String {
         TestSource::Url(url) => format!("url:{url}"),
         TestSource::YouTube(handle) => format!("youtube:{handle}"),
         TestSource::Script(script) => format!("resolve:{}", script.call.function),
+        TestSource::Video(id) => format!("video:{id}"),
     }
 }
 
