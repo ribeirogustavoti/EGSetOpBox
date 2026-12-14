@@ -126,6 +126,18 @@ impl Store {
         })
     }
 
+    /// The value of the secret `name`, when it is stored and can be read.
+    ///
+    /// # Errors
+    ///
+    /// When it cannot be read.
+    pub(crate) fn secret(&self, name: &str) -> Result<Option<String>, CoreError> {
+        Ok(match self.status_and_value(name)? {
+            Secret::Set(value) => Some(value),
+            Secret::NotSet | Secret::Removed => None,
+        })
+    }
+
     /// Stores `value` as the secret `name`.
     ///
     /// # Errors
@@ -235,6 +247,11 @@ impl Store {
         Addons::new(&self.database)
             .set_enabled(id, enabled)
             .map_err(CoreError::service)
+    }
+
+    /// The secret `name` as the database gives it.
+    fn status_and_value(&self, name: &str) -> Result<Secret, CoreError> {
+        self.secrets().get(name).map_err(CoreError::service)
     }
 
     fn secrets(&self) -> Secrets<'_> {
