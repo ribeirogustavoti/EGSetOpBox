@@ -1,0 +1,156 @@
+// SPDX-License-Identifier: GPL-3.0-only
+//! Home's poster rows (Chat Master D-327, D-328, D-329): TMDB's popular movies and series,
+//! loaded on a background thread with their posters.
+
+use std::path::{Path, PathBuf};
+use std::sync::mpsc::{self, Receiver, Sender};
+use std::thread;
+
+use egsob_catalog::{
+    IMAGE_BASE, IMAGES_DIR, ImageCache, Kind, MAX_IMAGES, TMDB_API, Tmdb, TmdbTitle,
+};
+
+use crate::log;
+use crate::store::Store;
+
+/// The secret that holds the TMDB API key (D-277).
+pub const TMDB_KEY: &str = "tmdb.api_key";
+
+/// A movie or a series.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MediaKind {
+    /// A movie.
+    Movie,
+    /// A series.
+    Series,
+}
+
+/// A title on a row.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Poster {
+    /// Movie or series.
+    pub kind: MediaKind,
+    /// TMDB's id.
+    pub tmdb_id: u64,
+    /// The title.
+    pub title: String,
+    /// The poster's URL.
+    pub poster_url: Option<String>,
+    /// The poster's file, once downloaded.
+    pub image: Option<PathBuf>,
+}
+
+/// A row of Home: its title and its posters.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct HomeRow {
+    /// The row's title, e.g. `Popular movies`.
+    pub title: String,
+    /// The titles, in TMDB's order.
+    pub posters: Vec<Poster>,
+}
+
+/// What Home's rows are now.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum HomeRows {
+    /// No TMDB API key is stored (or there is no database).
+    NoKey,
+    /// The rows that could be loaded; a row that failed is left out.
+    Rows(Vec<HomeRow>),
+}
+
+/// Home's rows, loaded on their own thread.
+pub struct HomeFeed {
+    receiver: Receiver<HomeRows>,
+}
+
+impl HomeFeed {
+    /// Starts loading the rows from TMDB with the key in `store`, and their posters into
+    /// `/var/lib/egsob/images`.
+    #[must_use]
+    pub fn start(store: Option<&Store>) -> Self {
+        Self::start_from((TMDB_API, IMAGE_BASE), Path::new(IMAGES_DIR), store)
+    }
+
+    /// Starts loading the rows from the TMDB API and image host in `tmdb`, and their posters
+    /// into `images`.
+    #[must_use]
+    pub fn start_from(tmdb: (&str, &str), images: &Path, store: Option<&Store>) -> Self {
+        let (sender, receiver) = mpsc::channel();
+        let key = store.and_then(|store| match store.secret(TMDB_KEY) {
+            Ok(key) => key,
+            Err(error) => {
+                log::warn(&format!("home: {error}"));
+                None
+            }
+        });
+        match key {
+            Some(key) => {
+                let tmdb = Tmdb::with_base(tmdb.0, &key).with_images(tmdb.1);
+                let cache = ImageCache::new(images, MAX_IMAGES);
+                thread::spawn(move || load(&tmdb, &cache, &sender));
+            }
+            None => {
+                sender.send(HomeRows::NoKey).ok();
+            }
+        }
+        Self { receiver }
+    }
+
+    /// The rows sent since the last call, the latest one; `None` when nothing new came.
+    #[must_use]
+    pub fn take(&self) -> Option<HomeRows> {
+        self.receiver.try_iter().last()
+    }
+}
+
+/// Loads the popular movies and series, sends them, then sends them again once their
+/// posters are on disk.
+fn load(tmdb: &Tmdb, cache: &ImageCache, sender: &Sender<HomeRows>) {
+    let mut rows: Vec<HomeRow> = [
+        ("Popular movies", Kind::Movie),
+        ("Popular series", Kind::Series),
+    ]
+    .into_iter()
+    .filter_map(|(title, kind)| match tmdb.popular(kind, 1) {
+        Ok(page) => Some((title, page.titles)),
+        Err(error) => {
+            log::warn(&format!("home: {error}"));
+            None
+        }
+    })
+    .map(|(title, titles)| HomeRow {
+        title: title.to_owned(),
+        posters: titles.iter().map(poster).collect(),
+    })
+    .collect();
+    if sender.send(HomeRows::Rows(rows.clone())).is_err() {
+        return;
+    }
+    for poster in rows.iter_mut().flat_map(|row| row.posters.iter_mut()) {
+        poster.image = poster
+            .poster_url
+            .as_deref()
+            .and_then(|url| match cache.fetch(url) {
+                Ok(path) => Some(path),
+                Err(error) => {
+                    log::warn(&format!("home: image {error}"));
+                    None
+                }
+            });
+    }
+    sender.send(HomeRows::Rows(rows)).ok();
+}
+
+/// A TMDB title as a poster without its file yet.
+fn poster(title: &TmdbTitle) -> Poster {
+    Poster {
+        kind: match title.kind {
+            Kind::Movie => MediaKind::Movie,
+            Kind::Series => MediaKind::Series,
+        },
+        tmdb_id: title.id,
+        title: title.name.clone(),
+        poster_url: title.poster_url.clone(),
+        image: None,
+    }
+}
