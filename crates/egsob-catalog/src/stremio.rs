@@ -1,19 +1,24 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! The Stremio add-on protocol (Chat Master D-332, D-333): an add-on's manifest, read over
-//! HTTP.
+//! The Stremio add-on protocol (Chat Master D-332, D-333): an add-on's manifest, its
+//! catalogs, a title's meta and its streams, read over HTTP.
 
 use std::time::Duration;
 
 use serde::de::DeserializeOwned;
 
 use crate::CatalogError;
-use crate::stremio_json::RawManifest;
+use crate::stremio_json::{
+    RawCatalogAnswer, RawManifest, RawMeta, RawMetaAnswer, RawStream, RawStreamAnswer,
+};
 
 /// How long a request may take (D-333).
 const TIMEOUT: Duration = Duration::from_secs(10);
 
 /// The most of a manifest that is read: 1 MiB (D-332).
 const MAX_MANIFEST: u64 = 1024 * 1024;
+
+/// The most of another answer that is read: 4 MiB (D-333).
+const MAX_ANSWER: u64 = 4 * 1024 * 1024;
 
 /// The end of a manifest's URL; the add-on's base is what comes before it.
 const MANIFEST: &str = "/manifest.json";
@@ -59,6 +64,75 @@ pub struct StremioCatalog {
     pub search: bool,
     /// Whether it needs an extra (a search text, a genre…) to answer.
     pub required: bool,
+}
+
+/// A title as a catalog lists it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MetaPreview {
+    /// Its id, e.g. `tt1254207`.
+    pub id: String,
+    /// Its type, e.g. `movie`.
+    pub kind: String,
+    /// Its name.
+    pub name: String,
+    /// Its poster's URL.
+    pub poster: Option<String>,
+}
+
+/// A title as its meta tells it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Meta {
+    /// The title as a catalog would list it.
+    pub preview: MetaPreview,
+    /// The year it came out (the first year of a series).
+    pub year: Option<u16>,
+    /// Its runtime in minutes.
+    pub runtime_minutes: Option<u32>,
+    /// Its genres.
+    pub genres: Vec<String>,
+    /// Its description; empty when there is none.
+    pub overview: String,
+    /// Its background image's URL.
+    pub background: Option<String>,
+    /// A series' episodes.
+    pub videos: Vec<Video>,
+}
+
+/// An episode of a series.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Video {
+    /// Its id, asked for its streams, e.g. `tt0944947:1:1`.
+    pub id: String,
+    /// Its title.
+    pub name: String,
+    /// Its season.
+    pub season: Option<u32>,
+    /// Its number in the season.
+    pub episode: Option<u32>,
+}
+
+/// A stream of a title.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StremioStream {
+    /// The stream's name, e.g. the add-on's or the quality.
+    pub name: String,
+    /// Its title or description.
+    pub title: String,
+    /// What plays it.
+    pub target: StreamTarget,
+}
+
+/// What plays a stream.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum StreamTarget {
+    /// An HTTP(S) URL.
+    Url(String),
+    /// A video of the video site (`ytId`), by id.
+    YouTube(String),
+    /// A torrent, by info hash.
+    Torrent(String),
+    /// A page to open elsewhere.
+    External(String),
 }
 
 impl StremioManifest {
@@ -111,6 +185,52 @@ impl Stremio {
         Ok(raw.into_manifest())
     }
 
+    /// The titles of catalog `id` of type `kind`, with `extra` (e.g. `search=<text>`).
+    ///
+    /// # Errors
+    ///
+    /// [`CatalogError::Http`] or [`CatalogError::Json`] as for [`Stremio::manifest`].
+    pub fn catalog(
+        &self,
+        kind: &str,
+        id: &str,
+        extra: Option<(&str, &str)>,
+    ) -> Result<Vec<MetaPreview>, CatalogError> {
+        let path = match extra {
+            Some((name, value)) => format!("catalog/{kind}/{id}/{name}={}.json", encode(value)),
+            None => format!("catalog/{kind}/{id}.json"),
+        };
+        let raw: RawCatalogAnswer = self.get(&path, MAX_ANSWER)?;
+        Ok(raw.metas.into_iter().map(RawMeta::into_preview).collect())
+    }
+
+    /// The meta of title `id` of type `kind`.
+    ///
+    /// # Errors
+    ///
+    /// [`CatalogError::Http`] or [`CatalogError::Json`] as for [`Stremio::manifest`].
+    pub fn meta(&self, kind: &str, id: &str) -> Result<Meta, CatalogError> {
+        let raw: RawMetaAnswer =
+            self.get(&format!("meta/{kind}/{}.json", encode(id)), MAX_ANSWER)?;
+        Ok(raw.meta.into_meta())
+    }
+
+    /// The streams of title (or episode) `id` of type `kind`; those with nothing to play
+    /// are left out.
+    ///
+    /// # Errors
+    ///
+    /// [`CatalogError::Http`] or [`CatalogError::Json`] as for [`Stremio::manifest`].
+    pub fn streams(&self, kind: &str, id: &str) -> Result<Vec<StremioStream>, CatalogError> {
+        let path = format!("stream/{kind}/{}.json", encode(id));
+        let raw: RawStreamAnswer = self.get(&path, MAX_ANSWER)?;
+        Ok(raw
+            .streams
+            .into_iter()
+            .filter_map(RawStream::into_stream)
+            .collect())
+    }
+
     /// The JSON answer of `path` under the base, read up to `limit` bytes.
     fn get<T: DeserializeOwned>(&self, path: &str, limit: u64) -> Result<T, CatalogError> {
         let http = |error: ureq::Error| CatalogError::Http {
@@ -131,4 +251,17 @@ impl Stremio {
             message: error.to_string(),
         })
     }
+}
+
+/// `text` for a URL path: letters, digits, `-`, `.`, `_`, `~` and `:` as they are, other
+/// bytes as `%XX`.
+fn encode(text: &str) -> String {
+    text.bytes()
+        .map(|byte| match byte {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'.' | b'_' | b'~' | b':' => {
+                char::from(byte).to_string()
+            }
+            other => format!("%{other:02X}"),
+        })
+        .collect()
 }
