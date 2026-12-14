@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! Catalog: TMDB, Stremio bridge and search (Chat Master D-328).
+//! Catalog: TMDB, Stremio bridge and search (Chat Master D-328, D-329).
 
 mod details;
+mod images;
 mod tmdb;
 
 use std::fmt;
 
 pub use details::{Details, Episode, Season};
+pub use images::{IMAGES_DIR, ImageCache, MAX_IMAGES};
 pub use tmdb::{IMAGE_BASE, Kind, Page, TMDB_API, Tmdb, TmdbTitle};
 
 /// A failure while asking a catalog. It never carries an API key.
@@ -26,12 +28,21 @@ pub enum CatalogError {
         /// What went wrong.
         message: String,
     },
+    /// A file could not be written or read.
+    Io {
+        /// The file or folder.
+        what: String,
+        /// What went wrong.
+        message: String,
+    },
 }
 
 impl fmt::Display for CatalogError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Http { what, message } => write!(f, "{what}: {message}"),
+            Self::Http { what, message } | Self::Io { what, message } => {
+                write!(f, "{what}: {message}")
+            }
             Self::Json { what, message } => write!(f, "{what}: unexpected answer: {message}"),
         }
     }
