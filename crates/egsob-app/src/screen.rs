@@ -28,6 +28,7 @@ mod groups;
 mod guide;
 mod guide_grid;
 mod home;
+mod home_rows;
 mod home_screen;
 mod keyboard;
 mod keys;

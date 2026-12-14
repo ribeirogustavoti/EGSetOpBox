@@ -1,0 +1,80 @@
+// SPDX-License-Identifier: GPL-3.0-only
+//! Home's rows as the window shows them (Chat Master D-327, D-342): poster rows with their
+//! images, each file decoded once, and the favourite channels' tiles.
+
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
+
+use egsob_core::{Channel, Poster, Store};
+use slint::{Image, ModelRc, SharedString, VecModel};
+
+use super::list_screen::now_on;
+use crate::ui::{HomePoster, HomeRow};
+
+/// The title of the row of favourite channels (D-327).
+const FAVOURITES: &str = "Favourite channels";
+
+/// The images decoded so far, by file.
+#[derive(Default)]
+pub(super) struct Images(HashMap<PathBuf, Image>);
+
+impl Images {
+    /// The image in `path`, decoded the first time; `None` without a file or when it cannot
+    /// be decoded.
+    fn load(&mut self, path: Option<&Path>) -> Option<Image> {
+        let path = path?;
+        if let Some(image) = self.0.get(path) {
+            return Some(image.clone());
+        }
+        let image = Image::load_from_path(path).ok()?;
+        self.0.insert(path.to_owned(), image.clone());
+        Some(image)
+    }
+}
+
+/// The row `title` of `posters`; `None` when there is no poster.
+pub(super) fn poster_row(title: &str, posters: &[Poster], images: &mut Images) -> Option<HomeRow> {
+    let posters: Vec<HomePoster> = (posters.iter())
+        .map(|poster| {
+            let image = images.load(poster.image.as_deref());
+            HomePoster {
+                title: poster.title.as_str().into(),
+                subtitle: SharedString::new(),
+                has_image: image.is_some(),
+                image: image.unwrap_or_default(),
+            }
+        })
+        .collect();
+    (!posters.is_empty()).then(|| row(title, posters))
+}
+
+/// The row of the favourite `channels` (by index in `all`), each with its number, name and
+/// the programme on at `now`; `None` when there is none.
+pub(super) fn favourites_row(
+    all: &[Channel],
+    channels: &[usize],
+    store: Option<&Store>,
+    now: i64,
+) -> Option<HomeRow> {
+    let tiles: Vec<HomePoster> = (channels.iter())
+        .map(|index| {
+            let channel = &all[*index];
+            HomePoster {
+                title: format!("{}  {}", channel.number, channel.name).into(),
+                subtitle: now_on(store, channel, now).into(),
+                image: Image::default(),
+                has_image: false,
+            }
+        })
+        .collect();
+    (!tiles.is_empty()).then(|| row(FAVOURITES, tiles))
+}
+
+/// A row titled `title` with `posters`.
+fn row(title: &str, posters: Vec<HomePoster>) -> HomeRow {
+    HomeRow {
+        title: title.into(),
+        posters: ModelRc::new(VecModel::from(posters)),
+        first: 0,
+    }
+}

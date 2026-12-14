@@ -6,19 +6,17 @@
 use std::rc::Rc;
 
 use egsob_core::{Action, HomeFeed, HomeRows, log};
-use slint::{Image, Model, ModelRc, SharedString, VecModel};
+use slint::{Model, ModelRc, SharedString, VecModel};
 
 use super::State;
 use super::home::{Entry, HomeFocus, MENU, Picked};
-use super::list_screen::{now_on, unix_now};
+use super::home_rows::{Images, favourites_row, poster_row};
+use super::list_screen::unix_now;
 use crate::autoplay::Screen;
-use crate::ui::{HomePoster, HomeRow, HomeView, Placeholder};
+use crate::ui::{HomeRow, HomeView, Placeholder};
 
 /// Shown on Home without a TMDB API key (D-327).
 pub(super) const NO_KEY: &str = "Add a TMDB API key in Settings";
-
-/// The title of the row of favourite channels (D-327).
-const FAVOURITES: &str = "Favourite channels";
 
 /// Home's state: open or not, its feed, its rows as the window shows them and its focus.
 pub(super) struct HomeScreen {
@@ -33,6 +31,7 @@ pub(super) struct HomeScreen {
     focus: HomeFocus,
     /// The number of rows written to the journal while Home shows.
     logged: Option<usize>,
+    images: Images,
 }
 
 impl HomeScreen {
@@ -47,6 +46,7 @@ impl HomeScreen {
             model: Rc::new(VecModel::default()),
             focus: HomeFocus::default(),
             logged: None,
+            images: Images::default(),
         }
     }
 
@@ -142,29 +142,11 @@ fn take_feed(state: &mut State) {
     home.no_key = rows == HomeRows::NoKey;
     home.feed_rows = match rows {
         HomeRows::NoKey => Vec::new(),
-        HomeRows::Rows(rows) => rows.iter().filter_map(feed_row).collect(),
+        HomeRows::Rows(rows) => (rows.iter())
+            .filter_map(|row| poster_row(&row.title, &row.posters, &mut home.images))
+            .collect(),
     };
     home.favourites.1 = -1;
-}
-
-/// A feed row as the window shows it; `None` when it has no title.
-fn feed_row(row: &egsob_core::HomeRow) -> Option<HomeRow> {
-    let posters: Vec<HomePoster> = (row.posters.iter())
-        .map(|poster| {
-            let image = (poster.image.as_deref()).and_then(|path| Image::load_from_path(path).ok());
-            HomePoster {
-                title: poster.title.as_str().into(),
-                subtitle: SharedString::new(),
-                has_image: image.is_some(),
-                image: image.unwrap_or_default(),
-            }
-        })
-        .collect();
-    (!posters.is_empty()).then(|| HomeRow {
-        title: row.title.as_str().into(),
-        posters: ModelRc::new(VecModel::from(posters)),
-        first: 0,
-    })
 }
 
 /// Makes the rows again when the favourite channels, the feed's rows or the minute changed:
@@ -178,26 +160,10 @@ fn favourites(state: &mut State) {
     if state.home.favourites == (channels.clone(), now / 60) {
         return;
     }
-    let tiles: Vec<HomePoster> = (channels.iter())
-        .map(|index| {
-            let channel = &state.channels[*index];
-            HomePoster {
-                title: format!("{}  {}", channel.number, channel.name).into(),
-                subtitle: now_on(state.settings.store(), channel, now).into(),
-                image: Image::default(),
-                has_image: false,
-            }
-        })
-        .collect();
+    let tiles = favourites_row(&state.channels, &channels, state.settings.store(), now);
     let home = &mut state.home;
     let mut rows = home.feed_rows.clone();
-    if !tiles.is_empty() {
-        rows.push(HomeRow {
-            title: FAVOURITES.into(),
-            posters: ModelRc::new(VecModel::from(tiles)),
-            first: 0,
-        });
-    }
+    rows.extend(tiles);
     home.focus
         .set_rows(rows.iter().map(|row| row.posters.row_count()).collect());
     home.model.set_vec(rows);
