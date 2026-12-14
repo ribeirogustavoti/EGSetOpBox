@@ -24,7 +24,7 @@ pub use catalog::{Answer, CatalogQueries, EpisodeInfo, Query, SeasonInfo, TitleD
 pub use channels::{Channel, TEST_GROUP, channel_list};
 pub use error::CoreError;
 pub use guide::{GUIDE_URL, GuideChannel, GuideUpdates, Programme, update_guide};
-pub use home::{HomeFeed, HomeRow, HomeRows, MediaKind, Poster, TMDB_KEY};
+pub use home::{HomeFeed, HomeRow, HomeRows, MediaKind, Poster, StremioTitle, TMDB_KEY};
 pub use live::{AddonScript, DRM_REASON, LiveResolve, Stream};
 pub use network::local_ipv4;
 pub use playback::{FrameStats, Playback, PlaybackEvent, VideoSurface};
