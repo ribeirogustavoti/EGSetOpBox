@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! The settings screen on the window: opened from the list's last row, its actions and its
-//! rows (Chat Master D-269, D-274, D-289).
+//! rows (Chat Master D-269, D-274, D-289, D-332).
 
 use egsob_core::{Action, Channel, LoadedAddons, SecretStatus, Store, TestItem, channel_list, log};
 use slint::{ModelRc, SharedString, VecModel};
@@ -9,6 +9,9 @@ use super::entry_screen::{EntryOutcome, EntryScreen};
 use super::settings::{CATEGORIES, Category, Outcome, SettingsFocus};
 use crate::logging::{LOG_LEVEL_SETTING, Logging};
 use crate::ui::{Placeholder, SettingsRow};
+use stremio::{STREMIO_URL, StremioRows};
+
+mod stremio;
 
 /// The list's last row, which opens the settings screen (D-269).
 pub const SETTINGS_TITLE: &str = "Settings";
@@ -24,18 +27,21 @@ pub struct SettingsScreen {
     store: Result<Store, String>,
     logging: Logging,
     addons: LoadedAddons,
+    stremio: StremioRows,
 }
 
 impl SettingsScreen {
     /// A closed screen over `store` (or why it did not open), `logging` and the loaded
     /// `addons`.
     pub fn new(store: Result<Store, String>, logging: Logging, addons: LoadedAddons) -> Self {
+        let stremio = StremioRows::load(store.as_ref().ok());
         Self {
             focus: None,
             entry: None,
             store,
             logging,
             addons,
+            stremio,
         }
     }
 
@@ -51,7 +57,7 @@ impl SettingsScreen {
 
     /// Opens the screen on the first category.
     pub fn open(&mut self) {
-        self.focus = Some(SettingsFocus::new(self.addons.names().count()));
+        self.focus = Some(SettingsFocus::new(self.addon_rows()));
     }
 
     /// Does `action` on the open screen, or on the text-entry screen over it; Back on the
@@ -75,8 +81,8 @@ impl SettingsScreen {
             Outcome::Row {
                 category: Category::Addons,
                 row,
-                ..
-            } => return self.toggle_addon(row),
+                action,
+            } => return self.on_addon_row(row, action),
             Outcome::Row {
                 category,
                 row,
@@ -141,6 +147,7 @@ impl SettingsScreen {
         let name = entry.name();
         match outcome {
             EntryOutcome::Stay => return,
+            EntryOutcome::Done(text) if name == STREMIO_URL => self.stremio.add(&text),
             EntryOutcome::Done(text) => self.store_secret(name, &text),
             EntryOutcome::Cancel => {}
         }
@@ -250,9 +257,16 @@ impl SettingsScreen {
             .map(|category| category.name().into())
             .collect();
         let category = focus.category();
-        let labels: Vec<&str> = match category {
-            Category::Addons => self.addons.names().map(|(_, name)| name).collect(),
-            category => category.labels().to_vec(),
+        let labels: Vec<String> = match category {
+            Category::Addons => (self.addons.names())
+                .map(|(_, name)| name.to_owned())
+                .chain((0..self.stremio.len()).map(|row| self.stremio.label(row)))
+                .collect(),
+            category => category
+                .labels()
+                .iter()
+                .map(|&label| label.to_owned())
+                .collect(),
         };
         let rows: Vec<SettingsRow> = (labels.into_iter().enumerate())
             .map(|(row, label)| SettingsRow {
@@ -292,8 +306,11 @@ impl SettingsScreen {
     }
 
     /// An add-on's row value (D-289): `enabled` or `disabled`; `unavailable` without a
-    /// database, where every add-on is enabled.
+    /// database, where every add-on is enabled; a Stremio row's value (D-332).
     fn addon_value(&self, row: usize) -> String {
+        if let Some(row) = row.checked_sub(self.addons.names().count()) {
+            return self.stremio.value(row);
+        }
         let (Some((id, _)), Ok(store)) = (self.addons.names().nth(row), &self.store) else {
             return "unavailable".to_owned();
         };

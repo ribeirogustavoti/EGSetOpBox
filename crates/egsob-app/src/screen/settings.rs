@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! The settings screen's categories, rows and focus (Chat Master D-269, D-274, D-289).
+//! The settings screen's categories, rows and focus (Chat Master D-269, D-274, D-289,
+//! D-332).
 
 use egsob_core::Action;
 
@@ -10,7 +11,7 @@ pub enum Category {
     ApiKeys,
     /// The user of the subtitle service.
     OpenSubtitles,
-    /// The loaded add-ons, each enabled or disabled.
+    /// The loaded add-ons, each enabled or disabled, then the Stremio add-ons.
     Addons,
     /// The log level.
     Logging,
@@ -118,6 +119,17 @@ impl SettingsFocus {
         Self {
             addons,
             ..Self::default()
+        }
+    }
+
+    /// Sets how many rows [`Category::Addons`] has (a Stremio add-on was added or
+    /// removed); a focused row past the end moves to the last one.
+    pub fn set_addon_rows(&mut self, addons: usize) {
+        self.addons = addons;
+        if self.category() == Category::Addons
+            && let Some(row) = self.row
+        {
+            self.row = Some(row.min(addons.saturating_sub(1)));
         }
     }
 
