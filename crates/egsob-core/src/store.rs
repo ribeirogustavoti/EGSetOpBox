@@ -75,6 +75,11 @@ impl Store {
         })
     }
 
+    /// The open database.
+    pub(crate) fn database(&self) -> &Database {
+        &self.database
+    }
+
     /// The database's schema version.
     #[must_use]
     pub fn schema_version(&self) -> u32 {
