@@ -94,8 +94,11 @@ check_cec() {
 	if ((pressed >= ${#keys[@]})); then result cec-keys yes; else result cec-keys no; fi
 }
 
-# Once the list shows, a CEC Select from the TV plays the focused first channel (D-252).
+# Once Home shows, CEC Left, Down and Select from the TV open Live TV from the menu (D-327,
+# D-337); once the list shows, a CEC Select plays the focused first channel (D-252).
 check_select() {
+	check_journal home "egsob: home shown ("
+	vivid send left down select
 	check_journal list "egsob: list shown"
 	vivid send select
 }
