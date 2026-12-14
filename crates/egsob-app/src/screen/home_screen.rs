@@ -185,7 +185,9 @@ fn show_page(home: &mut HomeScreen, page: Page, query: Query) {
 }
 
 /// Shows Home when it is open on the list screen and the settings are closed, with the
-/// rows the feed sent and the favourite channels.
+/// rows the feed sent and the favourite channels. The feed and the catalog start again
+/// when Home shows without a key, or after a Stremio add-on was added, turned on or off or
+/// removed (D-345).
 pub(super) fn show(window: &Placeholder, state: &mut State, screen: &Screen) {
     take_feed(state);
     take_answers(&mut state.home);
@@ -195,7 +197,8 @@ pub(super) fn show(window: &Placeholder, state: &mut State, screen: &Screen) {
         window.set_home(HomeView::default());
         return;
     }
-    if state.home.logged.is_none() && state.home.no_key {
+    let stremio = state.settings.take_stremio_changed();
+    if stremio || (state.home.logged.is_none() && state.home.no_key) {
         state.home.feed = HomeFeed::start(state.settings.store());
         state.home.queries = CatalogQueries::start(state.settings.store());
     }

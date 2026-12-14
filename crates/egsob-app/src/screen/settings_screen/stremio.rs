@@ -31,11 +31,13 @@ pub enum StremioOk {
     Changed,
 }
 
-/// The stored Stremio add-ons and the one being added.
+/// The stored Stremio add-ons, the one being added, and whether they changed since Home
+/// last asked.
 #[derive(Default)]
 pub struct StremioRows {
     addons: Vec<StremioAddon>,
     adding: Option<StremioAdd>,
+    changed: bool,
 }
 
 impl StremioRows {
@@ -49,6 +51,7 @@ impl StremioRows {
             ..Self::default()
         };
         rows.reload(store);
+        rows.changed = false;
         rows
     }
 
@@ -119,8 +122,14 @@ impl StremioRows {
         self.addons.get(row.checked_sub(1)? / 2)
     }
 
-    /// Reads the stored add-ons again.
+    /// Whether an add-on was added, turned on or off or removed since the last call.
+    pub fn take_changed(&mut self) -> bool {
+        std::mem::take(&mut self.changed)
+    }
+
+    /// Reads the stored add-ons again, after a change.
     fn reload(&mut self, store: &Store) {
+        self.changed = true;
         self.addons = store.stremio_addons().unwrap_or_else(|error| {
             log::warn(&format!("stremio add-ons: {error}"));
             Vec::new()
@@ -163,6 +172,12 @@ impl SettingsScreen {
             self.update_rows();
         }
         done
+    }
+
+    /// Whether a Stremio add-on was added, turned on or off or removed since the last call
+    /// (Home then loads its rows again).
+    pub fn take_stremio_changed(&mut self) -> bool {
+        self.stremio.take_changed()
     }
 
     /// Gives the focus the Add-ons category's new number of rows.

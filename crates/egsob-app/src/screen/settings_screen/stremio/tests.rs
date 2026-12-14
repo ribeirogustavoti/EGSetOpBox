@@ -66,6 +66,7 @@ fn an_added_addon_has_a_toggle_row_and_a_remove_row() {
     let dir = temp_dir("rows").unwrap();
     let store = Store::open_in(&dir).unwrap();
     let mut rows = StremioRows::load(Some(&store));
+    assert!(!rows.take_changed());
     assert_eq!(rows.ok(0, &store), StremioOk::Entry);
     add(&mut rows, &store, "https://example.org/not-a-manifest");
     assert_eq!(rows.len(), 1, "a bad URL is not stored");
@@ -81,8 +82,11 @@ fn an_added_addon_has_a_toggle_row_and_a_remove_row() {
             ("Remove Example".to_owned(), String::new()),
         ]
     );
+    assert!(rows.take_changed(), "added");
+    assert!(!rows.take_changed());
     assert_eq!(rows.ok(1, &store), StremioOk::Changed);
     assert_eq!(rows.value(1), "Off");
+    assert!(rows.take_changed(), "turned off");
     assert_eq!(rows.ok(2, &store), StremioOk::Changed);
     assert_eq!(rows.len(), 1);
     assert_eq!(rows.ok(5, &store), StremioOk::Stay);
