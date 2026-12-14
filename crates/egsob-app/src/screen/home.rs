@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! Home's focus (Chat Master D-327, D-342): the menu on the left and the poster rows on the
-//! right, two rows and six posters on screen, and the Movies and Series grids' pages. Pure
-//! state, tested without a window.
+//! right, two rows and six posters on screen; the Movies and Series grids' pages and a
+//! search's results. Pure state, tested without a window.
 
 use egsob_core::{MediaKind, Poster, Query};
 
@@ -240,6 +240,63 @@ impl Grid {
             kind: self.kind,
             page: self.asked,
         })
+    }
+}
+
+/// A search on TMDB (D-331, D-342) and the titles found.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Search {
+    text: String,
+    found: Option<Vec<Poster>>,
+}
+
+impl Search {
+    /// A search for `text`, and its query.
+    pub fn new(text: String) -> (Self, Query) {
+        let query = Query::Search(text.clone());
+        (Self { text, found: None }, query)
+    }
+
+    /// Takes the titles found for `text` when it is this search's; how many were found the
+    /// first time they come (for the journal).
+    pub fn take(&mut self, text: &str, posters: Vec<Poster>) -> Option<usize> {
+        if text != self.text {
+            return None;
+        }
+        let first = self.found.is_none();
+        let count = posters.len();
+        self.found = Some(posters);
+        first.then_some(count)
+    }
+}
+
+/// What Home shows in place of its own rows (D-342).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Page {
+    /// The Movies or Series grid.
+    Grid(Grid),
+    /// A search's results.
+    Search(Search),
+}
+
+impl Page {
+    /// The rows: a grid's lines (untitled), or a search's `Movies` then `Series`, each only
+    /// when it has titles.
+    pub fn rows(&self) -> Vec<(&'static str, Vec<Poster>)> {
+        match self {
+            Self::Grid(grid) => grid.lines().into_iter().map(|line| ("", line)).collect(),
+            Self::Search(search) => {
+                let found = search.found.as_deref().unwrap_or_default();
+                [("Movies", MediaKind::Movie), ("Series", MediaKind::Series)]
+                    .into_iter()
+                    .map(|(title, kind)| {
+                        let posters = found.iter().filter(|p| p.kind == kind).cloned().collect();
+                        (title, posters)
+                    })
+                    .filter(|(_, posters): &(_, Vec<Poster>)| !posters.is_empty())
+                    .collect()
+            }
+        }
     }
 }
 

@@ -3,7 +3,7 @@
 
 use egsob_core::{MediaKind, Poster, Query};
 
-use super::{Entry, Grid, HomeFocus, Picked};
+use super::{Entry, Grid, HomeFocus, Page, Picked, Search};
 
 fn home(lengths: &[usize]) -> HomeFocus {
     let mut home = HomeFocus::default();
@@ -138,4 +138,29 @@ fn a_grid_asks_the_next_page_on_its_last_line() {
     assert_eq!(grid.lines().len(), 7);
     assert_eq!(grid.next(6), None, "no page 3");
     assert_eq!(grid.kind(), MediaKind::Movie);
+}
+
+#[test]
+fn a_search_shows_movies_then_series() {
+    let (mut search, query) = Search::new("in".to_owned());
+    assert_eq!(query, Query::Search("in".to_owned()));
+    let mut found = posters(2);
+    found[0].kind = MediaKind::Series;
+    assert_eq!(search.take("other", found.clone()), None);
+    assert_eq!(search.take("in", found.clone()), Some(2));
+    assert_eq!(
+        search.take("in", found),
+        None,
+        "the second answer has the images"
+    );
+    let rows: Vec<(&str, usize)> = (Page::Search(search).rows().iter())
+        .map(|(title, posters)| (*title, posters.len()))
+        .collect();
+    assert_eq!(rows, [("Movies", 1), ("Series", 1)]);
+    let (mut grid, _) = Grid::new(MediaKind::Movie);
+    grid.take(1, 1, posters(7));
+    let lines: Vec<(&str, usize)> = (Page::Grid(grid).rows().iter())
+        .map(|(title, posters)| (*title, posters.len()))
+        .collect();
+    assert_eq!(lines, [("", 6), ("", 1)]);
 }

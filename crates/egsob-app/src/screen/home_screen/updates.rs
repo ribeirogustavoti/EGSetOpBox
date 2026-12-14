@@ -2,13 +2,17 @@
 //! What changes Home's rows (Chat Master D-327, D-342): the feed's rows, the catalog's
 //! answers (the grid's pages, the details and their episodes) and the favourite channels.
 
-use egsob_core::{Answer, HomeRows};
+use egsob_core::{Answer, HomeRows, log};
 use slint::Model;
 
 use super::super::State;
+use super::super::home::Page;
 use super::super::home_rows::{favourites_row, poster_row};
 use super::super::list_screen::unix_now;
 use super::{FAILED, HomeScreen, NO_KEY};
+
+/// Shown when a search found nothing (D-342).
+const NOTHING_FOUND: &str = "Nothing found";
 use crate::ui::HomeRow;
 
 /// Takes the rows the feed sent, loading their posters.
@@ -33,8 +37,9 @@ pub(super) fn take_feed(state: &mut State) {
     home.favourites.1 = -1;
 }
 
-/// Takes the catalog's answers: the details shown, their episodes, the grid's pages, or
-/// why they did not come.
+/// Takes the catalog's answers: the details shown, their episodes, the grid's pages, the
+/// search's results (writing `search "<text>": <n> results`, D-331), or why they did not
+/// come.
 pub(super) fn take_answers(home: &mut HomeScreen) {
     while let Some(answer) = home.queries.take() {
         if let Some(details) = &mut home.details {
@@ -56,27 +61,39 @@ pub(super) fn take_answers(home: &mut HomeScreen) {
                 _ => {}
             }
         }
-        let Some((grid, message)) = &mut home.grid else {
+        let Some((page, message)) = &mut home.page else {
             continue;
         };
-        match answer {
-            Answer::Page {
-                kind,
-                page,
-                total_pages,
-                posters,
-            } if kind == grid.kind() => {
+        match (answer, page) {
+            (
+                Answer::Page {
+                    kind,
+                    page,
+                    total_pages,
+                    posters,
+                },
+                Page::Grid(grid),
+            ) if kind == grid.kind() => {
                 home.to_rows |= grid.take(page, total_pages, posters);
                 home.favourites.1 = -1;
             }
-            Answer::NoKey => *message = NO_KEY,
-            Answer::Failed(_) => *message = FAILED,
+            (Answer::Search { text, posters }, Page::Search(search)) => {
+                if let Some(count) = search.take(&text, posters) {
+                    log::info(&format!("search \"{text}\": {count} results"));
+                    *message = if count == 0 { NOTHING_FOUND } else { "" };
+                    home.to_rows = true;
+                }
+                home.favourites.1 = -1;
+            }
+            (Answer::NoKey, _) => *message = NO_KEY,
+            (Answer::Failed(_), _) => *message = FAILED,
             _ => {}
         }
     }
 }
 
-/// Makes the rows again when they changed: the grid's lines, or the feed's rows then the
+/// Makes the rows again when they changed: the grid's lines or the search's results, or the
+/// feed's rows then the
 /// favourite channels with the programme now on (also each minute).
 pub(super) fn rows(state: &mut State) {
     let channels: Vec<usize> = (state.channels.iter().enumerate())
@@ -91,9 +108,9 @@ pub(super) fn rows(state: &mut State) {
     }
     let tiles = favourites_row(&state.channels, &key.0, state.settings.store(), now);
     let home = &mut state.home;
-    let rows: Vec<HomeRow> = match &home.grid {
-        Some((grid, _)) => (grid.lines().iter())
-            .filter_map(|line| poster_row("", line, &mut home.images))
+    let rows: Vec<HomeRow> = match &home.page {
+        Some((page, _)) => (page.rows().iter())
+            .filter_map(|(title, posters)| poster_row(title, posters, &mut home.images))
             .collect(),
         None => home.feed_rows.iter().cloned().chain(tiles).collect(),
     };

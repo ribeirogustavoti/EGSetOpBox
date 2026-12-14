@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! The text-entry screen over Home (Chat Master D-270, D-331, D-342), for Search's text: the
-//! keys, a USB keyboard and the mouse act on it while it is open.
+//! keys, a USB keyboard and the mouse act on it while it is open; Done searches.
 
 use egsob_core::Action;
 
 use super::super::State;
 use super::super::entry_screen::EntryOutcome;
-use super::HomeScreen;
+use super::super::home::{Page, Search};
+use super::{HomeScreen, show_page};
 use crate::ui::Placeholder;
 
 /// Does `action` on Home's text-entry screen; false when it is not open.
@@ -15,7 +16,7 @@ pub(super) fn act(state: &mut State, action: Action) -> bool {
         return false;
     };
     let outcome = entry.act(action);
-    finish(state, &outcome);
+    finish(state, outcome);
     true
 }
 
@@ -23,7 +24,7 @@ pub(super) fn act(state: &mut State, action: Action) -> bool {
 pub(in super::super) fn typed(state: &mut State, text: &str) {
     if let Some(entry) = &mut state.home.entry {
         let outcome = entry.typed(text);
-        finish(state, &outcome);
+        finish(state, outcome);
     }
 }
 
@@ -34,10 +35,16 @@ pub(in super::super) fn hover_key(state: &mut State, index: i32) {
     }
 }
 
-/// Closes the text-entry screen on Done or Cancel.
-fn finish(state: &mut State, outcome: &EntryOutcome) {
-    if *outcome != EntryOutcome::Stay {
-        state.home.entry = None;
+/// Closes the text-entry screen on Done, searching for the text (D-331), or on Cancel.
+fn finish(state: &mut State, outcome: EntryOutcome) {
+    match outcome {
+        EntryOutcome::Stay => {}
+        EntryOutcome::Cancel => state.home.entry = None,
+        EntryOutcome::Done(text) => {
+            state.home.entry = None;
+            let (search, query) = Search::new(text);
+            show_page(&mut state.home, Page::Search(search), query);
+        }
     }
 }
 
