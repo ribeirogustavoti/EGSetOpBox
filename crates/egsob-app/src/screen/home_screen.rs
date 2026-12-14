@@ -14,7 +14,7 @@ use super::home::{Entry, Grid, HomeFocus, MENU, Picked};
 use super::home_rows::{Images, favourites_row, poster_row};
 use super::list_screen::unix_now;
 use crate::autoplay::Screen;
-use crate::ui::{HomeRow, HomeView, Placeholder};
+use crate::ui::{DetailsView, HomeRow, HomeView, Placeholder};
 
 /// Shown on Home without a TMDB API key (D-327).
 pub(super) const NO_KEY: &str = "Add a TMDB API key in Settings";
@@ -181,6 +181,7 @@ pub(super) fn show(window: &Placeholder, state: &mut State, screen: &Screen) {
             None => "",
         }
         .into(),
+        details: DetailsView::default(),
     });
 }
 

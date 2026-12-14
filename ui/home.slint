@@ -1,7 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Home (Chat Master D-327): the menu on the left, the poster rows on the right (two on
 // screen, six posters each, the focused poster outlined with its title under it), the clock
-// and a message at the top, and the build line with the box's address at the bottom.
+// and a message at the top, and the build line with the box's address at the bottom; a
+// title's details over it all when they show (D-342).
+
+import { Details, DetailsView } from "details.slint";
+
+export { DetailsView }
 
 // A poster or a channel tile: its title, a second line, and its image when there is one.
 export struct HomePoster {
@@ -33,6 +38,7 @@ export struct HomeView {
     column: int,
     // Shown on the top line when not empty, e.g. `Add a TMDB API key in Settings`.
     message: string,
+    details: DetailsView,
 }
 
 export component Home inherits Rectangle {
@@ -167,5 +173,11 @@ export component Home inherits Rectangle {
         text: root.build-line + "   ·   " + root.address;
         color: #9a9a9a;
         font-size: 40px;
+    }
+
+    if root.view.details.visible: Details {
+        width: parent.width;
+        height: parent.height;
+        view: root.view.details;
     }
 }
