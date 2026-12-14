@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! The Stremio add-ons typed in Settings (Chat Master D-332, D-336): adding one by its
-//! manifest URL on a background thread, turning it on or off, removing it, and the add-on
-//! the VM image adds at start (D-337).
+//! manifest URL on a background thread, turning it on or off, removing it, the add-on the
+//! VM image adds at start (D-337), and their catalogs as Home's rows (D-333).
 
 use std::sync::mpsc::{self, Receiver, TryRecvError};
 use std::thread;
 
-use egsob_catalog::Stremio;
+use egsob_catalog::{MetaPreview, Stremio};
 
+use crate::home::{HomeRow, MediaKind, Poster, StremioTitle};
 use crate::log;
 use crate::store::Store;
 
@@ -112,6 +113,81 @@ pub fn set_stremio_enabled(store: &Store, addon: &StremioAddon, enabled: bool) -
 /// Removes `addon` and writes `stremio add-on "<name>" removed`; true when it was removed.
 pub fn remove_stremio(store: &Store, addon: &StremioAddon) -> bool {
     report(&addon.name, "removed", store.remove_stremio(addon.id))
+}
+
+/// The manifest URL and the name of each add-on in `store` that is on, in order.
+pub(crate) fn enabled_addons(store: &Store) -> Vec<(String, String)> {
+    let stored = store.stremio_addons().unwrap_or_else(|error| {
+        log::warn(&format!("stremio add-ons: {error}"));
+        Vec::new()
+    });
+    (stored.into_iter())
+        .filter(|addon| addon.enabled)
+        .map(|addon| (addon.url, addon.name))
+        .collect()
+}
+
+/// A row per catalog of movies or series of `addons` that needs no extra, titled `<catalog>
+/// · <add-on>`, with its first page (D-327, D-333); each writes `stremio catalog "<row>":
+/// <count> titles`, or a warning when it cannot be read.
+pub(crate) fn catalog_rows(addons: &[(String, String)]) -> Vec<HomeRow> {
+    let mut rows = Vec::new();
+    for (url, name) in addons {
+        let Some(addon) = Stremio::new(url) else {
+            continue;
+        };
+        let manifest = match addon.manifest() {
+            Ok(manifest) => manifest,
+            Err(error) => {
+                log::warn(&format!("stremio add-on \"{name}\": {error}"));
+                continue;
+            }
+        };
+        let catalogs = (manifest.catalogs.iter())
+            .filter(|catalog| !catalog.required && media_kind(&catalog.kind).is_some());
+        for catalog in catalogs {
+            let title = format!("{} · {name}", catalog.name);
+            match addon.catalog(&catalog.kind, &catalog.id, None) {
+                Ok(titles) => {
+                    log::info(&format!(
+                        "stremio catalog \"{title}\": {} titles",
+                        titles.len()
+                    ));
+                    let posters = titles
+                        .iter()
+                        .filter_map(|t| stremio_poster(url, t))
+                        .collect();
+                    rows.push(HomeRow { title, posters });
+                }
+                Err(error) => log::warn(&format!("stremio catalog \"{title}\": {error}")),
+            }
+        }
+    }
+    rows
+}
+
+/// A title of the add-on at `url` as a poster; `None` unless it is a movie or a series.
+pub(crate) fn stremio_poster(url: &str, title: &MetaPreview) -> Option<Poster> {
+    Some(Poster {
+        kind: media_kind(&title.kind)?,
+        tmdb_id: 0,
+        stremio: Some(StremioTitle {
+            addon: url.to_owned(),
+            id: title.id.clone(),
+        }),
+        title: title.name.clone(),
+        poster_url: title.poster.clone(),
+        image: None,
+    })
+}
+
+/// The kind of Stremio's type `kind`: `movie` or `series`.
+pub(crate) fn media_kind(kind: &str) -> Option<MediaKind> {
+    match kind {
+        "movie" => Some(MediaKind::Movie),
+        "series" => Some(MediaKind::Series),
+        _ => None,
+    }
 }
 
 /// Writes `stremio add-on "<name>" <done>`, or the warning; true on success.

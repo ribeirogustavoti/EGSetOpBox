@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! What changes Home's rows (Chat Master D-327, D-342): the feed's rows, the catalog's
-//! answers (the grid's pages, the details and their episodes) and the favourite channels.
+//! What changes Home's rows (Chat Master D-327, D-342): the feed's rows (TMDB's and the
+//! Stremio catalogs', D-333), the catalog's answers (the grid's pages, the details and their
+//! episodes) and the favourite channels.
 
 use egsob_core::{Answer, HomeRows, log};
 use slint::Model;
@@ -21,19 +22,18 @@ pub(super) fn take_feed(state: &mut State) {
         return;
     };
     let home = &mut state.home;
-    home.no_key = rows == HomeRows::NoKey;
-    home.feed_rows = match rows {
-        HomeRows::NoKey => Vec::new(),
-        HomeRows::Rows(rows) => {
-            home.feed_posters = (rows.iter())
-                .filter(|row| !row.posters.is_empty())
-                .map(|row| row.posters.clone())
-                .collect();
-            (rows.iter())
-                .filter_map(|row| poster_row(&row.title, &row.posters, &mut home.images))
-                .collect()
-        }
+    let (no_key, rows) = match rows {
+        HomeRows::NoKey(rows) => (true, rows),
+        HomeRows::Rows(rows) => (false, rows),
     };
+    home.no_key = no_key;
+    home.feed_posters = (rows.iter())
+        .filter(|row| !row.posters.is_empty())
+        .map(|row| row.posters.clone())
+        .collect();
+    home.feed_rows = (rows.iter())
+        .filter_map(|row| poster_row(&row.title, &row.posters, &mut home.images))
+        .collect();
     home.favourites.1 = -1;
 }
 

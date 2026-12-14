@@ -8,7 +8,7 @@ use std::path::PathBuf;
 use std::thread;
 use std::time::{Duration, Instant};
 
-use egsob_core::{HomeFeed, HomeRows, MediaKind, Store, TMDB_KEY};
+use egsob_core::{HomeFeed, HomeRows, MediaKind, Store, StremioAdd, StremioTitle, TMDB_KEY};
 
 const MOVIES: &str =
     r#"{"page":1,"total_pages":1,"results":[{"id":1,"title":"Movie","poster_path":"/m.jpg"}]}"#;
@@ -22,7 +22,16 @@ fn temp_dir(name: &str) -> io::Result<PathBuf> {
     Ok(dir)
 }
 
-/// Answers each request with its body by path: the popular lists and one poster.
+/// A Stremio add-on with a catalog of movies, one of channels and one that needs a search.
+const MANIFEST: &str = r#"{"id":"x","name":"Example","resources":["catalog"],"types":["movie"],
+ "catalogs":[{"type":"movie","id":"top","name":"Top"},{"type":"tv","id":"tv"},
+  {"type":"movie","id":"find","extra":[{"name":"search","isRequired":true}]}]}"#;
+
+const CATALOG: &str = r#"{"metas":[{"id":"tt1","type":"movie","name":"One","poster":"/one.jpg"},
+ {"id":"c1","type":"channel","name":"Channel"}]}"#;
+
+/// Answers each request with its body by path: the popular lists, a Stremio add-on and one
+/// poster.
 fn serve() -> io::Result<String> {
     let listener = TcpListener::bind("127.0.0.1:0")?;
     let address = listener.local_addr()?;
@@ -39,6 +48,10 @@ fn serve() -> io::Result<String> {
                 MOVIES
             } else if line.contains("/tv/popular") {
                 SERIES
+            } else if line.contains("/manifest.json") {
+                MANIFEST
+            } else if line.contains("/catalog/movie/top.json") {
+                CATALOG
             } else {
                 "jpeg"
             };
@@ -74,13 +87,43 @@ fn without_a_key_home_says_so() {
         &dir.join("images"),
         Some(&store),
     );
-    assert_eq!(feed.take(), Some(HomeRows::NoKey));
+    assert_eq!(feed.take(), Some(HomeRows::NoKey(Vec::new())));
     let feed = HomeFeed::start_from(
         ("http://127.0.0.1:9", "http://127.0.0.1:9"),
         &dir.join("images"),
         None,
     );
-    assert_eq!(feed.take(), Some(HomeRows::NoKey));
+    assert_eq!(feed.take(), Some(HomeRows::NoKey(Vec::new())));
+}
+
+#[test]
+fn without_a_key_the_stremio_catalogs_still_show() {
+    let dir = temp_dir("stremio").unwrap();
+    let store = Store::open_in(&dir).unwrap();
+    let base = serve().unwrap();
+    let url = format!("{base}/manifest.json");
+    let add = StremioAdd::start(&url);
+    let until = Instant::now() + Duration::from_secs(5);
+    while add.poll(&store).is_none() {
+        assert!(Instant::now() < until, "the add-on was not added");
+        thread::sleep(Duration::from_millis(20));
+    }
+    let feed = HomeFeed::start_from((&base, &base), &dir.join("images"), Some(&store));
+    let Some(HomeRows::NoKey(rows)) = last_rows(&feed) else {
+        panic!("no rows");
+    };
+    let titles: Vec<&str> = rows.iter().map(|row| row.title.as_str()).collect();
+    assert_eq!(titles, ["Top · Example"]);
+    let one = &rows[0].posters;
+    assert_eq!(one.len(), 1, "only movies and series");
+    let stremio = StremioTitle {
+        addon: url,
+        id: "tt1".to_owned(),
+    };
+    assert_eq!(
+        (one[0].stremio.as_ref(), one[0].title.as_str()),
+        (Some(&stremio), "One")
+    );
 }
 
 #[test]
