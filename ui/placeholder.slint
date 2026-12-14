@@ -6,8 +6,9 @@ import { Osd, PauseIcon } from "osd.slint";
 import { TestList } from "list.slint";
 import { SettingsScreen, SettingsRow } from "settings.slint";
 import { TextEntry, EntryKey } from "entry.slint";
+import { GuideGrid, GuideBlock } from "guide.slint";
 
-export { SettingsRow, EntryKey }
+export { SettingsRow, EntryKey, GuideBlock }
 
 // What a key asks for (Chat Master D-190, D-248, D-308, D-311); `other` is any other key.
 export enum KeyAction { up, down, left, right, ok, back, play-pause, channel-up, channel-down, favourite, guide, other }
@@ -37,6 +38,17 @@ export component Placeholder inherits Window {
     in property <[string]> list-titles;
     in property <[string]> list-nows;
     in property <int> list-focus;
+    // true: the guide grid (D-311) over the list.
+    in property <bool> guide-visible: false;
+    in property <string> guide-heading;
+    in property <[string]> guide-times;
+    in property <[string]> guide-channels;
+    in property <[GuideBlock]> guide-blocks;
+    in property <int> guide-row;
+    in property <int> guide-block;
+    in property <string> guide-info-time;
+    in property <string> guide-info-title;
+    in property <string> guide-info-text;
     // `IP <address>` or `no network`, shown on the list (D-258).
     in property <string> address;
     // true: the settings screen (D-269) instead of the list; the error and the video win.
@@ -185,6 +197,21 @@ export component Placeholder inherits Window {
         back => {
             root.action(KeyAction.back);
         }
+    }
+
+    if root.test-list-visible && root.guide-visible: GuideGrid {
+        width: parent.width;
+        height: parent.height;
+        heading: root.guide-heading;
+        clock: root.clock;
+        times: root.guide-times;
+        channels: root.guide-channels;
+        blocks: root.guide-blocks;
+        focused-row: root.guide-row;
+        focused-block: root.guide-block;
+        info-time: root.guide-info-time;
+        info-title: root.guide-info-title;
+        info-text: root.guide-info-text;
     }
 
     if root.settings-screen-visible: SettingsScreen {

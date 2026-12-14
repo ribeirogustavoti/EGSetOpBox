@@ -1,0 +1,127 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// The guide grid (Chat Master D-311), over the list: the group shown and the clock at the
+// top, the half hours of the 3 hours shown across, one row per channel with its programmes
+// as blocks and the focused one highlighted, and the focused programme's time, title and
+// description at the bottom.
+
+// A programme on the grid: its row, where it starts and how wide it is (as fractions of the
+// 3 hours shown), and its title.
+export struct GuideBlock {
+    row: int,
+    start: float,
+    width: float,
+    title: string,
+}
+
+export component GuideGrid inherits Rectangle {
+    // The group shown, e.g. `News`.
+    in property <string> heading;
+    in property <string> clock;
+    // The half hours across, from the left edge of the grid.
+    in property <[string]> times;
+    // The channels down, at most 8: number and name.
+    in property <[string]> channels;
+    in property <[GuideBlock]> blocks;
+    // Index in `channels` of the focused row.
+    in property <int> focused-row;
+    // Index in `blocks` of the focused programme, or -1 when the row has none.
+    in property <int> focused-block;
+    // The focused programme: `HH:MM–HH:MM`, its title and its description.
+    in property <string> info-time;
+    in property <string> info-title;
+    in property <string> info-text;
+
+    property <length> grid-x: 480px;
+    property <length> grid-width: root.width - 560px;
+
+    background: #101010;
+
+    Text {
+        x: 80px;
+        y: 60px;
+        text: root.heading;
+        color: #ffffff;
+        font-size: 72px;
+    }
+
+    Text {
+        x: 0;
+        y: 60px;
+        width: parent.width - 80px;
+        horizontal-alignment: right;
+        text: root.clock;
+        color: #ffffff;
+        font-size: 72px;
+    }
+
+    for time[index] in root.times: Text {
+        x: root.grid-x + index * root.grid-width / 6;
+        y: 170px;
+        text: time;
+        color: #9a9a9a;
+        font-size: 32px;
+    }
+
+    for name[index] in root.channels: Rectangle {
+        x: 80px;
+        y: 220px + index * 80px;
+        width: 380px;
+        height: 70px;
+        border-radius: 12px;
+        background: index == root.focused-row ? #333333 : transparent;
+
+        Text {
+            x: 20px;
+            width: parent.width - 40px;
+            height: parent.height;
+            vertical-alignment: center;
+            overflow: elide;
+            text: name;
+            color: #ffffff;
+            font-size: 36px;
+        }
+    }
+
+    for block[index] in root.blocks: Rectangle {
+        x: root.grid-x + block.start * root.grid-width;
+        y: 220px + block.row * 80px;
+        width: max(4px, block.width * root.grid-width - 4px);
+        height: 70px;
+        border-radius: 8px;
+        clip: true;
+        background: index == root.focused-block ? #2a6ad8 : #262626;
+
+        Text {
+            x: 12px;
+            width: parent.width - 24px;
+            height: parent.height;
+            vertical-alignment: center;
+            overflow: elide;
+            text: block.title;
+            color: #ffffff;
+            font-size: 32px;
+        }
+    }
+
+    Text {
+        x: 80px;
+        y: 880px;
+        width: parent.width - 160px;
+        overflow: elide;
+        text: root.info-time + "   " + root.info-title;
+        color: #ffffff;
+        font-size: 44px;
+    }
+
+    Text {
+        x: 80px;
+        y: 950px;
+        width: parent.width - 160px;
+        height: 100px;
+        wrap: word-wrap;
+        overflow: elide;
+        text: root.info-text;
+        color: #c0c0c0;
+        font-size: 32px;
+    }
+}
