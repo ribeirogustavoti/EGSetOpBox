@@ -1,0 +1,107 @@
+// SPDX-License-Identifier: GPL-3.0-only
+//! What changes Home's rows (Chat Master D-327, D-342): the feed's rows, the catalog's
+//! answers (the grid's pages, the details and their episodes) and the favourite channels.
+
+use egsob_core::{Answer, HomeRows};
+use slint::Model;
+
+use super::super::State;
+use super::super::home_rows::{favourites_row, poster_row};
+use super::super::list_screen::unix_now;
+use super::{FAILED, HomeScreen, NO_KEY};
+use crate::ui::HomeRow;
+
+/// Takes the rows the feed sent, loading their posters.
+pub(super) fn take_feed(state: &mut State) {
+    let Some(rows) = state.home.feed.take() else {
+        return;
+    };
+    let home = &mut state.home;
+    home.no_key = rows == HomeRows::NoKey;
+    home.feed_rows = match rows {
+        HomeRows::NoKey => Vec::new(),
+        HomeRows::Rows(rows) => {
+            home.feed_posters = (rows.iter())
+                .filter(|row| !row.posters.is_empty())
+                .map(|row| row.posters.clone())
+                .collect();
+            (rows.iter())
+                .filter_map(|row| poster_row(&row.title, &row.posters, &mut home.images))
+                .collect()
+        }
+    };
+    home.favourites.1 = -1;
+}
+
+/// Takes the catalog's answers: the details shown, their episodes, the grid's pages, or
+/// why they did not come.
+pub(super) fn take_answers(home: &mut HomeScreen) {
+    while let Some(answer) = home.queries.take() {
+        if let Some(details) = &mut home.details {
+            match &answer {
+                Answer::Details(info) => {
+                    if let Some(query) = details.take_details((**info).clone()) {
+                        home.queries.ask(query);
+                    }
+                }
+                Answer::Season {
+                    id,
+                    number,
+                    episodes,
+                } => {
+                    details.take_season(*id, *number, episodes.clone());
+                }
+                Answer::NoKey => details.set_message(NO_KEY),
+                Answer::Failed(_) => details.set_message(FAILED),
+                _ => {}
+            }
+        }
+        let Some((grid, message)) = &mut home.grid else {
+            continue;
+        };
+        match answer {
+            Answer::Page {
+                kind,
+                page,
+                total_pages,
+                posters,
+            } if kind == grid.kind() => {
+                home.to_rows |= grid.take(page, total_pages, posters);
+                home.favourites.1 = -1;
+            }
+            Answer::NoKey => *message = NO_KEY,
+            Answer::Failed(_) => *message = FAILED,
+            _ => {}
+        }
+    }
+}
+
+/// Makes the rows again when they changed: the grid's lines, or the feed's rows then the
+/// favourite channels with the programme now on (also each minute).
+pub(super) fn rows(state: &mut State) {
+    let channels: Vec<usize> = (state.channels.iter().enumerate())
+        .filter(|(_, channel)| channel.favourite)
+        .map(|(index, _)| index)
+        .collect();
+    let now = unix_now();
+    let key = (channels, now / 60);
+    let home = &state.home;
+    if home.favourites == key {
+        return;
+    }
+    let tiles = favourites_row(&state.channels, &key.0, state.settings.store(), now);
+    let home = &mut state.home;
+    let rows: Vec<HomeRow> = match &home.grid {
+        Some((grid, _)) => (grid.lines().iter())
+            .filter_map(|line| poster_row("", line, &mut home.images))
+            .collect(),
+        None => home.feed_rows.iter().cloned().chain(tiles).collect(),
+    };
+    home.focus
+        .set_rows(rows.iter().map(|row| row.posters.row_count()).collect());
+    if std::mem::take(&mut home.to_rows) {
+        home.focus.focus_rows();
+    }
+    home.model.set_vec(rows);
+    home.favourites = key;
+}
