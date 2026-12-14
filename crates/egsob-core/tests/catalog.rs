@@ -1,0 +1,211 @@
+// SPDX-License-Identifier: GPL-3.0-only
+//! Catalog queries against a local TMDB and image server (Chat Master D-327…D-331, D-342).
+
+use std::fs;
+use std::io::{self, BufRead, BufReader, Write};
+use std::net::TcpListener;
+use std::path::PathBuf;
+use std::thread;
+use std::time::{Duration, Instant};
+
+use egsob_core::{Answer, CatalogQueries, MediaKind, Query, Store, TMDB_KEY};
+
+const ROUTES: &[(&str, &str)] = &[
+    (
+        "/movie/popular",
+        r#"{"page":2,"total_pages":7,"results":[{"id":1,"title":"Movie","poster_path":"/m.jpg"}]}"#,
+    ),
+    (
+        "/search/multi",
+        r#"{"results":[{"id":2,"media_type":"tv","name":"Series"},{"id":3,"media_type":"person","name":"P"}]}"#,
+    ),
+    (
+        "/tv/2/season/1",
+        r#"{"episodes":[{"episode_number":1,"name":"Pilot","runtime":50}]}"#,
+    ),
+    (
+        "/tv/2?",
+        r#"{"id":2,"name":"Series","first_air_date":"2011-04-17","overview":"Story.","backdrop_path":"/b.jpg",
+            "genres":[{"name":"Drama"}],"episode_run_time":[55],
+            "seasons":[{"season_number":1,"name":"Season 1","episode_count":8}]}"#,
+    ),
+];
+
+fn temp_dir(name: &str) -> io::Result<PathBuf> {
+    let dir = std::env::temp_dir().join(format!("egsob-catalog-{name}-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir)?;
+    Ok(dir)
+}
+
+/// Answers each request with the body of the first route its line contains, an image
+/// otherwise.
+fn serve() -> io::Result<String> {
+    let listener = TcpListener::bind("127.0.0.1:0")?;
+    let address = listener.local_addr()?;
+    thread::spawn(move || {
+        for connection in listener.incoming() {
+            let Ok(mut stream) = connection else {
+                return;
+            };
+            let mut line = String::new();
+            if BufReader::new(&stream).read_line(&mut line).is_err() {
+                return;
+            }
+            let body = (ROUTES.iter())
+                .find(|(path, _)| line.contains(path))
+                .map_or("jpeg", |(_, body)| body);
+            let response = format!(
+                "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                body.len()
+            );
+            stream.write_all(response.as_bytes()).ok();
+        }
+    });
+    Ok(format!("http://{address}"))
+}
+
+/// The queries of a store with a key, against the local server.
+fn queries(name: &str) -> io::Result<(CatalogQueries, PathBuf)> {
+    let dir = temp_dir(name)?;
+    let store = Store::open_in(&dir).map_err(io::Error::other)?;
+    store
+        .set_secret(TMDB_KEY, "key")
+        .map_err(io::Error::other)?;
+    let base = serve()?;
+    let images = dir.join("images");
+    Ok((
+        CatalogQueries::start_from((&base, &base), &images, Some(&store)),
+        images,
+    ))
+}
+
+/// The next `count` answers, waiting at most 5 s.
+fn answers(queries: &CatalogQueries, count: usize) -> Vec<Answer> {
+    let until = Instant::now() + Duration::from_secs(5);
+    let mut got = Vec::new();
+    while got.len() < count && Instant::now() < until {
+        match queries.take() {
+            Some(answer) => got.push(answer),
+            None => thread::sleep(Duration::from_millis(20)),
+        }
+    }
+    got
+}
+
+#[test]
+fn a_page_comes_first_without_then_with_its_posters() {
+    let (queries, images) = queries("page").unwrap();
+    queries.ask(Query::Popular {
+        kind: MediaKind::Movie,
+        page: 2,
+    });
+    let got = answers(&queries, 2);
+    let [
+        Answer::Page {
+            kind,
+            page,
+            total_pages,
+            posters: first,
+        },
+        Answer::Page {
+            posters: second, ..
+        },
+    ] = got.as_slice()
+    else {
+        panic!("{got:?}");
+    };
+    assert_eq!((*kind, *page, *total_pages), (MediaKind::Movie, 2, 7));
+    assert_eq!(
+        (first[0].title.as_str(), first[0].image.as_ref()),
+        ("Movie", None)
+    );
+    let image = second[0].image.as_ref().unwrap();
+    assert!(image.starts_with(&images));
+    assert_eq!(fs::read_to_string(image).unwrap(), "jpeg");
+}
+
+#[test]
+fn a_series_has_its_details_seasons_and_episodes() {
+    let (queries, _images) = queries("details").unwrap();
+    queries.ask(Query::Details {
+        kind: MediaKind::Series,
+        id: 2,
+    });
+    queries.ask(Query::Season { id: 2, number: 1 });
+    let got = answers(&queries, 2);
+    let [
+        Answer::Details(details),
+        Answer::Season {
+            id,
+            number,
+            episodes,
+        },
+    ] = got.as_slice()
+    else {
+        panic!("{got:?}");
+    };
+    assert_eq!(details.poster.title, "Series");
+    assert_eq!(
+        (details.year, details.runtime_minutes),
+        (Some(2011), Some(55))
+    );
+    assert_eq!(
+        (details.genres.as_slice(), details.overview.as_str()),
+        (&["Drama".to_owned()][..], "Story.")
+    );
+    assert!(details.backdrop.is_some());
+    assert_eq!(
+        (details.seasons[0].number, details.seasons[0].episodes),
+        (1, 8)
+    );
+    assert_eq!((*id, *number), (2, 1));
+    assert_eq!(
+        (
+            episodes[0].number,
+            episodes[0].name.as_str(),
+            episodes[0].runtime_minutes
+        ),
+        (1, "Pilot", Some(50))
+    );
+}
+
+#[test]
+fn a_search_finds_movies_and_series_only() {
+    let (queries, _images) = queries("search").unwrap();
+    queries.ask(Query::Search("ser".to_owned()));
+    let got = answers(&queries, 1);
+    let [Answer::Search { text, posters }] = got.as_slice() else {
+        panic!("{got:?}");
+    };
+    assert_eq!(text, "ser");
+    let found: Vec<(MediaKind, &str)> =
+        posters.iter().map(|p| (p.kind, p.title.as_str())).collect();
+    assert_eq!(found, [(MediaKind::Series, "Series")]);
+}
+
+#[test]
+fn without_a_key_or_a_server_each_query_says_so() {
+    let dir = temp_dir("nokey").unwrap();
+    let store = Store::open_in(&dir).unwrap();
+    let none = CatalogQueries::start_from(
+        ("http://127.0.0.1:9", "http://127.0.0.1:9"),
+        &dir,
+        Some(&store),
+    );
+    none.ask(Query::Search("x".to_owned()));
+    assert_eq!(answers(&none, 1), [Answer::NoKey]);
+    store.set_secret(TMDB_KEY, "secret-key").unwrap();
+    let failing = CatalogQueries::start_from(
+        ("http://127.0.0.1:9", "http://127.0.0.1:9"),
+        &dir,
+        Some(&store),
+    );
+    failing.ask(Query::Search("x".to_owned()));
+    let got = answers(&failing, 1);
+    let [Answer::Failed(message)] = got.as_slice() else {
+        panic!("{got:?}");
+    };
+    assert!(message.starts_with("Search(\"x\"): "), "{message}");
+    assert!(!message.contains("secret-key"), "{message}");
+}
