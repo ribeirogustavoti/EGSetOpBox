@@ -24,6 +24,7 @@ mod digits;
 mod entry_screen;
 mod groups;
 mod guide;
+mod guide_grid;
 mod keyboard;
 mod keys;
 mod list;
@@ -56,6 +57,7 @@ struct State {
     /// A channel number being typed (D-307).
     digits: Digits,
     guide: GuideView,
+    guide_grid: Option<guide_grid::GuideGrid>,
     list: ListFocus,
     settings: SettingsScreen,
     /// The first row the list shows, while it shows.
@@ -110,6 +112,7 @@ pub fn start(
         groups: Groups::default(),
         digits: Digits::default(),
         guide,
+        guide_grid: None,
         list,
         settings,
         shown_top: None,
@@ -185,6 +188,9 @@ fn on_key(state: &mut State, playback: Playback, action: Option<Action>) {
         if state.settings.act(action) {
             relist::relist(state);
         }
+        return;
+    }
+    if screen == Screen::List && guide_grid::act(state, action, list_screen::unix_now()) {
         return;
     }
     if let (Action::Digit(digit), false) = (action, screen == Screen::Splash) {

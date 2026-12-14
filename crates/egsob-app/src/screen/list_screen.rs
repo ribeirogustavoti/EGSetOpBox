@@ -9,10 +9,10 @@ use std::time::{Instant, SystemTime, UNIX_EPOCH};
 use egsob_core::{Action, Channel, Store, log};
 use slint::{ModelRc, SharedString, VecModel};
 
-use super::State;
 use super::groups::Groups;
 use super::list::{ListFocus, ROWS};
 use super::settings_screen::SETTINGS_TITLE;
+use super::{State, guide_grid};
 use crate::autoplay::Screen;
 use crate::ui::Placeholder;
 
@@ -20,6 +20,7 @@ use crate::ui::Placeholder;
 pub(super) fn on_hover(state: &mut State, row: i32) {
     if state.autoplay.screen(Instant::now()) == Screen::List
         && !state.settings.is_open()
+        && state.guide_grid.is_none()
         && let Ok(row) = usize::try_from(row)
     {
         state.list.set(state.list.top() + row);
@@ -138,7 +139,9 @@ pub(super) fn zap(state: &mut State, by: isize) {
 /// list scrolls, a new guide is stored or a new minute begins. Writes `list shown` (D-252)
 /// each time the list appears.
 pub(super) fn show_list(window: &Placeholder, state: &mut State, screen: &Screen) {
-    window.set_list_visible(*screen == Screen::List && !state.settings.is_open());
+    let on_list = *screen == Screen::List && !state.settings.is_open();
+    guide_grid::show(window, state, on_list);
+    window.set_list_visible(on_list);
     if *screen != Screen::List || state.settings.is_open() {
         state.shown_top = None;
         return;
@@ -168,7 +171,7 @@ pub(super) fn show_list(window: &Placeholder, state: &mut State, screen: &Screen
 }
 
 /// The time now in Unix seconds.
-fn unix_now() -> i64 {
+pub(super) fn unix_now() -> i64 {
     let since = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .unwrap_or_default();
