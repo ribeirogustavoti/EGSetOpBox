@@ -39,6 +39,11 @@ impl SettingsScreen {
         }
     }
 
+    /// The store, when it opened.
+    pub fn store(&self) -> Option<&Store> {
+        self.store.as_ref().ok()
+    }
+
     /// Whether the screen is open.
     pub fn is_open(&self) -> bool {
         self.focus.is_some()

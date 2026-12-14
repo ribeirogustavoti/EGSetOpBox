@@ -35,6 +35,7 @@ export component Placeholder inherits Window {
     in property <bool> list-visible: false;
     in property <string> list-heading;
     in property <[string]> list-titles;
+    in property <[string]> list-nows;
     in property <int> list-focus;
     // `IP <address>` or `no network`, shown on the list (D-258).
     in property <string> address;
@@ -166,6 +167,7 @@ export component Placeholder inherits Window {
         height: parent.height;
         heading: root.list-heading;
         titles: root.list-titles;
+        nows: root.list-nows;
         focused: root.list-focus;
         clock: root.clock;
         build-line: root.build-line;

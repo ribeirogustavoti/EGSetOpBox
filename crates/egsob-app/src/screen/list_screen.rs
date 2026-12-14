@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! The list on the window: its keys, the mouse over its rows and what it shows: the channels
-//! with their numbers and favourites (Chat Master D-250, D-251, D-257, D-269, D-305).
+//! with their numbers, favourites and the programme now on (Chat Master D-250, D-251, D-257,
+//! D-269, D-305, D-311).
 
 use std::iter;
-use std::time::Instant;
+use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
-use egsob_core::{Action, Channel, log};
+use egsob_core::{Action, Channel, Store, log};
 use slint::{ModelRc, SharedString, VecModel};
 
 use super::State;
@@ -132,9 +133,9 @@ pub(super) fn zap(state: &mut State, by: isize) {
     }
 }
 
-/// Shows the list's visible titles, the last one `Settings`, and the focus (D-250, D-257,
-/// D-269); the titles are set again only when the list scrolls. Writes `list shown` (D-252)
-/// each time the list appears.
+/// Shows the list's visible titles, the last one `Settings`, the programme now on each
+/// channel and the focus (D-250, D-257, D-269, D-311); the rows are set again only when the
+/// list scrolls. Writes `list shown` (D-252) each time the list appears.
 pub(super) fn show_list(window: &Placeholder, state: &mut State, screen: &Screen) {
     window.set_list_visible(*screen == Screen::List && !state.settings.is_open());
     if *screen != Screen::List || state.settings.is_open() {
@@ -154,10 +155,31 @@ pub(super) fn show_list(window: &Placeholder, state: &mut State, screen: &Screen
             .map(SharedString::from)
             .collect();
         window.set_list_titles(ModelRc::new(VecModel::from(titles)));
+        let at = unix_now();
+        let nows: Vec<SharedString> = (visible.iter().skip(top).take(ROWS))
+            .map(|index| now_on(state.settings.store(), &state.channels[*index], at).into())
+            .collect();
+        window.set_list_nows(ModelRc::new(VecModel::from(nows)));
         state.shown_top = Some(top);
     }
     let focus = state.list.focus() - top;
     window.set_list_focus(i32::try_from(focus).unwrap_or_default());
+}
+
+/// The time now in Unix seconds.
+fn unix_now() -> i64 {
+    let since = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default();
+    i64::try_from(since.as_secs()).unwrap_or_default()
+}
+
+/// The title of the programme on `channel` at `at` (Unix seconds); empty without a store or
+/// a programme (D-311).
+fn now_on(store: Option<&Store>, channel: &Channel, at: i64) -> String {
+    (store.and_then(|store| store.programmes(channel, at, at + 1).ok()))
+        .and_then(|programmes| programmes.into_iter().next())
+        .map_or_else(String::new, |programme| programme.title)
 }
 
 /// A channel's row: its number, name and a star for a favourite.
