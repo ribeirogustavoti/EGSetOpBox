@@ -240,6 +240,9 @@ fn step(state: &mut State, playback: Playback, window: &Placeholder) {
     show(window, &screen);
     home_screen::show(window, state, &screen);
     list_screen::show_list(window, state, &screen);
+    if state.settings.poll_stremio() {
+        state.settings.show(window, screen == Screen::List);
+    }
     tick::hide_pointer(window, state, now);
     tick::show_osd(window, state, playback, now);
     tick::log_frames(state, playback, &screen, now);
