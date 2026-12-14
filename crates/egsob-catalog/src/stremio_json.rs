@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! Stremio's JSON as add-ons send it (Chat Master D-332, D-333), read into the catalog's
-//! types: the manifest.
+//! types.
 
 use serde::Deserialize;
 
-use crate::stremio::{StremioCatalog, StremioManifest, StremioResource};
+use crate::stremio::{
+    Meta, MetaPreview, StreamTarget, StremioCatalog, StremioManifest, StremioResource,
+    StremioStream, Video,
+};
 
 /// A manifest as an add-on sends it; `id`, `name`, `resources` and `types` are required.
 #[derive(Deserialize)]
@@ -104,4 +107,138 @@ impl RawManifest {
             catalogs,
         }
     }
+}
+
+/// A catalog's answer.
+#[derive(Deserialize)]
+pub(crate) struct RawCatalogAnswer {
+    #[serde(default)]
+    pub(crate) metas: Vec<RawMeta>,
+}
+
+/// A meta's answer.
+#[derive(Deserialize)]
+pub(crate) struct RawMetaAnswer {
+    pub(crate) meta: RawMeta,
+}
+
+/// A title, as a catalog lists it or as its meta tells it.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct RawMeta {
+    id: String,
+    #[serde(rename = "type")]
+    kind: String,
+    name: String,
+    poster: Option<String>,
+    background: Option<String>,
+    description: Option<String>,
+    release_info: Option<serde_json::Value>,
+    runtime: Option<String>,
+    #[serde(default)]
+    genres: Vec<String>,
+    #[serde(default)]
+    videos: Vec<RawVideo>,
+}
+
+#[derive(Deserialize)]
+struct RawVideo {
+    id: String,
+    #[serde(alias = "title")]
+    name: Option<String>,
+    season: Option<u32>,
+    #[serde(alias = "number")]
+    episode: Option<u32>,
+}
+
+impl RawMeta {
+    /// The title as a catalog lists it.
+    pub(crate) fn into_preview(self) -> MetaPreview {
+        MetaPreview {
+            id: self.id,
+            kind: self.kind,
+            name: self.name,
+            poster: self.poster,
+        }
+    }
+
+    /// The title as its meta tells it.
+    pub(crate) fn into_meta(self) -> Meta {
+        let year = (self.release_info.as_ref())
+            .map(|info| match info {
+                serde_json::Value::String(text) => text.clone(),
+                other => other.to_string(),
+            })
+            .and_then(|text| leading_number(&text))
+            .and_then(|year| u16::try_from(year).ok());
+        Meta {
+            year,
+            runtime_minutes: self.runtime.as_deref().and_then(leading_number),
+            genres: self.genres,
+            overview: self.description.unwrap_or_default(),
+            background: self.background,
+            videos: (self.videos.into_iter())
+                .map(|video| Video {
+                    name: video.name.unwrap_or_default(),
+                    id: video.id,
+                    season: video.season,
+                    episode: video.episode,
+                })
+                .collect(),
+            preview: MetaPreview {
+                id: self.id,
+                kind: self.kind,
+                name: self.name,
+                poster: self.poster,
+            },
+        }
+    }
+}
+
+/// A stream's answer.
+#[derive(Deserialize)]
+pub(crate) struct RawStreamAnswer {
+    #[serde(default)]
+    pub(crate) streams: Vec<RawStream>,
+}
+
+/// A stream: a URL, a video (`ytId`), a torrent or a link to open elsewhere.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct RawStream {
+    name: Option<String>,
+    title: Option<String>,
+    description: Option<String>,
+    url: Option<String>,
+    yt_id: Option<String>,
+    info_hash: Option<String>,
+    external_url: Option<String>,
+}
+
+impl RawStream {
+    /// The stream as the catalog reads it; `None` when it has nothing to play.
+    pub(crate) fn into_stream(self) -> Option<StremioStream> {
+        let target = match (self.url, self.yt_id, self.info_hash, self.external_url) {
+            (Some(url), ..) => StreamTarget::Url(url),
+            (None, Some(id), ..) => StreamTarget::YouTube(id),
+            (None, None, Some(hash), _) => StreamTarget::Torrent(hash),
+            (None, None, None, Some(url)) => StreamTarget::External(url),
+            (None, None, None, None) => return None,
+        };
+        Some(StremioStream {
+            name: self.name.unwrap_or_default(),
+            title: self.title.or(self.description).unwrap_or_default(),
+            target,
+        })
+    }
+}
+
+/// The number `text` starts with, e.g. `2008` of `2008–2012` or `10` of `10 min`.
+fn leading_number(text: &str) -> Option<u32> {
+    let digits: String = text
+        .trim()
+        .chars()
+        .take_while(char::is_ascii_digit)
+        .collect();
+    digits.parse().ok()
 }

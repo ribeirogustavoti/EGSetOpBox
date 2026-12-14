@@ -11,7 +11,10 @@ use std::fmt;
 
 pub use details::{Details, Episode, Season};
 pub use images::{IMAGES_DIR, ImageCache, MAX_IMAGES};
-pub use stremio::{Stremio, StremioCatalog, StremioManifest, StremioResource};
+pub use stremio::{
+    Meta, MetaPreview, StreamTarget, Stremio, StremioCatalog, StremioManifest, StremioResource,
+    StremioStream, Video,
+};
 pub use tmdb::{IMAGE_BASE, Kind, Page, TMDB_API, Tmdb, TmdbTitle};
 
 /// A failure while asking a catalog. It never carries an API key.
