@@ -77,8 +77,15 @@ pub(super) fn take_answers(home: &mut HomeScreen) {
                 home.to_rows |= grid.take(page, total_pages, posters);
                 home.favourites.1 = -1;
             }
-            (Answer::Search { text, posters, .. }, Page::Search(search)) => {
-                if let Some(count) = search.take(&text, posters) {
+            (
+                Answer::Search {
+                    text,
+                    posters,
+                    catalogs,
+                },
+                Page::Search(search),
+            ) => {
+                if let Some(count) = search.take(&text, posters, catalogs) {
                     log::info(&format!("search \"{text}\": {count} results"));
                     *message = if count == 0 { NOTHING_FOUND } else { "" };
                     home.to_rows = true;

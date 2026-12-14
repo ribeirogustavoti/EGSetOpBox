@@ -3,7 +3,7 @@
 //! right, two rows and six posters on screen; the Movies and Series grids' pages and a
 //! search's results. Pure state, tested without a window.
 
-use egsob_core::{MediaKind, Poster, Query};
+use egsob_core::{HomeRow, MediaKind, Poster, Query};
 
 /// Posters on screen in a row.
 pub const POSTERS: usize = 6;
@@ -243,11 +243,12 @@ impl Grid {
     }
 }
 
-/// A search on TMDB (D-331, D-342) and the titles found.
+/// A search on TMDB and in the Stremio catalogs (D-331, D-342) and the titles found: TMDB's,
+/// and a row per catalog.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Search {
     text: String,
-    found: Option<Vec<Poster>>,
+    found: Option<(Vec<Poster>, Vec<HomeRow>)>,
 }
 
 impl Search {
@@ -257,15 +258,20 @@ impl Search {
         (Self { text, found: None }, query)
     }
 
-    /// Takes the titles found for `text` when it is this search's; how many were found the
-    /// first time they come (for the journal).
-    pub fn take(&mut self, text: &str, posters: Vec<Poster>) -> Option<usize> {
+    /// Takes the titles found for `text` on TMDB and in `catalogs` when it is this search's;
+    /// how many were found the first time they come (for the journal).
+    pub fn take(
+        &mut self,
+        text: &str,
+        posters: Vec<Poster>,
+        catalogs: Vec<HomeRow>,
+    ) -> Option<usize> {
         if text != self.text {
             return None;
         }
         let first = self.found.is_none();
-        let count = posters.len();
-        self.found = Some(posters);
+        let count = posters.len() + catalogs.iter().map(|row| row.posters.len()).sum::<usize>();
+        self.found = Some((posters, catalogs));
         first.then_some(count)
     }
 }
@@ -280,19 +286,22 @@ pub enum Page {
 }
 
 impl Page {
-    /// The rows: a grid's lines (untitled), or a search's `Movies` then `Series`, each only
-    /// when it has titles.
-    pub fn rows(&self) -> Vec<(&'static str, Vec<Poster>)> {
+    /// The rows: a grid's lines (untitled), or a search's `Movies` then `Series`, then a
+    /// row per Stremio catalog (D-331), each only when it has titles.
+    pub fn rows(&self) -> Vec<(String, Vec<Poster>)> {
         match self {
-            Self::Grid(grid) => grid.lines().into_iter().map(|line| ("", line)).collect(),
+            Self::Grid(grid) => (grid.lines().into_iter())
+                .map(|line| (String::new(), line))
+                .collect(),
             Self::Search(search) => {
-                let found = search.found.as_deref().unwrap_or_default();
+                let (found, catalogs) = search.found.clone().unwrap_or_default();
                 [("Movies", MediaKind::Movie), ("Series", MediaKind::Series)]
                     .into_iter()
                     .map(|(title, kind)| {
                         let posters = found.iter().filter(|p| p.kind == kind).cloned().collect();
-                        (title, posters)
+                        (title.to_owned(), posters)
                     })
+                    .chain(catalogs.into_iter().map(|row| (row.title, row.posters)))
                     .filter(|(_, posters): &(_, Vec<Poster>)| !posters.is_empty())
                     .collect()
             }
