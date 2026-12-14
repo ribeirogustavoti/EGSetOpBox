@@ -9,6 +9,7 @@ fn poster(kind: MediaKind, id: u64) -> Poster {
     Poster {
         kind,
         tmdb_id: id,
+        stremio: None,
         title: "Title".to_owned(),
         poster_url: None,
         image: None,

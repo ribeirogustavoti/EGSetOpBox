@@ -104,6 +104,7 @@ fn posters(count: u64) -> Vec<Poster> {
         .map(|id| Poster {
             kind: MediaKind::Movie,
             tmdb_id: id,
+            stremio: None,
             title: format!("Movie {id}"),
             poster_url: None,
             image: None,

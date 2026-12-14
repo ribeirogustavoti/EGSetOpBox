@@ -25,13 +25,24 @@ pub enum MediaKind {
     Series,
 }
 
+/// A title of a Stremio add-on's catalog (D-345).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StremioTitle {
+    /// The add-on's manifest URL.
+    pub addon: String,
+    /// The title's id in the add-on, e.g. `tt1254207`.
+    pub id: String,
+}
+
 /// A title on a row.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Poster {
     /// Movie or series.
     pub kind: MediaKind,
-    /// TMDB's id.
+    /// TMDB's id; 0 for a title of a Stremio add-on.
     pub tmdb_id: u64,
+    /// The Stremio add-on it comes from, and its id there; `None` for a TMDB title.
+    pub stremio: Option<StremioTitle>,
     /// The title.
     pub title: String,
     /// The poster's URL.
@@ -152,6 +163,7 @@ pub(crate) fn poster(title: &TmdbTitle) -> Poster {
             Kind::Series => MediaKind::Series,
         },
         tmdb_id: title.id,
+        stremio: None,
         title: title.name.clone(),
         poster_url: title.poster_url.clone(),
         image: None,
