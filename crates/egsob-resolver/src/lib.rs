@@ -19,4 +19,6 @@ pub use process::run_with_timeout;
 pub use tools::{Outcome, Tool, ToolPaths, UpdateSettings};
 pub use unpack::extract_file;
 pub use update::update;
-pub use youtube::{LIVE_FORMAT, LiveStream, live_page_url, resolve_live};
+pub use youtube::{
+    LIVE_FORMAT, LiveStream, live_page_url, resolve_live, resolve_video, video_page_url,
+};
