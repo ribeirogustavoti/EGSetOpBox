@@ -49,6 +49,8 @@ pub struct Channel {
     pub number: Option<u32>,
     /// Channel group, e.g. `News` (used by Live TV, M5).
     pub group: Option<String>,
+    /// The channel's id in the guide feed (XMLTV), e.g. `JovemPanNews.br@SD` (D-310).
+    pub epg_id: Option<String>,
 }
 
 /// Where a channel's stream comes from.
@@ -103,6 +105,7 @@ struct ChannelTable {
     resolve: Option<String>,
     number: Option<u32>,
     group: Option<String>,
+    epg_id: Option<String>,
 }
 
 /// Parses and checks a manifest.
@@ -183,6 +186,7 @@ fn channel(table: ChannelTable, has_script: bool) -> Result<Channel, AddonError>
         source,
         number: table.number,
         group: table.group,
+        epg_id: table.epg_id,
     })
 }
 
