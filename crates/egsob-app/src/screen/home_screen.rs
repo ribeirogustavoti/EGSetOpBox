@@ -12,12 +12,16 @@ use slint::{Model, ModelRc, SharedString, VecModel};
 
 use super::State;
 use super::details::{DetailsState, Outcome};
+use super::entry_screen::EntryScreen;
 use super::home::{Entry, Grid, HomeFocus, MENU, Picked};
 use super::home_rows::{Images, details_view, index};
 use crate::autoplay::Screen;
 use crate::ui::{DetailsView, HomeRow, HomeView, Placeholder};
 
+mod entry;
 mod updates;
+
+pub(super) use entry::{hover_key, typed};
 
 use updates::{rows, take_answers, take_feed};
 
@@ -42,6 +46,8 @@ pub(super) struct HomeScreen {
     feed_posters: Vec<Vec<Poster>>,
     /// The title's details shown over Home.
     details: Option<DetailsState>,
+    /// The text-entry screen over Home (Search).
+    entry: Option<EntryScreen>,
     /// The favourite channels, by index, and the minute the rows were made (-1: make them
     /// again).
     favourites: (Vec<usize>, i64),
@@ -65,6 +71,7 @@ impl HomeScreen {
             feed_rows: Vec::new(),
             feed_posters: Vec::new(),
             details: None,
+            entry: None,
             favourites: (Vec::new(), -1),
             model: Rc::new(VecModel::default()),
             focus: HomeFocus::default(),
@@ -88,6 +95,9 @@ impl HomeScreen {
 /// next page on its last line), OK picks the focused entry or poster, Back on a grid returns
 /// to Home; the other keys do nothing.
 pub(super) fn act(state: &mut State, action: Action) {
+    if entry::act(state, action) {
+        return;
+    }
     let home = &mut state.home;
     if let Some(details) = &mut home.details {
         match details.act(action) {
@@ -181,6 +191,7 @@ pub(super) fn show(window: &Placeholder, state: &mut State, screen: &Screen) {
         state.home.queries = CatalogQueries::start(state.settings.store());
     }
     rows(state);
+    entry::show(window, &state.home);
     let home = &mut state.home;
     let rows = home.model.row_count();
     if home.logged != Some(rows) {

@@ -10,7 +10,7 @@ use std::time::Instant;
 use egsob_core::{Action, Playback, Remote};
 use slint::ComponentHandle;
 
-use super::{State, keys, list_screen, on_key, on_remote, refresh};
+use super::{State, home_screen, keys, list_screen, on_key, on_remote, refresh};
 use crate::ui::Placeholder;
 
 /// Connects the window's callbacks to `state`, `playback` and the TV `remote`.
@@ -76,20 +76,28 @@ fn on_settings_hover(window: &Placeholder, state: &Rc<RefCell<State>>) {
 }
 
 /// A USB keyboard types on the text-entry screen, and the mouse over a key focuses it
-/// (D-251, D-270).
+/// (D-251, D-270): the settings' screen while they are open, else Home's (D-342).
 fn on_entry_input(window: &Placeholder, state: &Rc<RefCell<State>>) {
     let typed_state = Rc::clone(state);
     let typed_window = window.as_weak();
     window.on_typed(move |text| {
         let state = &mut typed_state.borrow_mut();
-        state.settings.typed(&text);
+        if state.settings.is_open() {
+            state.settings.typed(&text);
+        } else {
+            home_screen::typed(state, &text);
+        }
         refresh(&typed_window, state);
     });
     let hover_state = Rc::clone(state);
     let hover_window = window.as_weak();
     window.on_entry_key_hover(move |index| {
         let state = &mut hover_state.borrow_mut();
-        state.settings.hover_key(index);
+        if state.settings.is_open() {
+            state.settings.hover_key(index);
+        } else {
+            home_screen::hover_key(state, index);
+        }
         refresh(&hover_window, state);
     });
 }

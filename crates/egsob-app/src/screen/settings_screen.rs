@@ -232,18 +232,19 @@ impl SettingsScreen {
         }
     }
 
-    /// Shows the screen on `window` when it is open and `listing` (the list would show).
+    /// Shows the screen on `window` when it is open and `listing` (the list would show),
+    /// with its text-entry screen; when closed it leaves the text-entry screen to Home
+    /// (D-342).
     pub fn show(&self, window: &Placeholder, listing: bool) {
         let focus = self.focus.as_ref().filter(|_| listing);
         window.set_settings_visible(focus.is_some());
-        let entry = self.entry.as_ref().filter(|_| focus.is_some());
-        window.set_entry_visible(entry.is_some());
-        if let Some(entry) = entry {
-            entry.show(window);
-        }
         let Some(focus) = focus else {
             return;
         };
+        window.set_entry_visible(self.entry.is_some());
+        if let Some(entry) = &self.entry {
+            entry.show(window);
+        }
         let names: Vec<SharedString> = CATEGORIES
             .iter()
             .map(|category| category.name().into())
