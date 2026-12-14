@@ -121,6 +121,15 @@ impl Playback {
             .map_err(CoreError::service)
     }
 
+    /// Seeks to `seconds` from the start, to the nearest keyframe (a title resumed, D-335).
+    ///
+    /// # Errors
+    ///
+    /// When nothing is playing or libmpv rejects the seek.
+    pub fn seek_to(self, seconds: f64) -> Result<(), CoreError> {
+        self.player.seek_to(seconds).map_err(CoreError::service)
+    }
+
     /// Playback position in seconds; `None` when mpv has no position.
     #[must_use]
     pub fn position(self) -> Option<f64> {

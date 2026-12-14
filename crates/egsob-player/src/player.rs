@@ -142,6 +142,17 @@ impl Player {
         self.command("seek", &[offset.as_str(), "relative"])
     }
 
+    /// Seeks to `seconds` from the start, to the nearest keyframe (a title resumed, Chat
+    /// Master D-335).
+    ///
+    /// # Errors
+    ///
+    /// [`PlayerError::Command`] when nothing is playing or libmpv rejects the seek.
+    pub fn seek_to(&self, seconds: f64) -> Result<(), PlayerError> {
+        let position = seconds.to_string();
+        self.command("seek", &[position.as_str(), "absolute"])
+    }
+
     /// Playback position in seconds; `None` when mpv has no position (nothing loaded).
     #[must_use]
     pub fn time_pos(&self) -> Option<f64> {
