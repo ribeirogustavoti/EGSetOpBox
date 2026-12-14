@@ -2,7 +2,8 @@
 // A title's details (Chat Master D-330, D-342): the backdrop behind, darkened; the poster on
 // the left; the title, the year with the runtime or the seasons, the genres and the overview
 // on the right; then `Play` for a movie, or the seasons and the focused season's episodes
-// for a series; a message (e.g. `No streams found`) at the bottom.
+// for a series; or, after OK on `Play` or an episode, the streams found (D-345); a message
+// (e.g. `No streams found`) at the bottom.
 
 export struct DetailsView {
     visible: bool,
@@ -24,6 +25,12 @@ export struct DetailsView {
     episodes: [string],
     episode: int,
     episodes-top: int,
+    // true: the stream list shows in place of `Play` or the seasons and episodes.
+    in-streams: bool,
+    // Each stream: `<add-on> · <name> · <title>`.
+    streams: [string],
+    stream: int,
+    streams-top: int,
     message: string,
 }
 
@@ -90,7 +97,7 @@ export component Details inherits Rectangle {
         x: root.right-x;
         y: 310px;
         width: parent.width - root.right-x - 80px;
-        height: root.view.series ? 220px : 420px;
+        height: root.view.series || root.view.in-streams ? 220px : 420px;
         wrap: word-wrap;
         overflow: elide;
         text: root.view.overview;
@@ -98,7 +105,7 @@ export component Details inherits Rectangle {
         font-size: 32px;
     }
 
-    if !root.view.series: Rectangle {
+    if !root.view.series && !root.view.in-streams: Rectangle {
         x: root.right-x;
         y: 760px;
         width: 260px;
@@ -121,7 +128,7 @@ export component Details inherits Rectangle {
         width: 400px;
         height: root.line - 8px;
         border-radius: 10px;
-        visible: root.view.series && index >= root.view.seasons-top
+        visible: root.view.series && !root.view.in-streams && index >= root.view.seasons-top
             && index < root.view.seasons-top + root.lines;
         background: index != root.view.season ? transparent
             : (root.view.in-episodes ? #333333 : #2a6ad8);
@@ -143,7 +150,7 @@ export component Details inherits Rectangle {
         width: parent.width - root.right-x - 520px;
         height: root.line - 8px;
         border-radius: 10px;
-        visible: root.view.series && index >= root.view.episodes-top
+        visible: root.view.series && !root.view.in-streams && index >= root.view.episodes-top
             && index < root.view.episodes-top + root.lines;
         background: root.view.in-episodes && index == root.view.episode ? #2a6ad8 : transparent;
 
@@ -158,9 +165,30 @@ export component Details inherits Rectangle {
         }
     }
 
+    for stream[index] in root.view.streams: Rectangle {
+        x: root.right-x;
+        y: root.list-y + (index - root.view.streams-top) * root.line;
+        width: parent.width - root.right-x - 80px;
+        height: root.line - 8px;
+        border-radius: 10px;
+        visible: root.view.in-streams && index >= root.view.streams-top
+            && index < root.view.streams-top + root.lines;
+        background: index == root.view.stream ? #2a6ad8 : transparent;
+
+        Text {
+            x: 24px;
+            width: parent.width - 48px;
+            vertical-alignment: center;
+            overflow: elide;
+            text: stream;
+            color: #ffffff;
+            font-size: 36px;
+        }
+    }
+
     Text {
         x: root.right-x;
-        y: root.view.series ? 990px : 870px;
+        y: root.view.series || root.view.in-streams ? 990px : 870px;
         text: root.view.message;
         color: #9a9a9a;
         font-size: 36px;

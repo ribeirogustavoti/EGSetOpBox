@@ -111,6 +111,10 @@ pub(super) fn details_view(details: &DetailsState, images: &mut Images) -> Detai
         episodes: ModelRc::new(VecModel::from(episodes)),
         episode: index(episode),
         episodes_top: index(episodes_top),
+        in_streams: false,
+        streams: ModelRc::default(),
+        stream: 0,
+        streams_top: 0,
         message: details.message().into(),
     }
 }
