@@ -17,7 +17,13 @@ use egsob_core::{
 const ROUTES: &[(&str, &str)] = &[
     (
         "/manifest.json",
-        r#"{"id":"x","name":"Example","resources":["meta","stream"],"types":["movie","series"],"idPrefixes":["tt"]}"#,
+        r#"{"id":"x","name":"Example","resources":["catalog","meta","stream"],"types":["movie","series"],
+            "idPrefixes":["tt"],"catalogs":[{"type":"movie","id":"top","name":"Top"},
+            {"type":"movie","id":"find","name":"Find","extra":[{"name":"search","isRequired":true}]}]}"#,
+    ),
+    (
+        "/catalog/movie/find/search=ni.json",
+        r#"{"metas":[{"id":"tt9","type":"movie","name":"Nine"}]}"#,
     ),
     (
         "/meta/series/tt9.json",
@@ -194,7 +200,7 @@ fn a_search_finds_movies_and_series_only() {
     let (queries, _images) = queries("search").unwrap();
     queries.ask(Query::Search("ser".to_owned()));
     let got = answers(&queries, 1);
-    let [Answer::Search { text, posters }] = got.as_slice() else {
+    let [Answer::Search { text, posters, .. }] = got.as_slice() else {
         panic!("{got:?}");
     };
     assert_eq!(text, "ser");
@@ -286,6 +292,17 @@ fn without_a_key_a_stremio_title_has_its_details_and_streams() {
         (streams[0].addon.as_str(), streams[0].title.as_str()),
         ("Example", "1080p")
     );
-    queries.ask(Query::Search("x".to_owned()));
-    assert_eq!(answers(&queries, 1), [Answer::NoKey]);
+    queries.ask(Query::Search("ni".to_owned()));
+    let got = answers(&queries, 2);
+    let Some(Answer::Search {
+        posters, catalogs, ..
+    }) = got.last()
+    else {
+        panic!("{got:?}");
+    };
+    assert_eq!(posters.len(), 0, "no TMDB without a key");
+    let rows: Vec<(&str, usize)> = (catalogs.iter())
+        .map(|row| (row.title.as_str(), row.posters.len()))
+        .collect();
+    assert_eq!(rows, [("Find · Example", 1)]);
 }

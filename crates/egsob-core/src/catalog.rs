@@ -13,10 +13,10 @@ use egsob_catalog::{
 };
 
 use crate::catalog_stremio::{StreamChoice, meta_details, streams};
-use crate::home::{MediaKind, Poster, TMDB_KEY, fetch_image, poster};
+use crate::home::{HomeRow, MediaKind, Poster, TMDB_KEY, fetch_image, poster};
 use crate::log;
 use crate::store::Store;
-use crate::stremio::enabled_addons;
+use crate::stremio::{enabled_addons, search_rows};
 
 /// What the catalog is asked.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -134,8 +134,10 @@ pub enum Answer {
     Search {
         /// The text searched.
         text: String,
-        /// The movies and series found.
+        /// The movies and series found on TMDB.
         posters: Vec<Poster>,
+        /// A row per Stremio catalog that can be searched (D-331).
+        catalogs: Vec<HomeRow>,
     },
     /// The streams found for a movie or an episode.
     Streams {
@@ -182,7 +184,10 @@ impl CatalogQueries {
                         answer.send(Answer::Streams { id, streams }).is_ok()
                     }
                     (Query::Meta(poster), _) => answer_meta(&cache, poster, &answer),
-                    (query, Some(tmdb)) => respond(tmdb, &cache, query, &answer),
+                    (Query::Search(text), tmdb) if tmdb.is_some() || !addons.is_empty() => {
+                        search(tmdb.as_ref(), &addons, &cache, text, &answer)
+                    }
+                    (query, Some(tmdb)) => respond(tmdb, &cache, &query, &answer),
                     (_, None) => answer.send(Answer::NoKey).is_ok(),
                 };
                 if !sent {
@@ -206,9 +211,9 @@ impl CatalogQueries {
 }
 
 /// Answers `query`; false when nobody listens any more.
-fn respond(tmdb: &Tmdb, cache: &ImageCache, query: Query, answer: &Sender<Answer>) -> bool {
+fn respond(tmdb: &Tmdb, cache: &ImageCache, query: &Query, answer: &Sender<Answer>) -> bool {
     let what = format!("{query:?}");
-    let result = match query {
+    let result = match *query {
         Query::Popular { kind, page } => tmdb.popular(tmdb_kind(kind), page).map(|found| {
             let posters = found.titles.iter().map(poster).collect();
             let page = found.page;
@@ -217,13 +222,6 @@ fn respond(tmdb: &Tmdb, cache: &ImageCache, query: Query, answer: &Sender<Answer
                 kind,
                 page,
                 total_pages,
-                posters,
-            })
-        }),
-        Query::Search(text) => tmdb.search(&text).map(|titles| {
-            let posters = titles.iter().map(poster).collect();
-            with_images(cache, posters, answer, move |posters| Answer::Search {
-                text: text.clone(),
                 posters,
             })
         }),
@@ -249,9 +247,41 @@ fn respond(tmdb: &Tmdb, cache: &ImageCache, query: Query, answer: &Sender<Answer
                 })
                 .is_ok()
         }),
-        Query::Meta(_) | Query::Streams { .. } => Ok(true),
+        Query::Meta(_) | Query::Streams { .. } | Query::Search(_) => Ok(true),
     };
     result.unwrap_or_else(|error| failed(&what, &error, answer))
+}
+
+/// Answers a search for `text` on TMDB (with `tmdb`) and in the catalogs of `addons` that
+/// can be searched, first without, then with the posters' files; false when nobody listens
+/// any more.
+fn search(
+    tmdb: Option<&Tmdb>,
+    addons: &[(String, String)],
+    cache: &ImageCache,
+    text: String,
+    answer: &Sender<Answer>,
+) -> bool {
+    let found = tmdb.map_or_else(|| Ok(Vec::new()), |tmdb| tmdb.search(&text));
+    let titles = match found {
+        Ok(titles) => titles,
+        Err(error) => return failed(&format!("{:?}", Query::Search(text)), &error, answer),
+    };
+    let mut posters: Vec<Poster> = titles.iter().map(poster).collect();
+    let mut catalogs = search_rows(addons, &text);
+    let make = |posters: &[Poster], catalogs: &[HomeRow]| Answer::Search {
+        text: text.clone(),
+        posters: posters.to_vec(),
+        catalogs: catalogs.to_vec(),
+    };
+    if answer.send(make(&posters, &catalogs)).is_err() {
+        return false;
+    }
+    let shown = catalogs.iter_mut().flat_map(|row| row.posters.iter_mut());
+    for poster in posters.iter_mut().chain(shown) {
+        poster.image = fetch_image(cache, poster.poster_url.as_deref());
+    }
+    answer.send(make(&posters, &catalogs)).is_ok()
 }
 
 /// Answers the details of the Stremio title `poster`; false when nobody listens any more.
