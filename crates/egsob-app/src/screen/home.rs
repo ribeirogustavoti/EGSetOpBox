@@ -1,0 +1,172 @@
+// SPDX-License-Identifier: GPL-3.0-only
+//! Home's focus (Chat Master D-327): the menu on the left and the poster rows on the right,
+//! two rows and six posters on screen. Pure state, tested without a window.
+
+/// Posters on screen in a row.
+pub const POSTERS: usize = 6;
+
+/// Rows on screen.
+pub const ROWS: usize = 2;
+
+/// An entry of the menu.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Entry {
+    /// Home's rows.
+    Home,
+    /// The channel list.
+    LiveTv,
+    /// The movies grid (wave 2).
+    Movies,
+    /// The series grid (wave 2).
+    Series,
+    /// Search (wave 2).
+    Search,
+    /// The settings screen.
+    Settings,
+}
+
+/// The menu, top to bottom.
+pub const MENU: [Entry; 6] = [
+    Entry::Home,
+    Entry::LiveTv,
+    Entry::Movies,
+    Entry::Series,
+    Entry::Search,
+    Entry::Settings,
+];
+
+impl Entry {
+    /// The entry's name on screen.
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Home => "Home",
+            Self::LiveTv => "Live TV",
+            Self::Movies => "Movies",
+            Self::Series => "Series",
+            Self::Search => "Search",
+            Self::Settings => "Settings",
+        }
+    }
+}
+
+/// What OK picked.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Picked {
+    /// A menu entry.
+    Entry(Entry),
+    /// Poster `column` of row `row`.
+    Poster {
+        /// The row.
+        row: usize,
+        /// The poster in the row.
+        column: usize,
+    },
+}
+
+/// The focus on Home: in the menu, or on a poster of a row, each row keeping its own
+/// poster and scroll.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct HomeFocus {
+    menu: usize,
+    in_menu: bool,
+    lengths: Vec<usize>,
+    row: usize,
+    top: usize,
+    columns: Vec<usize>,
+    firsts: Vec<usize>,
+}
+
+impl HomeFocus {
+    /// The rows are now `lengths` posters long; the focus starts on the first row when the
+    /// rows are new, and stays in the menu when there is none.
+    pub fn set_rows(&mut self, lengths: Vec<usize>) {
+        if lengths != self.lengths {
+            self.columns = vec![0; lengths.len()];
+            self.firsts = vec![0; lengths.len()];
+            self.row = 0;
+            self.top = 0;
+            self.lengths = lengths;
+        }
+        self.in_menu = self.in_menu || self.lengths.is_empty();
+    }
+
+    /// Down (`by` +1) or Up (−1): to the next menu entry, or the next row, scrolling the
+    /// rows two on screen.
+    pub fn down(&mut self, by: isize) {
+        if self.in_menu {
+            self.menu = step(self.menu, by, MENU.len());
+        } else {
+            self.row = step(self.row, by, self.lengths.len());
+            self.top = self
+                .top
+                .min(self.row)
+                .max((self.row + 1).saturating_sub(ROWS));
+        }
+    }
+
+    /// Right (`by` +1) or Left (−1): along the row, to the menu at a row's start, back to
+    /// the rows from the menu.
+    pub fn side(&mut self, by: isize) {
+        if self.in_menu {
+            self.in_menu = by < 0 || self.lengths.is_empty();
+            return;
+        }
+        let column = self.columns[self.row];
+        if column == 0 && by < 0 {
+            self.in_menu = true;
+            return;
+        }
+        let column = step(column, by, self.lengths[self.row]);
+        let first = self.firsts[self.row];
+        self.firsts[self.row] = first.min(column).max((column + 1).saturating_sub(POSTERS));
+        self.columns[self.row] = column;
+    }
+
+    /// What OK picks: the focused entry or poster.
+    #[must_use]
+    pub fn ok(&self) -> Picked {
+        if self.in_menu {
+            Picked::Entry(MENU[self.menu])
+        } else {
+            Picked::Poster {
+                row: self.row,
+                column: self.columns[self.row],
+            }
+        }
+    }
+
+    /// The focus goes to the rows (OK on `Home`), when there are some.
+    pub fn focus_rows(&mut self) {
+        self.in_menu = self.lengths.is_empty();
+    }
+
+    /// The focused menu entry, and whether the focus is in the menu.
+    #[must_use]
+    pub fn menu(&self) -> (usize, bool) {
+        (self.menu, self.in_menu)
+    }
+
+    /// The focused row, its focused poster and the first row on screen.
+    #[must_use]
+    pub fn position(&self) -> (usize, usize, usize) {
+        (
+            self.row,
+            self.columns.get(self.row).copied().unwrap_or(0),
+            self.top,
+        )
+    }
+
+    /// The first poster on screen of row `row`.
+    #[must_use]
+    pub fn first(&self, row: usize) -> usize {
+        self.firsts.get(row).copied().unwrap_or(0)
+    }
+}
+
+/// `at` moved by `by` within `0..len`, stopping at the ends.
+fn step(at: usize, by: isize, len: usize) -> usize {
+    at.saturating_add_signed(by).min(len.saturating_sub(1))
+}
+
+#[cfg(test)]
+mod tests;
