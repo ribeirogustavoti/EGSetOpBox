@@ -73,6 +73,14 @@ fn resolves_video_and_audio_in_the_background() {
 }
 
 #[test]
+fn resolves_a_video_by_id() {
+    let stream = wait(&LiveResolve::start_video_in(&dirs().two, "abc")).unwrap();
+    assert_eq!(stream.video, "https://v.example/v.m3u8");
+    let error = wait(&LiveResolve::start_video_in(&dirs().empty, "abc")).unwrap_err();
+    assert_eq!(error.to_string(), "yt-dlp: no stream URL for abc");
+}
+
+#[test]
 fn reports_a_missing_yt_dlp() {
     let error = wait(&LiveResolve::start_in(&dirs().missing, "@test")).unwrap_err();
     assert_eq!(error.to_string(), "yt-dlp is not installed yet");

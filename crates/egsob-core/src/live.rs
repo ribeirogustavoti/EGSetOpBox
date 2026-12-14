@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! Live channels resolved to streams on a background thread (Chat Master D-198, D-231, D-234),
-//! by yt-dlp or by an add-on's script (D-287); HLS and DASH manifests are checked for DRM
-//! first (D-309).
+//! Live channels and videos resolved to streams on a background thread (Chat Master D-198,
+//! D-231, D-234, D-334), by yt-dlp or by an add-on's script (D-287); HLS and DASH manifests
+//! are checked for DRM first (D-309).
 
 use std::path::Path;
 use std::sync::mpsc::{self, Receiver, TryRecvError};
@@ -9,7 +9,7 @@ use std::thread;
 use std::time::Duration;
 
 use egsob_addons::{ScriptCall, ScriptStream, run_resolve};
-use egsob_resolver::{Manifest, Tool, ToolPaths, has_drm, resolve_live};
+use egsob_resolver::{Manifest, Tool, ToolPaths, has_drm, resolve_live, resolve_video};
 
 use crate::error::CoreError;
 use crate::log;
@@ -55,12 +55,29 @@ impl LiveResolve {
     /// Like [`LiveResolve::start`], with the tools in `state_dir` instead of `/var/lib/egsob`.
     #[must_use]
     pub fn start_in(state_dir: &Path, handle: &str) -> Self {
+        Self::spawn(state_dir, Page::Live(handle.to_owned()))
+    }
+
+    /// Starts resolving the video `id` (a Stremio stream's `ytId`, D-334) with the box's
+    /// yt-dlp and deno.
+    #[must_use]
+    pub fn start_video(id: &str) -> Self {
+        Self::start_video_in(Path::new(STATE_DIR), id)
+    }
+
+    /// Like [`LiveResolve::start_video`], with the tools in `state_dir`.
+    #[must_use]
+    pub fn start_video_in(state_dir: &Path, id: &str) -> Self {
+        Self::spawn(state_dir, Page::Video(id.to_owned()))
+    }
+
+    /// Resolves `page` with the tools in `state_dir` on its own thread.
+    fn spawn(state_dir: &Path, page: Page) -> Self {
         let (sender, receiver) = mpsc::channel();
         let paths = ToolPaths::new(state_dir);
-        let handle = handle.to_owned();
         thread::spawn(move || {
             // The receiver is gone when the resolve was abandoned; the result is not needed.
-            sender.send(resolve(&paths, &handle)).ok();
+            sender.send(resolve(&paths, &page)).ok();
         });
         Self { receiver }
     }
@@ -117,14 +134,24 @@ impl LiveResolve {
     }
 }
 
-/// Runs yt-dlp for `handle`; a missing yt-dlp is reported as not installed yet.
-fn resolve(paths: &ToolPaths, handle: &str) -> Result<Stream, CoreError> {
+/// What yt-dlp resolves: a channel's live stream, by handle, or a video, by id.
+enum Page {
+    Live(String),
+    Video(String),
+}
+
+/// Runs yt-dlp for `page`; a missing yt-dlp is reported as not installed yet.
+fn resolve(paths: &ToolPaths, page: &Page) -> Result<Stream, CoreError> {
     let yt_dlp = paths.binary(Tool::YtDlp);
     if !yt_dlp.exists() {
         return Err(CoreError::message("yt-dlp is not installed yet"));
     }
     let deno = paths.binary(Tool::Deno);
-    let live = resolve_live(&yt_dlp, &deno, handle, RESOLVE_TIMEOUT).map_err(CoreError::service)?;
+    let live = match page {
+        Page::Live(handle) => resolve_live(&yt_dlp, &deno, handle, RESOLVE_TIMEOUT),
+        Page::Video(id) => resolve_video(&yt_dlp, &deno, id, RESOLVE_TIMEOUT),
+    }
+    .map_err(CoreError::service)?;
     Ok(Stream {
         video: live.video,
         audio: live.audio,
@@ -140,7 +167,7 @@ fn resolve_script(paths: &ToolPaths, call: &ScriptCall) -> Result<Stream, CoreEr
             check_drm(&video)?;
             Ok(Stream { video, audio: None })
         }
-        ScriptStream::YouTube(handle) => resolve(paths, &handle),
+        ScriptStream::YouTube(handle) => resolve(paths, &Page::Live(handle)),
     }
 }
 
