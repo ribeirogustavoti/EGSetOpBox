@@ -1,14 +1,19 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! A title's details and their focus (Chat Master D-330, D-342): a movie's `Play`, or a
 //! series' seasons and the focused season's episodes; a Stremio add-on's title has its
-//! details and episodes from the add-on's meta (D-345). Play comes with the stream list, so
-//! until then OK on `Play` or an episode says `No streams found`. Pure state, tested
+//! details and episodes from the add-on's meta (D-345). OK on `Play` or an episode asks
+//! the Stremio add-ons for its streams and lists them over the details. Pure state, tested
 //! without a window.
 
-use egsob_core::{Action, EpisodeInfo, MediaKind, Poster, Query, StremioTitle, TitleDetails};
+use egsob_core::{
+    Action, EpisodeInfo, MediaKind, Poster, Query, StreamChoice, StremioTitle, TitleDetails,
+};
 
-/// Shown on OK on `Play` or an episode until wave 3 brings the streams (D-334, D-342).
+/// Shown when no add-on has a stream for the movie or episode (D-334, D-342).
 pub const NO_STREAMS: &str = "No streams found";
+
+/// Shown while the add-ons are asked for streams.
+pub const FINDING: &str = "Finding streams…";
 
 /// Season or episode lines on screen.
 pub const LINES: usize = 6;
@@ -37,6 +42,8 @@ pub struct DetailsState {
     /// The season the episodes are of, and the episodes.
     episodes: Option<(u32, Vec<EpisodeInfo>)>,
     episode: usize,
+    /// The id the streams were asked for, the streams once they came, the focused one.
+    streams: Option<(String, Option<Vec<StreamChoice>>, usize)>,
     message: &'static str,
 }
 
@@ -53,6 +60,7 @@ impl DetailsState {
             in_episodes: false,
             episodes: None,
             episode: 0,
+            streams: None,
             message: "",
         };
         let query = match poster.stremio {
@@ -84,24 +92,58 @@ impl DetailsState {
         }
     }
 
+    /// Takes the streams found for `id` when they are the ones asked; with none, says
+    /// `No streams found`.
+    pub fn take_streams(&mut self, id: &str, found: Vec<StreamChoice>) {
+        let Some((asked, list @ None, _)) = &mut self.streams else {
+            return;
+        };
+        if asked != id {
+            return;
+        }
+        if found.is_empty() {
+            self.streams = None;
+            self.message = NO_STREAMS;
+        } else {
+            *list = Some(found);
+            self.message = "";
+        }
+    }
+
     /// Shows `message` (why the details or episodes did not come).
     pub fn set_message(&mut self, message: &'static str) {
         self.message = message;
     }
 
-    /// What `action` does: Back closes; on a movie OK says `No streams found`; on a series
-    /// Up/Down move in the seasons (asking the season's episodes) or the episodes,
-    /// Right/OK go to the episodes, Left back to the seasons, OK on an episode says
-    /// `No streams found`.
+    /// What `action` does: on the streams, Up/Down move and Back returns to the details;
+    /// otherwise Back closes; on a movie OK asks its streams; on a series Up/Down move in
+    /// the seasons (asking the season's episodes) or the episodes, Right/OK go to the
+    /// episodes, Left back to the seasons, OK on an episode asks its streams.
     pub fn act(&mut self, action: Action) -> Outcome {
+        if let Some((_, list, at)) = &mut self.streams {
+            match action {
+                Action::Back => {
+                    self.streams = None;
+                    self.message = "";
+                }
+                Action::Up | Action::Down => {
+                    let count = list.as_ref().map_or(0, Vec::len);
+                    *at = step(*at, by(action), count);
+                }
+                _ => {}
+            }
+            return Outcome::Stay;
+        }
         if action == Action::Back {
             return Outcome::Close;
         }
         if self.kind == MediaKind::Movie {
-            if action == Action::Ok {
-                self.message = NO_STREAMS;
-            }
-            return Outcome::Stay;
+            let id = self.info.as_ref().and_then(|info| info.stream_id.clone());
+            return if action == Action::Ok {
+                self.ask_streams(id)
+            } else {
+                Outcome::Stay
+            };
         }
         match (action, self.in_episodes) {
             (Action::Up | Action::Down, false) => return self.step_season(by(action)),
@@ -110,10 +152,19 @@ impl DetailsState {
             }
             (Action::Right | Action::Ok, false) => self.in_episodes = self.episode_count() > 0,
             (Action::Left, true) => self.in_episodes = false,
-            (Action::Ok, true) => self.message = NO_STREAMS,
+            (Action::Ok, true) => return self.ask_streams(self.episode_stream_id()),
             _ => {}
         }
         Outcome::Stay
+    }
+
+    /// The streams' lines (`<add-on> · <name> · <title>`), the focused one and the first
+    /// on screen; `None` unless the streams came.
+    pub fn streams(&self) -> Option<(Vec<String>, usize, usize)> {
+        let (_, Some(list), at) = self.streams.as_ref()? else {
+            return None;
+        };
+        Some((list.iter().map(stream_line).collect(), *at, top(*at)))
     }
 
     /// Movie or series.
@@ -146,6 +197,29 @@ impl DetailsState {
     /// The message to show, or empty.
     pub fn message(&self) -> &'static str {
         self.message
+    }
+
+    /// Asks the streams of `id`, or says `No streams found` without one.
+    fn ask_streams(&mut self, id: Option<String>) -> Outcome {
+        let Some(id) = id else {
+            self.message = NO_STREAMS;
+            return Outcome::Stay;
+        };
+        self.streams = Some((id.clone(), None, 0));
+        self.message = FINDING;
+        Outcome::Ask(Query::Streams {
+            kind: self.kind,
+            id,
+        })
+    }
+
+    /// The focused episode's id for the add-ons: its own (Stremio), else the series' IMDB
+    /// id with the season and the episode, e.g. `tt0944947:1:1`.
+    fn episode_stream_id(&self) -> Option<String> {
+        let (season, episodes) = self.episodes.as_ref()?;
+        let episode = episodes.get(self.episode)?;
+        let series = self.info.as_ref()?.stream_id.as_deref();
+        (episode.id.clone()).or_else(|| Some(format!("{}:{season}:{}", series?, episode.number)))
     }
 
     /// Moves the season focus by `by` and asks its episodes when it changed.
@@ -220,6 +294,27 @@ pub fn episode_line(episode: &EpisodeInfo) -> String {
         Some(minutes) => format!("{}  {} · {minutes} min", episode.number, episode.name),
         None => format!("{}  {}", episode.number, episode.name),
     }
+}
+
+/// A stream's line, e.g. `Torrentio · 1080p · Big Buck Bunny`; a torrent's says it needs
+/// the torrent engine (M7).
+pub fn stream_line(stream: &StreamChoice) -> String {
+    let parts = match stream.source {
+        Some(_) => vec![
+            stream.addon.as_str(),
+            stream.name.as_str(),
+            stream.title.as_str(),
+        ],
+        None => vec![
+            stream.addon.as_str(),
+            "Torrent – needs the torrent engine (M7)",
+        ],
+    };
+    (parts.iter())
+        .map(|part| part.split_whitespace().collect::<Vec<_>>().join(" "))
+        .filter(|part| !part.is_empty())
+        .collect::<Vec<_>>()
+        .join(" · ")
 }
 
 /// −1 for Up, +1 otherwise.
