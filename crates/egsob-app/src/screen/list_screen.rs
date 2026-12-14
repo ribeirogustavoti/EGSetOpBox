@@ -135,7 +135,8 @@ pub(super) fn zap(state: &mut State, by: isize) {
 
 /// Shows the list's visible titles, the last one `Settings`, the programme now on each
 /// channel and the focus (D-250, D-257, D-269, D-311); the rows are set again only when the
-/// list scrolls. Writes `list shown` (D-252) each time the list appears.
+/// list scrolls, a new guide is stored or a new minute begins. Writes `list shown` (D-252)
+/// each time the list appears.
 pub(super) fn show_list(window: &Placeholder, state: &mut State, screen: &Screen) {
     window.set_list_visible(*screen == Screen::List && !state.settings.is_open());
     if *screen != Screen::List || state.settings.is_open() {
@@ -146,7 +147,8 @@ pub(super) fn show_list(window: &Placeholder, state: &mut State, screen: &Screen
     if state.shown_top.is_none() {
         log::info("list shown");
     }
-    if state.shown_top != Some(top) {
+    let at = unix_now();
+    if state.guide.rows_due(at) || state.shown_top != Some(top) {
         window.set_list_heading(state.groups.name().into());
         let visible = state.groups.visible(&state.channels);
         let channels = visible.iter().map(|index| row(&state.channels[*index]));
@@ -155,7 +157,6 @@ pub(super) fn show_list(window: &Placeholder, state: &mut State, screen: &Screen
             .map(SharedString::from)
             .collect();
         window.set_list_titles(ModelRc::new(VecModel::from(titles)));
-        let at = unix_now();
         let nows: Vec<SharedString> = (visible.iter().skip(top).take(ROWS))
             .map(|index| now_on(state.settings.store(), &state.channels[*index], at).into())
             .collect();

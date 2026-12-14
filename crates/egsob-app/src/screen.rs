@@ -23,6 +23,7 @@ use crate::ui::Placeholder;
 mod digits;
 mod entry_screen;
 mod groups;
+mod guide;
 mod keyboard;
 mod keys;
 mod list;
@@ -35,6 +36,7 @@ mod tick;
 
 use digits::Digits;
 use groups::Groups;
+use guide::GuideView;
 use list::ListFocus;
 use pointer::Pointer;
 use settings_screen::SettingsScreen;
@@ -53,6 +55,7 @@ struct State {
     groups: Groups,
     /// A channel number being typed (D-307).
     digits: Digits,
+    guide: GuideView,
     list: ListFocus,
     settings: SettingsScreen,
     /// The first row the list shows, while it shows.
@@ -93,6 +96,7 @@ pub fn start(
         }
     };
     let addons = LoadedAddons::load(Path::new(ADDONS_DIR), store.as_ref().ok());
+    let guide = GuideView::start(&addons, store.is_ok());
     let settings = SettingsScreen::new(store, logging, addons);
     let channels = settings.channels(&tests);
     let Some(autoplay) = AutoPlay::new(relist::items(&channels), Instant::now()) else {
@@ -105,6 +109,7 @@ pub fn start(
         channels,
         groups: Groups::default(),
         digits: Digits::default(),
+        guide,
         list,
         settings,
         shown_top: None,
