@@ -1,10 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! TMDB's popular lists from a local HTTP server (Chat Master D-328).
 
-use std::io::{self, BufRead, BufReader, Write};
-use std::net::TcpListener;
-use std::sync::mpsc::{self, Receiver};
-use std::thread;
+mod server;
 
 use egsob_catalog::{Kind, Tmdb};
 
@@ -15,36 +12,9 @@ const MOVIES: &str = r#"{"page":1,"total_pages":500,"results":[
 const SERIES: &str = r#"{"page":2,"total_pages":3,"results":[
  {"id":1399,"name":"Game of Thrones","first_air_date":"2011-04-17","poster_path":"/g.jpg","overview":"Winter."}]}"#;
 
-/// Serves `bodies` (JSON, `200 OK`) one per request on a local port; its base URL and the
-/// request lines.
-fn serve(bodies: Vec<String>) -> io::Result<(String, Receiver<String>)> {
-    let listener = TcpListener::bind("127.0.0.1:0")?;
-    let address = listener.local_addr()?;
-    let (sender, receiver) = mpsc::channel();
-    thread::spawn(move || {
-        for body in bodies {
-            let Ok((mut stream, _)) = listener.accept() else {
-                return;
-            };
-            let mut line = String::new();
-            let mut reader = BufReader::new(&stream);
-            if reader.read_line(&mut line).is_err() {
-                return;
-            }
-            sender.send(line.trim_end().to_owned()).ok();
-            let response = format!(
-                "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
-                body.len()
-            );
-            stream.write_all(response.as_bytes()).ok();
-        }
-    });
-    Ok((format!("http://{address}"), receiver))
-}
-
 #[test]
 fn popular_movies_are_read_with_the_key_and_the_language() {
-    let (base, requests) = serve(vec![MOVIES.to_owned()]).unwrap();
+    let (base, requests) = server::serve(vec![MOVIES.to_owned()]).unwrap();
     let page = Tmdb::with_base(&base, "secret-key")
         .popular(Kind::Movie, 1)
         .unwrap();
@@ -80,7 +50,7 @@ fn popular_movies_are_read_with_the_key_and_the_language() {
 
 #[test]
 fn popular_series_use_the_tv_path_and_names() {
-    let (base, requests) = serve(vec![SERIES.to_owned()]).unwrap();
+    let (base, requests) = server::serve(vec![SERIES.to_owned()]).unwrap();
     let page = Tmdb::with_base(&base, "k")
         .popular(Kind::Series, 2)
         .unwrap();
@@ -94,7 +64,7 @@ fn popular_series_use_the_tv_path_and_names() {
 
 #[test]
 fn images_can_come_from_another_host() {
-    let (base, _requests) = serve(vec![SERIES.to_owned()]).unwrap();
+    let (base, _requests) = server::serve(vec![SERIES.to_owned()]).unwrap();
     let page = Tmdb::with_base(&base, "k")
         .with_images("http://images.test/t/p/")
         .popular(Kind::Series, 2)
@@ -107,7 +77,7 @@ fn images_can_come_from_another_host() {
 
 #[test]
 fn failures_name_what_was_asked_and_never_the_key() {
-    let (base, _requests) = serve(vec!["not json".to_owned()]).unwrap();
+    let (base, _requests) = server::serve(vec!["not json".to_owned()]).unwrap();
     let error = Tmdb::with_base(&base, "secret-key")
         .popular(Kind::Movie, 1)
         .unwrap_err();
