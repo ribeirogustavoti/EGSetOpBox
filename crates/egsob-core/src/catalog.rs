@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! Catalog queries on a background thread (Chat Master D-327…D-331, D-342): a page of
-//! TMDB's popular movies or series, a title's details, a season's episodes and a search,
-//! each answered with its posters (sent first without, then with their files).
+//! Catalog queries on a background thread (Chat Master D-327…D-334, D-342, D-345): a page
+//! of TMDB's popular movies or series, a title's details (from TMDB or a Stremio add-on), a
+//! season's episodes, a search, each answered with its posters (sent first without, then
+//! with their files), and a title's streams from the Stremio add-ons that are on.
 
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{self, Receiver, Sender};
@@ -11,9 +12,11 @@ use egsob_catalog::{
     Details, IMAGE_BASE, IMAGES_DIR, ImageCache, Kind, MAX_IMAGES, TMDB_API, Tmdb,
 };
 
+use crate::catalog_stremio::{StreamChoice, meta_details, streams};
 use crate::home::{MediaKind, Poster, TMDB_KEY, fetch_image, poster};
 use crate::log;
 use crate::store::Store;
+use crate::stremio::enabled_addons;
 
 /// What the catalog is asked.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -41,6 +44,16 @@ pub enum Query {
     },
     /// The movies and series that match the text.
     Search(String),
+    /// The details of a title of a Stremio add-on (its poster says which).
+    Meta(Poster),
+    /// The streams of a movie or an episode: its IMDB or Stremio id, e.g. `tt1254207` or
+    /// `tt0944947:1:1`.
+    Streams {
+        /// Movie or series.
+        kind: MediaKind,
+        /// The id the add-ons are asked with.
+        id: String,
+    },
 }
 
 /// A movie's or a series' details, with the poster and backdrop files.
@@ -60,6 +73,12 @@ pub struct TitleDetails {
     pub backdrop: Option<PathBuf>,
     /// A series' seasons, specials (season 0) last.
     pub seasons: Vec<SeasonInfo>,
+    /// The id the Stremio add-ons are asked for its streams with: TMDB's IMDB id, or the
+    /// Stremio id; `None` when TMDB has no IMDB id.
+    pub stream_id: Option<String>,
+    /// A Stremio series' episodes with their season; empty for a TMDB title, whose
+    /// episodes are asked by season.
+    pub episodes: Vec<(u32, EpisodeInfo)>,
 }
 
 /// A season of a series.
@@ -82,6 +101,8 @@ pub struct EpisodeInfo {
     pub name: String,
     /// Its runtime in minutes.
     pub runtime_minutes: Option<u32>,
+    /// A Stremio episode's id, asked for its streams; `None` for a TMDB episode.
+    pub id: Option<String>,
 }
 
 /// What the catalog answers.
@@ -116,6 +137,13 @@ pub enum Answer {
         /// The movies and series found.
         posters: Vec<Poster>,
     },
+    /// The streams found for a movie or an episode.
+    Streams {
+        /// The id asked.
+        id: String,
+        /// The streams, add-on by add-on.
+        streams: Vec<StreamChoice>,
+    },
     /// No TMDB API key is stored.
     NoKey,
     /// The query failed: what went wrong (never the key).
@@ -136,20 +164,26 @@ impl CatalogQueries {
         Self::start_from((TMDB_API, IMAGE_BASE), Path::new(IMAGES_DIR), store)
     }
 
-    /// Starts answering queries from the TMDB API and image host in `tmdb`, with the images
-    /// in `images`.
+    /// Starts answering queries from the TMDB API and image host in `tmdb` and from the
+    /// Stremio add-ons in `store` that are on, with the images in `images`.
     #[must_use]
     pub fn start_from(tmdb: (&str, &str), images: &Path, store: Option<&Store>) -> Self {
         let (queries, asked) = mpsc::channel::<Query>();
         let (answer, answers) = mpsc::channel();
         let key = store.and_then(|store| store.secret(TMDB_KEY).ok().flatten());
         let tmdb = key.map(|key| Tmdb::with_base(tmdb.0, &key).with_images(tmdb.1));
+        let addons = store.map_or_default(enabled_addons);
         let cache = ImageCache::new(images, MAX_IMAGES);
         thread::spawn(move || {
             for query in asked {
-                let sent = match &tmdb {
-                    Some(tmdb) => respond(tmdb, &cache, query, &answer),
-                    None => answer.send(Answer::NoKey).is_ok(),
+                let sent = match (query, &tmdb) {
+                    (Query::Streams { kind, id }, _) => {
+                        let streams = streams(&addons, kind, &id);
+                        answer.send(Answer::Streams { id, streams }).is_ok()
+                    }
+                    (Query::Meta(poster), _) => answer_meta(&cache, poster, &answer),
+                    (query, Some(tmdb)) => respond(tmdb, &cache, query, &answer),
+                    (_, None) => answer.send(Answer::NoKey).is_ok(),
                 };
                 if !sent {
                     return;
@@ -204,6 +238,7 @@ fn respond(tmdb: &Tmdb, cache: &ImageCache, query: Query, answer: &Sender<Answer
                     number: episode.number,
                     name: episode.name,
                     runtime_minutes: episode.runtime_minutes,
+                    id: None,
                 })
                 .collect();
             answer
@@ -214,13 +249,26 @@ fn respond(tmdb: &Tmdb, cache: &ImageCache, query: Query, answer: &Sender<Answer
                 })
                 .is_ok()
         }),
+        Query::Meta(_) | Query::Streams { .. } => Ok(true),
     };
-    result.unwrap_or_else(|error| {
-        log::warn(&format!("catalog: {error}"));
-        answer
-            .send(Answer::Failed(format!("{what}: {error}")))
-            .is_ok()
-    })
+    result.unwrap_or_else(|error| failed(&what, &error, answer))
+}
+
+/// Answers the details of the Stremio title `poster`; false when nobody listens any more.
+fn answer_meta(cache: &ImageCache, poster: Poster, answer: &Sender<Answer>) -> bool {
+    let what = poster.title.clone();
+    match meta_details(cache, poster) {
+        Ok(details) => answer.send(Answer::Details(Box::new(details))).is_ok(),
+        Err(error) => failed(&what, &error, answer),
+    }
+}
+
+/// Writes `catalog: <error>` and answers that `what` failed; false when nobody listens.
+fn failed(what: &str, error: &dyn std::fmt::Display, answer: &Sender<Answer>) -> bool {
+    log::warn(&format!("catalog: {error}"));
+    answer
+        .send(Answer::Failed(format!("{what}: {error}")))
+        .is_ok()
 }
 
 /// Sends `make(posters)`, then again once the posters' files are there; false when nobody
@@ -251,6 +299,8 @@ fn title_details(cache: &ImageCache, details: Details) -> TitleDetails {
         genres: details.genres,
         overview: details.title.overview,
         backdrop: fetch_image(cache, details.title.backdrop_url.as_deref()),
+        stream_id: details.imdb_id,
+        episodes: Vec::new(),
         seasons: (details.seasons.into_iter())
             .map(|season| SeasonInfo {
                 number: season.number,

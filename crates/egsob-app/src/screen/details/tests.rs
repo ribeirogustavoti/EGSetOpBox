@@ -24,6 +24,8 @@ fn info(kind: MediaKind, id: u64, seasons: &[u32]) -> TitleDetails {
         genres: vec!["Drama".to_owned(), "Action".to_owned()],
         overview: String::new(),
         backdrop: None,
+        stream_id: None,
+        episodes: Vec::new(),
         seasons: (seasons.iter())
             .map(|number| SeasonInfo {
                 number: *number,
@@ -40,6 +42,7 @@ fn episodes(count: u32) -> Vec<EpisodeInfo> {
             number,
             name: format!("Episode {number}"),
             runtime_minutes: Some(50),
+            id: None,
         })
         .collect()
 }
