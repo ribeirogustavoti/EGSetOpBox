@@ -1,15 +1,17 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! Background live resolve against a fake yt-dlp in a temporary state directory.
+//! Background live resolve against a fake yt-dlp in a temporary state directory, and the DRM
+//! check against a local HTTP server.
 
 use std::fs;
-use std::io;
+use std::io::{self, Read, Write};
+use std::net::TcpListener;
 use std::os::unix::fs::PermissionsExt;
 use std::path::PathBuf;
 use std::sync::OnceLock;
 use std::thread;
 use std::time::{Duration, Instant};
 
-use egsob_core::{CoreError, LiveResolve, Stream};
+use egsob_core::{CoreError, DRM_REASON, LiveResolve, Stream};
 
 /// A state directory whose `yt-dlp/yt-dlp` prints `lines`, or none when `lines` is `None`.
 fn state_dir(name: &str, lines: Option<&str>) -> io::Result<PathBuf> {
@@ -80,4 +82,41 @@ fn reports_a_missing_yt_dlp() {
 fn reports_a_failed_resolve() {
     let error = wait(&LiveResolve::start_in(&dirs().empty, "@test")).unwrap_err();
     assert_eq!(error.to_string(), "yt-dlp: no stream URL for @test");
+}
+
+/// Serves `body` once on a local port; the URL of `path` on it.
+fn serve_once(path: &str, body: &'static str) -> io::Result<String> {
+    let listener = TcpListener::bind("127.0.0.1:0")?;
+    let url = format!("http://{}/{path}", listener.local_addr()?);
+    thread::spawn(move || {
+        if let Ok((mut stream, _)) = listener.accept() {
+            let mut request = [0; 1024];
+            let _request_length = stream.read(&mut request);
+            let head = format!(
+                "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                body.len()
+            );
+            stream.write_all(head.as_bytes()).ok();
+            stream.write_all(body.as_bytes()).ok();
+        }
+    });
+    Ok(url)
+}
+
+#[test]
+fn a_manifest_with_drm_is_not_played() {
+    let widevine = r#"<MPD><ContentProtection schemeIdUri="urn:uuid:edef8ba9-79d6-4ace-a3c8-27dcd51d21ed"/></MPD>"#;
+    let url = serve_once("drm.mpd", widevine).unwrap();
+    assert!(LiveResolve::checks(&url));
+    let error = wait(&LiveResolve::start_url(&url)).unwrap_err();
+    assert_eq!(error.to_string(), DRM_REASON);
+}
+
+#[test]
+fn a_clear_manifest_or_a_failed_check_plays_the_url() {
+    let url = serve_once("clear.m3u8", "#EXTM3U\n#EXTINF:4,\ns1.ts\n").unwrap();
+    assert_eq!(wait(&LiveResolve::start_url(&url)).unwrap().video, url);
+    let closed = "http://127.0.0.1:9/live.m3u8";
+    assert_eq!(wait(&LiveResolve::start_url(closed)).unwrap().video, closed);
+    assert!(!LiveResolve::checks("/srv/media/video.mp4"));
 }

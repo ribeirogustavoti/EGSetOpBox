@@ -265,7 +265,7 @@ fn step(state: &mut State, playback: Playback, window: &Placeholder) {
     }
     autoplay.tick(now);
     if let Some(source) = autoplay.take_load()
-        && let Err(reason) = state.loader.start(source, playback)
+        && let Err(reason) = state.loader.start(autoplay.title(), source, playback)
     {
         autoplay.report(Report::Failed(reason), now);
     }

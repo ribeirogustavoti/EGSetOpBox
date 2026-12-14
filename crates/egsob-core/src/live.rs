@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! Live channels resolved to streams on a background thread (Chat Master D-198, D-231, D-234),
-//! by yt-dlp or by an add-on's script (D-287).
+//! by yt-dlp or by an add-on's script (D-287); HLS and DASH manifests are checked for DRM
+//! first (D-309).
 
 use std::path::Path;
 use std::sync::mpsc::{self, Receiver, TryRecvError};
@@ -8,13 +9,20 @@ use std::thread;
 use std::time::Duration;
 
 use egsob_addons::{ScriptCall, ScriptStream, run_resolve};
-use egsob_resolver::{Tool, ToolPaths, resolve_live};
+use egsob_resolver::{Manifest, Tool, ToolPaths, has_drm, resolve_live};
 
 use crate::error::CoreError;
+use crate::log;
 use crate::tools::STATE_DIR;
 
 /// Limit for one yt-dlp run (D-198).
 const RESOLVE_TIMEOUT: Duration = Duration::from_secs(30);
+
+/// Limit for each request of a DRM check (D-309).
+const DRM_CHECK_TIMEOUT: Duration = Duration::from_secs(10);
+
+/// The reason a stream that asks for DRM is not played (D-309).
+pub const DRM_REASON: &str = "DRM-protected – not playable";
 
 /// A stream the player can play: the video URL and, when it is separate, the audio URL.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -71,6 +79,31 @@ impl LiveResolve {
         Self { receiver }
     }
 
+    /// Whether `url` is checked for DRM before it plays: an `http(s)` URL ending in `.m3u8`
+    /// or `.mpd`.
+    #[must_use]
+    pub fn checks(url: &str) -> bool {
+        Manifest::of(url).is_some()
+    }
+
+    /// Starts checking the manifest at `url` for DRM; the stream is `url` itself, or an error
+    /// reading [`DRM_REASON`] when it asks for DRM. A check that fails gives the stream, so
+    /// the player reports its own error (D-309).
+    #[must_use]
+    pub fn start_url(url: &str) -> Self {
+        let (sender, receiver) = mpsc::channel();
+        let url = url.to_owned();
+        thread::spawn(move || {
+            let result = check_drm(&url).map(|()| Stream {
+                video: url,
+                audio: None,
+            });
+            // The receiver is gone when the resolve was abandoned; the result is not needed.
+            sender.send(result).ok();
+        });
+        Self { receiver }
+    }
+
     /// The result once the resolve has finished, without waiting; `None` while it runs.
     #[must_use]
     pub fn poll(&self) -> Option<Result<Stream, CoreError>> {
@@ -103,7 +136,26 @@ fn resolve_script(paths: &ToolPaths, call: &ScriptCall) -> Result<Stream, CoreEr
     let stream = run_resolve(call)
         .map_err(|error| CoreError::message(&format!("add-on {}: {error}", call.id)))?;
     match stream {
-        ScriptStream::Url(video) => Ok(Stream { video, audio: None }),
+        ScriptStream::Url(video) => {
+            check_drm(&video)?;
+            Ok(Stream { video, audio: None })
+        }
         ScriptStream::YouTube(handle) => resolve(paths, &handle),
+    }
+}
+
+/// An error reading [`DRM_REASON`] when `url` is a manifest that asks for DRM; a failed check
+/// is only logged.
+fn check_drm(url: &str) -> Result<(), CoreError> {
+    let Some(manifest) = Manifest::of(url) else {
+        return Ok(());
+    };
+    match has_drm(url, manifest, DRM_CHECK_TIMEOUT) {
+        Ok(true) => Err(CoreError::message(DRM_REASON)),
+        Ok(false) => Ok(()),
+        Err(error) => {
+            log::warn(&format!("DRM check: {error}"));
+            Ok(())
+        }
     }
 }
