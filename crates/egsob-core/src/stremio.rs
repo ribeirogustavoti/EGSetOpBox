@@ -131,6 +131,18 @@ pub(crate) fn enabled_addons(store: &Store) -> Vec<(String, String)> {
 /// · <add-on>`, with its first page (D-327, D-333); each writes `stremio catalog "<row>":
 /// <count> titles`, or a warning when it cannot be read.
 pub(crate) fn catalog_rows(addons: &[(String, String)]) -> Vec<HomeRow> {
+    rows(addons, None)
+}
+
+/// A row per catalog of movies or series of `addons` that can be searched, with the titles
+/// found for `text` (D-331), as for [`catalog_rows`].
+pub(crate) fn search_rows(addons: &[(String, String)], text: &str) -> Vec<HomeRow> {
+    rows(addons, Some(text))
+}
+
+/// The rows of the catalogs of `addons` that need no extra, or of those that can be
+/// searched with `search`.
+fn rows(addons: &[(String, String)], search: Option<&str>) -> Vec<HomeRow> {
     let mut rows = Vec::new();
     for (url, name) in addons {
         let Some(addon) = Stremio::new(url) else {
@@ -144,10 +156,12 @@ pub(crate) fn catalog_rows(addons: &[(String, String)]) -> Vec<HomeRow> {
             }
         };
         let catalogs = (manifest.catalogs.iter())
-            .filter(|catalog| !catalog.required && media_kind(&catalog.kind).is_some());
+            .filter(|catalog| media_kind(&catalog.kind).is_some())
+            .filter(|catalog| search.map_or(!catalog.required, |_| catalog.search));
         for catalog in catalogs {
             let title = format!("{} · {name}", catalog.name);
-            match addon.catalog(&catalog.kind, &catalog.id, None) {
+            let extra = search.map(|text| ("search", text));
+            match addon.catalog(&catalog.kind, &catalog.id, extra) {
                 Ok(titles) => {
                     log::info(&format!(
                         "stremio catalog \"{title}\": {} titles",
