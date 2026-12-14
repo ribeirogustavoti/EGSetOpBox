@@ -1,0 +1,121 @@
+// SPDX-License-Identifier: GPL-3.0-only
+//! A title's details and their focus.
+
+use egsob_core::{Action, EpisodeInfo, MediaKind, Poster, Query, SeasonInfo, TitleDetails};
+
+use super::{DetailsState, NO_STREAMS, Outcome, episode_line, facts};
+
+fn poster(kind: MediaKind, id: u64) -> Poster {
+    Poster {
+        kind,
+        tmdb_id: id,
+        title: "Title".to_owned(),
+        poster_url: None,
+        image: None,
+    }
+}
+
+fn info(kind: MediaKind, id: u64, seasons: &[u32]) -> TitleDetails {
+    TitleDetails {
+        poster: poster(kind, id),
+        year: Some(2011),
+        runtime_minutes: Some(55),
+        genres: vec!["Drama".to_owned(), "Action".to_owned()],
+        overview: String::new(),
+        backdrop: None,
+        seasons: (seasons.iter())
+            .map(|number| SeasonInfo {
+                number: *number,
+                name: format!("Season {number}"),
+                episodes: 2,
+            })
+            .collect(),
+    }
+}
+
+fn episodes(count: u32) -> Vec<EpisodeInfo> {
+    (1..=count)
+        .map(|number| EpisodeInfo {
+            number,
+            name: format!("Episode {number}"),
+            runtime_minutes: Some(50),
+        })
+        .collect()
+}
+
+#[test]
+fn a_movie_asks_its_details_and_says_no_streams_on_play() {
+    let (mut movie, query) = DetailsState::new(&poster(MediaKind::Movie, 7));
+    assert_eq!(
+        query,
+        Query::Details {
+            kind: MediaKind::Movie,
+            id: 7
+        }
+    );
+    assert_eq!(movie.take_details(info(MediaKind::Movie, 8, &[])), None);
+    assert_eq!(movie.info(), None, "another title's details are ignored");
+    assert_eq!(movie.take_details(info(MediaKind::Movie, 7, &[])), None);
+    assert_eq!(movie.act(Action::Down), Outcome::Stay);
+    assert_eq!(movie.message(), "");
+    movie.act(Action::Ok);
+    assert_eq!(movie.message(), NO_STREAMS);
+    assert_eq!(movie.act(Action::Back), Outcome::Close);
+}
+
+#[test]
+fn a_series_asks_each_focused_season_and_moves_in_its_episodes() {
+    let (mut series, _) = DetailsState::new(&poster(MediaKind::Series, 2));
+    let first = series.take_details(info(MediaKind::Series, 2, &[1, 2, 0]));
+    assert_eq!(first, Some(Query::Season { id: 2, number: 1 }));
+    series.act(Action::Right);
+    assert_eq!(series.seasons_focus(), (0, 0, false), "no episodes yet");
+    series.take_season(2, 1, episodes(8));
+    series.act(Action::Right);
+    assert_eq!(series.seasons_focus(), (0, 0, true));
+    for _ in 0..7 {
+        series.act(Action::Down);
+    }
+    let (list, episode, top) = series.episodes();
+    assert_eq!((list.len(), episode, top), (8, 7, 2));
+    series.act(Action::Ok);
+    assert_eq!(series.message(), NO_STREAMS);
+    series.act(Action::Left);
+    assert_eq!(
+        series.act(Action::Down),
+        Outcome::Ask(Query::Season { id: 2, number: 2 })
+    );
+    assert_eq!(series.episodes().0.len(), 0);
+    series.take_season(2, 1, episodes(3));
+    assert_eq!(
+        series.episodes().0.len(),
+        0,
+        "an old season's answer is ignored"
+    );
+    series.act(Action::Down);
+    assert_eq!(series.act(Action::Down), Outcome::Stay, "the last season");
+}
+
+#[test]
+fn the_facts_and_episode_lines_read_well() {
+    let movie = info(MediaKind::Movie, 1, &[]);
+    assert_eq!(
+        facts(MediaKind::Movie, &movie),
+        "2011 · 55 min · Drama, Action"
+    );
+    let series = info(MediaKind::Series, 2, &[1, 2, 0]);
+    assert_eq!(
+        facts(MediaKind::Series, &series),
+        "2011 · 2 seasons · Drama, Action"
+    );
+    let one = TitleDetails {
+        year: None,
+        genres: Vec::new(),
+        ..info(MediaKind::Series, 2, &[1])
+    };
+    assert_eq!(facts(MediaKind::Series, &one), "1 season");
+    let mut episode = episodes(1).remove(0);
+    assert_eq!(episode_line(&episode), "1  Episode 1 · 50 min");
+    episode.runtime_minutes = None;
+    assert_eq!(episode_line(&episode), "1  Episode 1");
+}

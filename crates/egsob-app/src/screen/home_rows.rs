@@ -1,15 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! Home's rows as the window shows them (Chat Master D-327, D-342): poster rows with their
-//! images, each file decoded once, and the favourite channels' tiles.
+//! images, each file decoded once, the favourite channels' tiles, and a title's details.
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
-use egsob_core::{Channel, Poster, Store};
+use egsob_core::{Channel, MediaKind, Poster, Store};
 use slint::{Image, ModelRc, SharedString, VecModel};
 
+use super::details::{DetailsState, episode_line, facts};
 use super::list_screen::now_on;
-use crate::ui::{HomePoster, HomeRow};
+use crate::ui::{DetailsView, HomePoster, HomeRow};
 
 /// The title of the row of favourite channels (D-327).
 const FAVOURITES: &str = "Favourite channels";
@@ -77,4 +78,44 @@ fn row(title: &str, posters: Vec<HomePoster>) -> HomeRow {
         posters: ModelRc::new(VecModel::from(posters)),
         first: 0,
     }
+}
+
+/// The details as the window shows them (D-342).
+pub(super) fn details_view(details: &DetailsState, images: &mut Images) -> DetailsView {
+    let info = details.info();
+    let poster = info.and_then(|info| images.load(info.poster.image.as_deref()));
+    let backdrop = info.and_then(|info| images.load(info.backdrop.as_deref()));
+    let seasons: Vec<SharedString> = (info.iter())
+        .flat_map(|info| info.seasons.iter())
+        .map(|season| season.name.as_str().into())
+        .collect();
+    let (season, seasons_top, in_episodes) = details.seasons_focus();
+    let (episodes, episode, episodes_top) = details.episodes();
+    let episodes: Vec<SharedString> = episodes.iter().map(|e| episode_line(e).into()).collect();
+    DetailsView {
+        visible: true,
+        title: details.title().into(),
+        facts: info
+            .map_or_default(|info| facts(details.kind(), info))
+            .into(),
+        overview: info.map_or_default(|info| info.overview.as_str()).into(),
+        has_poster: poster.is_some(),
+        poster: poster.unwrap_or_default(),
+        has_backdrop: backdrop.is_some(),
+        backdrop: backdrop.unwrap_or_default(),
+        series: details.kind() == MediaKind::Series,
+        seasons: ModelRc::new(VecModel::from(seasons)),
+        season: index(season),
+        seasons_top: index(seasons_top),
+        in_episodes,
+        episodes: ModelRc::new(VecModel::from(episodes)),
+        episode: index(episode),
+        episodes_top: index(episodes_top),
+        message: details.message().into(),
+    }
+}
+
+/// `value` for the window.
+pub(super) fn index(value: usize) -> i32 {
+    i32::try_from(value).unwrap_or_default()
 }

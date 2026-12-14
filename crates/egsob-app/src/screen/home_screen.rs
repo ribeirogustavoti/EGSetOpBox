@@ -1,17 +1,19 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! Home on the window (Chat Master D-327, D-342): the rows from the home feed and the
-//! favourite channels, or the Movies or Series grid; the keys, and what it shows. Writes
+//! favourite channels, or the Movies or Series grid, and a title's details over them; the
+//! keys, and what it shows. Writes
 //! `home shown (<rows> rows)` each time Home appears and each time its number of rows
 //! changes while it shows.
 
 use std::rc::Rc;
 
-use egsob_core::{Action, Answer, CatalogQueries, HomeFeed, HomeRows, MediaKind, log};
+use egsob_core::{Action, Answer, CatalogQueries, HomeFeed, HomeRows, MediaKind, Poster, log};
 use slint::{Model, ModelRc, SharedString, VecModel};
 
 use super::State;
+use super::details::{DetailsState, Outcome};
 use super::home::{Entry, Grid, HomeFocus, MENU, Picked};
-use super::home_rows::{Images, favourites_row, poster_row};
+use super::home_rows::{Images, details_view, favourites_row, index, poster_row};
 use super::list_screen::unix_now;
 use crate::autoplay::Screen;
 use crate::ui::{DetailsView, HomeRow, HomeView, Placeholder};
@@ -32,8 +34,11 @@ pub(super) struct HomeScreen {
     /// The focus goes to the rows once they come.
     to_rows: bool,
     no_key: bool,
-    /// The rows from the feed, with their posters loaded.
+    /// The rows from the feed, with their posters loaded, and their titles.
     feed_rows: Vec<HomeRow>,
+    feed_posters: Vec<Vec<Poster>>,
+    /// The title's details shown over Home.
+    details: Option<DetailsState>,
     /// The favourite channels, by index, and the minute the rows were made (-1: make them
     /// again).
     favourites: (Vec<usize>, i64),
@@ -55,6 +60,8 @@ impl HomeScreen {
             to_rows: false,
             no_key: false,
             feed_rows: Vec::new(),
+            feed_posters: Vec::new(),
+            details: None,
             favourites: (Vec::new(), -1),
             model: Rc::new(VecModel::default()),
             focus: HomeFocus::default(),
@@ -79,6 +86,14 @@ impl HomeScreen {
 /// to Home; the other keys do nothing.
 pub(super) fn act(state: &mut State, action: Action) {
     let home = &mut state.home;
+    if let Some(details) = &mut home.details {
+        match details.act(action) {
+            Outcome::Close => home.details = None,
+            Outcome::Ask(query) => home.queries.ask(query),
+            Outcome::Stay => {}
+        }
+        return;
+    }
     match action {
         Action::Up => home.focus.down(-1),
         Action::Down => home.focus.down(1),
@@ -114,6 +129,12 @@ fn ok(state: &mut State) {
         Picked::Entry(Entry::Series) => open_grid(home, MediaKind::Series),
         Picked::Entry(Entry::Search) => {}
         Picked::Poster { row, column } => {
+            if let Some(poster) = poster(home, row, column) {
+                let (details, query) = DetailsState::new(&poster);
+                home.queries.ask(query);
+                home.details = Some(details);
+                return;
+            }
             let favourite = (home.grid.is_none() && row == home.feed_rows.len())
                 .then(|| home.favourites.0.get(column).copied())
                 .flatten();
@@ -121,6 +142,15 @@ fn ok(state: &mut State) {
                 state.autoplay.play(index);
             }
         }
+    }
+}
+
+/// The title at `column` of row `row`: on the grid, or on a feed row; `None` on the
+/// favourite channels.
+fn poster(home: &HomeScreen, row: usize, column: usize) -> Option<Poster> {
+    match &home.grid {
+        Some((grid, _)) => grid.lines().get(row)?.get(column).cloned(),
+        None => home.feed_posters.get(row)?.get(column).cloned(),
     }
 }
 
@@ -181,7 +211,9 @@ pub(super) fn show(window: &Placeholder, state: &mut State, screen: &Screen) {
             None => "",
         }
         .into(),
-        details: DetailsView::default(),
+        details: (home.details.as_ref()).map_or_else(DetailsView::default, |details| {
+            details_view(details, &mut home.images)
+        }),
     });
 }
 
@@ -194,16 +226,42 @@ fn take_feed(state: &mut State) {
     home.no_key = rows == HomeRows::NoKey;
     home.feed_rows = match rows {
         HomeRows::NoKey => Vec::new(),
-        HomeRows::Rows(rows) => (rows.iter())
-            .filter_map(|row| poster_row(&row.title, &row.posters, &mut home.images))
-            .collect(),
+        HomeRows::Rows(rows) => {
+            home.feed_posters = (rows.iter())
+                .filter(|row| !row.posters.is_empty())
+                .map(|row| row.posters.clone())
+                .collect();
+            (rows.iter())
+                .filter_map(|row| poster_row(&row.title, &row.posters, &mut home.images))
+                .collect()
+        }
     };
     home.favourites.1 = -1;
 }
 
-/// Takes the catalog's answers: the grid's pages, or why it has none.
+/// Takes the catalog's answers: the details shown, their episodes, the grid's pages, or
+/// why they did not come.
 fn take_answers(home: &mut HomeScreen) {
     while let Some(answer) = home.queries.take() {
+        if let Some(details) = &mut home.details {
+            match &answer {
+                Answer::Details(info) => {
+                    if let Some(query) = details.take_details((**info).clone()) {
+                        home.queries.ask(query);
+                    }
+                }
+                Answer::Season {
+                    id,
+                    number,
+                    episodes,
+                } => {
+                    details.take_season(*id, *number, episodes.clone());
+                }
+                Answer::NoKey => details.set_message(NO_KEY),
+                Answer::Failed(_) => details.set_message(FAILED),
+                _ => {}
+            }
+        }
         let Some((grid, message)) = &mut home.grid else {
             continue;
         };
@@ -252,9 +310,4 @@ fn rows(state: &mut State) {
     }
     home.model.set_vec(rows);
     home.favourites = key;
-}
-
-/// `value` for the window.
-fn index(value: usize) -> i32 {
-    i32::try_from(value).unwrap_or_default()
 }
