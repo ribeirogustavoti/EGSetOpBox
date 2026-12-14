@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! Home's poster rows (Chat Master D-327, D-328, D-329): TMDB's popular movies and series,
-//! loaded on a background thread with their posters.
+//! Home's poster rows (Chat Master D-327, D-328, D-329, D-333): TMDB's popular movies and
+//! series, then the catalogs of the Stremio add-ons that are on, loaded on a background
+//! thread with their posters.
 
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{self, Receiver, Sender};
@@ -12,6 +13,7 @@ use egsob_catalog::{
 
 use crate::log;
 use crate::store::Store;
+use crate::stremio::{catalog_rows, enabled_addons};
 
 /// The secret that holds the TMDB API key (D-277).
 pub const TMDB_KEY: &str = "tmdb.api_key";
@@ -63,8 +65,8 @@ pub struct HomeRow {
 /// What Home's rows are now.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum HomeRows {
-    /// No TMDB API key is stored (or there is no database).
-    NoKey,
+    /// No TMDB API key is stored (or there is no database): the Stremio catalogs' rows only.
+    NoKey(Vec<HomeRow>),
     /// The rows that could be loaded; a row that failed is left out.
     Rows(Vec<HomeRow>),
 }
@@ -75,8 +77,8 @@ pub struct HomeFeed {
 }
 
 impl HomeFeed {
-    /// Starts loading the rows from TMDB with the key in `store`, and their posters into
-    /// `/var/lib/egsob/images`.
+    /// Starts loading the rows from TMDB with the key in `store` and from the Stremio
+    /// add-ons stored there that are on, and their posters into `/var/lib/egsob/images`.
     #[must_use]
     pub fn start(store: Option<&Store>) -> Self {
         Self::start_from((TMDB_API, IMAGE_BASE), Path::new(IMAGES_DIR), store)
@@ -94,15 +96,13 @@ impl HomeFeed {
                 None
             }
         });
-        match key {
-            Some(key) => {
-                let tmdb = Tmdb::with_base(tmdb.0, &key).with_images(tmdb.1);
-                let cache = ImageCache::new(images, MAX_IMAGES);
-                thread::spawn(move || load(&tmdb, &cache, &sender));
-            }
-            None => {
-                sender.send(HomeRows::NoKey).ok();
-            }
+        let addons = store.map_or_default(enabled_addons);
+        let tmdb = key.map(|key| Tmdb::with_base(tmdb.0, &key).with_images(tmdb.1));
+        if tmdb.is_none() && addons.is_empty() {
+            sender.send(HomeRows::NoKey(Vec::new())).ok();
+        } else {
+            let cache = ImageCache::new(images, MAX_IMAGES);
+            thread::spawn(move || load(tmdb.as_ref(), &addons, &cache, &sender));
         }
         Self { receiver }
     }
@@ -114,10 +114,32 @@ impl HomeFeed {
     }
 }
 
-/// Loads the popular movies and series, sends them, then sends them again once their
-/// posters are on disk.
-fn load(tmdb: &Tmdb, cache: &ImageCache, sender: &Sender<HomeRows>) {
-    let mut rows: Vec<HomeRow> = [
+/// Loads the popular movies and series with `tmdb`, then the catalogs of `addons`, sends
+/// them, then sends them again once their posters are on disk.
+fn load(
+    tmdb: Option<&Tmdb>,
+    addons: &[(String, String)],
+    cache: &ImageCache,
+    sender: &Sender<HomeRows>,
+) {
+    let mut rows = tmdb.map_or_default(popular_rows);
+    rows.extend(catalog_rows(addons));
+    let send = |rows| match tmdb {
+        Some(_) => HomeRows::Rows(rows),
+        None => HomeRows::NoKey(rows),
+    };
+    if sender.send(send(rows.clone())).is_err() {
+        return;
+    }
+    for poster in rows.iter_mut().flat_map(|row| row.posters.iter_mut()) {
+        poster.image = fetch_image(cache, poster.poster_url.as_deref());
+    }
+    sender.send(send(rows)).ok();
+}
+
+/// The popular movies and series; a list that fails is left out.
+fn popular_rows(tmdb: &Tmdb) -> Vec<HomeRow> {
+    [
         ("Popular movies", Kind::Movie),
         ("Popular series", Kind::Series),
     ]
@@ -133,14 +155,7 @@ fn load(tmdb: &Tmdb, cache: &ImageCache, sender: &Sender<HomeRows>) {
         title: title.to_owned(),
         posters: titles.iter().map(poster).collect(),
     })
-    .collect();
-    if sender.send(HomeRows::Rows(rows.clone())).is_err() {
-        return;
-    }
-    for poster in rows.iter_mut().flat_map(|row| row.posters.iter_mut()) {
-        poster.image = fetch_image(cache, poster.poster_url.as_deref());
-    }
-    sender.send(HomeRows::Rows(rows)).ok();
+    .collect()
 }
 
 /// The file of the image at `url` from `cache`; `None` without a URL or when it cannot be
