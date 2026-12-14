@@ -1,0 +1,94 @@
+// SPDX-License-Identifier: GPL-3.0-only
+//! The position of a stream played on its own, saved as its movie's or episode's (Chat
+//! Master D-335): every 10 s while the video shows, when Back or Stop leaves it (writes
+//! `progress: <title> at <h:mm:ss>` or `watched: <title>`), and as watched when it ends.
+
+use std::time::Instant;
+
+use egsob_core::{Playback, SAVE_EVERY, Saved, Store, Watch, log};
+
+use super::State;
+use super::list_screen::unix_now;
+use crate::autoplay::Report;
+
+/// The movie or episode playing, and when its position is saved next.
+pub(super) struct Watching {
+    watch: Watch,
+    next_save: Instant,
+}
+
+impl Watching {
+    /// `watch` starts playing at `now`.
+    pub(super) fn new(watch: Watch, now: Instant) -> Self {
+        Self {
+            watch,
+            next_save: now + SAVE_EVERY,
+        }
+    }
+}
+
+/// Saves the position every 10 s while the video shows.
+pub(super) fn tick(state: &mut State, playback: Playback, video: bool, now: Instant) {
+    let Some(watching) = &mut state.watching else {
+        return;
+    };
+    if video && now >= watching.next_save {
+        watching.next_save = now + SAVE_EVERY;
+        save(state.settings.store(), &watching.watch, playback);
+    }
+}
+
+/// Saves the position when Back or Stop leaves the stream, and writes where it was left.
+pub(super) fn stop(state: &mut State, playback: Playback) {
+    let Some(watching) = state.watching.take() else {
+        return;
+    };
+    let title = &watching.watch.title;
+    match save(state.settings.store(), &watching.watch, playback) {
+        Some((Saved::Progress, position)) => {
+            log::info(&format!("progress: {title} at {}", hms(position)));
+        }
+        Some((Saved::Watched, _)) => log::info(&format!("watched: {title}")),
+        Some((Saved::Nothing, _)) | None => {}
+    }
+}
+
+/// What the player reported: at the end the title is watched; after a failure nothing
+/// more is saved.
+pub(super) fn report(state: &mut State, report: &Report) {
+    let watching = match report {
+        Report::Started => return,
+        Report::Ended | Report::Failed(_) => state.watching.take(),
+    };
+    let (Some(watching), Report::Ended) = (watching, report) else {
+        return;
+    };
+    let Some(store) = state.settings.store() else {
+        return;
+    };
+    match store.mark_watched(&watching.watch, unix_now()) {
+        Ok(()) => log::info(&format!("watched: {}", watching.watch.title)),
+        Err(error) => log::warn(&format!("watched: {error}")),
+    }
+}
+
+/// `h:mm:ss`, e.g. `0:04:12` (D-335).
+pub(super) fn hms(seconds: f64) -> String {
+    let seconds = std::time::Duration::try_from_secs_f64(seconds).map_or(0, |d| d.as_secs());
+    let (hours, minutes, seconds) = (seconds / 3600, seconds / 60 % 60, seconds % 60);
+    format!("{hours}:{minutes:02}:{seconds:02}")
+}
+
+/// Saves where `watch` plays in `store`; what was saved and the position, `None` without
+/// a store or a position (a warning when it cannot be written).
+fn save(store: Option<&Store>, watch: &Watch, playback: Playback) -> Option<(Saved, f64)> {
+    let position = playback.position()?;
+    let saved = store?.save_progress(watch, position, playback.duration(), unix_now());
+    match saved {
+        Ok(saved) => Some((saved, position)),
+        Err(error) => {
+            log::warn(&format!("progress: {error}"));
+            None
+        }
+    }
+}

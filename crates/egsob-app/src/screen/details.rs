@@ -3,11 +3,12 @@
 //! series' seasons and the focused season's episodes; a Stremio add-on's title has its
 //! details and episodes from the add-on's meta (D-345). OK on `Play` or an episode asks
 //! the Stremio add-ons for its streams and lists them over the details; OK on a stream
-//! plays it. Pure state, tested without a window.
+//! plays it, its position saved as the movie's or the episode's (D-335). Pure state, tested
+//! without a window.
 
 use egsob_core::{
     Action, EpisodeInfo, MediaKind, Poster, Query, StreamChoice, StremioTitle, TestItem,
-    TitleDetails,
+    TitleDetails, Watch, episode_id, movie_id,
 };
 
 /// Shown when no add-on has a stream for the movie or episode (D-334, D-342).
@@ -29,7 +30,16 @@ pub enum Outcome {
     /// Ask the catalog.
     Ask(Query),
     /// Play this stream on its own (D-345).
-    Play(TestItem),
+    Play(Play),
+}
+
+/// A stream to play on its own, and the movie or episode to save its position as (D-335).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Play {
+    /// The stream, with the title's name.
+    pub item: TestItem,
+    /// The movie or the episode.
+    pub watch: Watch,
 }
 
 /// The details shown: the title, its details once they come, and the focus.
@@ -47,6 +57,8 @@ pub struct DetailsState {
     episode: usize,
     /// The id the streams were asked for, the streams once they came, the focused one.
     streams: Option<(String, Option<Vec<StreamChoice>>, usize)>,
+    /// The media id of the movie or the episode the streams are of.
+    media_id: String,
     message: &'static str,
 }
 
@@ -64,6 +76,7 @@ impl DetailsState {
             episodes: None,
             episode: 0,
             streams: None,
+            media_id: String::new(),
             message: "",
         };
         let query = match poster.stremio {
@@ -138,7 +151,9 @@ impl DetailsState {
                     let stream = list.as_ref().and_then(|list| list.get(*at));
                     if let Some(source) = stream.and_then(|stream| stream.source.clone()) {
                         let title = self.title.clone();
-                        return Outcome::Play(TestItem { title, source });
+                        let item = TestItem { title, source };
+                        let watch = self.watch();
+                        return Outcome::Play(Play { item, watch });
                     }
                 }
                 _ => {}
@@ -151,7 +166,7 @@ impl DetailsState {
         if self.kind == MediaKind::Movie {
             let id = self.info.as_ref().and_then(|info| info.stream_id.clone());
             return if action == Action::Ok {
-                self.ask_streams(id)
+                self.ask_streams(id.map(|id| (movie_id(&id), id)))
             } else {
                 Outcome::Stay
             };
@@ -163,7 +178,7 @@ impl DetailsState {
             }
             (Action::Right | Action::Ok, false) => self.in_episodes = self.episode_count() > 0,
             (Action::Left, true) => self.in_episodes = false,
-            (Action::Ok, true) => return self.ask_streams(self.episode_stream_id()),
+            (Action::Ok, true) => return self.ask_streams(self.episode_ids()),
             _ => {}
         }
         Outcome::Stay
@@ -210,12 +225,14 @@ impl DetailsState {
         self.message
     }
 
-    /// Asks the streams of `id`, or says `No streams found` without one.
-    fn ask_streams(&mut self, id: Option<String>) -> Outcome {
-        let Some(id) = id else {
+    /// Asks the streams of `id` for the movie or episode `media_id`, or says `No streams
+    /// found` without them.
+    fn ask_streams(&mut self, ids: Option<(String, String)>) -> Outcome {
+        let Some((media_id, id)) = ids else {
             self.message = NO_STREAMS;
             return Outcome::Stay;
         };
+        self.media_id = media_id;
         self.streams = Some((id.clone(), None, 0));
         self.message = FINDING;
         Outcome::Ask(Query::Streams {
@@ -224,13 +241,27 @@ impl DetailsState {
         })
     }
 
-    /// The focused episode's id for the add-ons: its own (Stremio), else the series' IMDB
-    /// id with the season and the episode, e.g. `tt0944947:1:1`.
-    fn episode_stream_id(&self) -> Option<String> {
+    /// The focused episode's media id, and its id for the add-ons: its own (Stremio), else
+    /// the series' IMDB id with the season and the episode, e.g. `tt0944947:1:1`.
+    fn episode_ids(&self) -> Option<(String, String)> {
         let (season, episodes) = self.episodes.as_ref()?;
         let episode = episodes.get(self.episode)?;
-        let series = self.info.as_ref()?.stream_id.as_deref();
-        (episode.id.clone()).or_else(|| Some(format!("{}:{season}:{}", series?, episode.number)))
+        let series = self.info.as_ref()?.stream_id.as_deref()?;
+        let id =
+            (episode.id.clone()).unwrap_or_else(|| format!("{series}:{season}:{}", episode.number));
+        Some((episode_id(series, *season, episode.number), id))
+    }
+
+    /// The movie or the episode whose streams are listed, as Continue watching shows it.
+    fn watch(&self) -> Watch {
+        let poster = self.info.as_ref().map(|info| &info.poster);
+        Watch {
+            media_id: self.media_id.clone(),
+            kind: self.kind,
+            title: self.title.clone(),
+            poster_url: poster.and_then(|poster| poster.poster_url.clone()),
+            tmdb_id: self.id,
+        }
     }
 
     /// Moves the season focus by `by` and asks its episodes when it changed.

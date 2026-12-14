@@ -3,10 +3,10 @@
 
 use egsob_core::{
     Action, EpisodeInfo, MediaKind, Poster, Query, SeasonInfo, StreamChoice, StremioTitle,
-    TestItem, TestSource, TitleDetails,
+    TestItem, TestSource, TitleDetails, Watch,
 };
 
-use super::{DetailsState, FINDING, NO_STREAMS, Outcome, episode_line, facts};
+use super::{DetailsState, FINDING, NO_STREAMS, Outcome, Play, episode_line, facts};
 
 fn poster(kind: MediaKind, id: u64) -> Poster {
     Poster {
@@ -112,7 +112,14 @@ fn play_asks_the_streams_and_lists_them_over_the_details() {
         title: "Title".to_owned(),
         source: TestSource::Url("https://v/1.mp4".to_owned()),
     };
-    assert_eq!(movie.act(Action::Ok), Outcome::Play(item));
+    let watch = Watch {
+        media_id: "movie:tt1".to_owned(),
+        kind: MediaKind::Movie,
+        title: "Title".to_owned(),
+        poster_url: None,
+        tmdb_id: 7,
+    };
+    assert_eq!(movie.act(Action::Ok), Outcome::Play(Play { item, watch }));
     assert_eq!(
         movie.act(Action::Back),
         Outcome::Stay,
@@ -138,6 +145,15 @@ fn an_episode_asks_its_streams_with_the_series_id() {
         id: "tt9:1:2".to_owned(),
     };
     assert_eq!(series.act(Action::Ok), Outcome::Ask(asked));
+    series.take_streams("tt9:1:2", vec![stream(Some("https://v/2.mp4"))]);
+    let Outcome::Play(play) = series.act(Action::Ok) else {
+        panic!("the episode does not play");
+    };
+    assert_eq!(play.watch.media_id, "series:tt9:1:2");
+    assert_eq!(
+        (play.watch.kind, play.watch.tmdb_id),
+        (MediaKind::Series, 2)
+    );
 }
 
 #[test]
