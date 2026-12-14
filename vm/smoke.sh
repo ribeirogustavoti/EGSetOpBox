@@ -168,10 +168,13 @@ main() {
 	check_version
 	check_service
 	check_data
-	# The image ships five add-ons: three news channels and two test ones (D-291, D-304).
-	check_journal addons "egsob: add-ons ready (5)"
-	# Their five channels and the four test items (D-305, D-313).
-	check_journal channels "egsob: channels ready (9)"
+	# The image ships six add-ons: three news channels and three test ones (D-291, D-304,
+	# D-317).
+	check_journal addons "egsob: add-ons ready (6)"
+	# Their six channels and the four test items (D-305, D-313).
+	check_journal channels "egsob: channels ready (10)"
+	# The guide feed is downloaded and stored at start (D-311, D-313).
+	check_journal guide "egsob: guide ready ("
 	check_cec
 	check_select
 	check_mpv
