@@ -1,0 +1,55 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# The guide feed (Chat Master D-310): every day and by hand, the iptv-org/epg grabber at a
+# pinned commit fetches 2 days of programmes for epg/channels.xml, and guide.xml.gz replaces
+# the asset of the rolling release `epg`, which the box downloads (D-311).
+name: epg
+
+on:
+  schedule:
+    - cron: "30 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: epg
+
+jobs:
+  guide:
+    name: Grab and publish the guide
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/checkout@v6
+        with:
+          repository: iptv-org/epg
+          ref: 954422fce907332dfe79bf8dc8ef46ef6ce8491f
+          path: iptv-epg
+
+      - name: Install the grabber
+        working-directory: iptv-epg
+        run: npm ci
+
+      - name: Grab 2 days of programmes
+        working-directory: iptv-epg
+        run: npm run grab --- --channels=../epg/channels.xml --output=guide.xml --days=2 --gzip
+
+      - name: Replace guide.xml.gz on the release epg
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          programmes="$(grep -c '<programme ' iptv-epg/guide.xml || true)"
+          echo "programmes: ${programmes}"
+          [[ "${programmes}" -gt 0 ]] || { echo "the guide has no programmes" >&2; exit 1; }
+          if ! gh release view epg -R "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            gh release create epg -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+              --prerelease --title "Guide feed" \
+              --notes "guide.xml.gz, replaced every day by the epg workflow (Chat Master D-310)."
+          fi
+          gh release upload epg iptv-epg/guide.xml.gz -R "$GITHUB_REPOSITORY" --clobber
