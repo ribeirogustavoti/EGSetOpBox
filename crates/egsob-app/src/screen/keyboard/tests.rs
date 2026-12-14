@@ -22,9 +22,9 @@ fn the_rows_are_qwerty_with_the_word_keys_last() {
     assert_eq!(row(0), "1 2 3 4 5 6 7 8 9 0");
     assert_eq!(row(1), "q w e r t y u i o p");
     assert_eq!(row(2), "a s d f g h j k l");
-    assert_eq!(row(3), "z x c v b n m");
+    assert_eq!(row(3), "z x c v b n m / :");
     assert_eq!(row(4), "Shift - _ . @ Space Backspace Clear Done Cancel");
-    assert_eq!(keys.len(), 46);
+    assert_eq!(keys.len(), 48);
 }
 
 #[test]
@@ -66,22 +66,22 @@ fn up_and_down_go_to_the_nearest_key() {
     focus.step(Action::Down);
     assert_eq!(key(&focus), Key::Char('z'));
     focus.step(Action::Down);
-    assert_eq!(key(&focus), Key::Char('@'));
+    assert_eq!(key(&focus), Key::Char('.'));
     focus.step(Action::Down);
-    assert_eq!(key(&focus), Key::Char('@'));
+    assert_eq!(key(&focus), Key::Char('.'));
     for _ in 0..9 {
         focus.step(Action::Right);
     }
     assert_eq!(key(&focus), Key::Cancel);
     focus.step(Action::Up);
-    assert_eq!(key(&focus), Key::Char('m'));
+    assert_eq!(key(&focus), Key::Char(':'));
 }
 
 #[test]
 fn the_mouse_focuses_keys_on_screen_only() {
     let mut focus = KeyboardFocus::default();
-    focus.set(45);
+    focus.set(47);
     assert_eq!(focus.key(), Key::Cancel);
-    focus.set(46);
+    focus.set(48);
     assert_eq!(focus.key(), Key::Cancel);
 }
