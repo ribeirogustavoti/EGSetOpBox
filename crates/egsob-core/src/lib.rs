@@ -18,7 +18,7 @@ pub use action::Action;
 pub use addons::{ADDONS_DIR, LoadedAddons};
 pub use channels::{Channel, TEST_GROUP, channel_list};
 pub use error::CoreError;
-pub use live::{AddonScript, LiveResolve, Stream};
+pub use live::{AddonScript, DRM_REASON, LiveResolve, Stream};
 pub use network::local_ipv4;
 pub use playback::{FrameStats, Playback, PlaybackEvent, VideoSurface};
 pub use remote::{CEC_DEVICE, Remote, RemoteEvent};
