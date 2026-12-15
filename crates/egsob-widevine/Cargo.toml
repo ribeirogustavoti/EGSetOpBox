@@ -13,3 +13,6 @@ workspace = true
 
 [dependencies]
 quick-xml = "0.42"
+
+[build-dependencies]
+cc = "1"
