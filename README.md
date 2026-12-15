@@ -19,7 +19,7 @@ Milestone M6 (VOD catalog) is complete: release `v0.7.0` starts on Home with row
 In fedora-devel, the x86_64 Fedora 44 dev box (Chat Master D-129):
 
 ```sh
-sudo dnf install rustup gcc clang pkgconf-pkg-config \
+sudo dnf install rustup gcc gcc-c++ clang pkgconf-pkg-config \
     mpv-devel libdrm-devel mesa-libgbm-devel mesa-libEGL-devel \
     libinput-devel libseat-devel libxkbcommon-devel systemd-devel \
     fontconfig-devel freetype-devel sqlite-devel

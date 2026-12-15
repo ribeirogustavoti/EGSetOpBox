@@ -18,7 +18,7 @@ jobs:
     steps:
       - name: Install build tools, Slint and libmpv build dependencies
         run: >
-          dnf -y install git gcc clang rustup pkgconf-pkg-config jq
+          dnf -y install git gcc gcc-c++ clang rustup pkgconf-pkg-config jq
           mpv-devel libdrm-devel mesa-libgbm-devel mesa-libEGL-devel
           libinput-devel libseat-devel libxkbcommon-devel systemd-devel
           fontconfig-devel freetype-devel sqlite-devel
