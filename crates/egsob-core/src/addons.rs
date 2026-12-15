@@ -13,6 +13,7 @@ use crate::live::AddonScript;
 use crate::log;
 use crate::store::Store;
 use crate::test_media::{TestItem, TestSource};
+use crate::widevine::WidevineStream;
 
 /// Where the image installs the add-ons, one folder each.
 pub const ADDONS_DIR: &str = "/usr/share/egsob/addons";
@@ -137,7 +138,13 @@ fn items(dir: &Path, manifest: &Manifest) -> Vec<AddonChannel> {
     let mut items = Vec::new();
     for channel in &manifest.channels {
         let source = match (&channel.source, &manifest.script) {
-            (ChannelSource::Url(url), _) => TestSource::Url(url.clone()),
+            (ChannelSource::Url(url), _) => match &channel.licence {
+                Some(licence) => TestSource::Widevine(WidevineStream {
+                    manifest: url.clone(),
+                    licence: licence.clone(),
+                }),
+                None => TestSource::Url(url.clone()),
+            },
             (ChannelSource::YouTube(handle), _) => TestSource::YouTube(handle.clone()),
             (ChannelSource::Resolve(function), Some(script)) => TestSource::Script(AddonScript {
                 call: ScriptCall {

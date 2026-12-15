@@ -8,6 +8,7 @@ use serde::Deserialize;
 
 use crate::error::CoreError;
 use crate::live::AddonScript;
+use crate::widevine::WidevineStream;
 
 /// Where the image installs the test list.
 pub const TEST_MEDIA_PATH: &str = "/etc/egsob/test-media.toml";
@@ -22,6 +23,8 @@ pub enum TestSource {
     YouTube(String),
     /// An add-on channel whose script gives the stream each time it plays (D-287).
     Script(AddonScript),
+    /// An add-on channel protected by Widevine (D-354), opened each time it plays.
+    Widevine(WidevineStream),
     /// A video, by id (a Stremio stream's `ytId`, D-334), resolved each time it plays.
     Video(String),
 }
