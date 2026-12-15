@@ -382,7 +382,10 @@ Act as a senior software engineer experienced in embedded Linux, TV/set-top-box 
 | D-349 | Test media sources and playback errors | 2026-12-15: `mirrors.mit.edu` refuses connections and download.blender.org now has Sintel only as a `.zip`. Changes D-162 (1) and D-345: Big Buck Bunny comes from Kodi's own redirector, `https://mirrors.kodi.tv/demo-files/BBB/bbb_sunflower_1080p_30fps_normal.mp4`, which picks a mirror, and Sintel from `https://archive.org/download/Sintel/sintel-2048-stereo.mp4` (H.264, 2048x872, stream title `2048x872 H.264 file`). An item that does not play shows the reason in words with mpv's code, e.g. `the video could not be opened (mpv error -13)`, instead of `mpv playback: Raw(-13)`. |
 | D-350 | Widevine for RTBF Auvio | The engineer's choice (2026-12-15), replacing the rejection in D-322: EGSetOpBox plays RTBF Auvio's live channels itself, with **Google's unmodified Widevine module** (`libwidevinecdm.so`, native Linux aarch64 since 2026) loaded through its official interface. **Allowed:** hosting that module, asking licences with the engineer's own account, decrypting in memory for playback. **Forbidden:** extracting or storing keys, saving decrypted video, any other CDM (reimplemented, patched or leaked). **Licence:** the module's text says it may not be used "without a separate license agreement with Google". As Kodi's `inputstreamhelper` does, the box shows that text with `I accept` / `Cancel` and downloads the module only after `I accept`; this records the engineer's choice and is **not a permission from Google**. The engineer accepts this for private use. The module comes only from Google, is **never in this repository, its releases or the images**. Google or RTBF can stop it from working at any time. |
 | D-351 | Auvio scope | The engineer's choices (2026-12-15): **RTBF Auvio only**, **live channels only** (La Une, Tipik, La Trois), no replay. At least **720p**, otherwise the Widevine work stops. The Auvio e-mail and password are typed on the box and stored as encrypted secrets (D-22); they are typed again after a flash (D-113). **The box updates both by itself**, without a new image: the Widevine module from Google, and the Auvio script from this repository, each with a checksum, a self-test, an atomic swap and a rollback, like yt-dlp (D-195…D-198). |
-| D-352 | Widevine design and feasibility test | **Design:** the code lives in this workspace as a service crate (D-178). It runs as a **separate process** started by `egsob`, an exception to D-42, so a crash in the module does not stop the UI; it reads the DASH manifest, gets the licence, decrypts and gives mpv the streams on `127.0.0.1`, so the player, OSD, zapping and remote stay as they are. **Test before any wave, stopping at the first failure:** (1) Auvio plays in Chrome on Linux at 720p or more; (2) the public `Sintel with Widevine` demo (D-317) plays through the module and mpv on the dev box and on the Pi; (3) La Une plays for one hour on the Pi with the engineer's account, watching dropped frames, memory and licence renewal. It also stops if RTBF's licences only allow decoding inside the module. The milestone is **M10**, planned after the test; **M7 (torrents) is on hold** until then. |
+| D-352 | Widevine design and feasibility test | **Design:** the code lives in this workspace as a service crate (D-178). It runs as a **separate process** started by `egsob`, an exception to D-42, so a crash in the module does not stop the UI; it reads the DASH manifest, gets the licence, decrypts and gives mpv the streams on `127.0.0.1`, so the player, OSD, zapping and remote stay as they are. **Test before any wave, stopping at the first failure:** (1) Auvio plays in Chrome on Linux at 720p or more; (2) the public `Sintel with Widevine` demo (D-317) plays through the module and mpv on the dev box and on the Pi; (3) La Une plays for one hour on the Pi with the engineer's account, watching dropped frames, memory and licence renewal. It also stops if RTBF's licences only allow decoding inside the module. The milestone is **M10**, planned after the test; **M7 (torrents) is on hold** until then. The test's order is changed by D-353. |
+| D-353 | M10 starts | The engineer's choices (2026-12-15). Google's module played the public demo on the dev box and, through `egsob`, on the Pi with the TV; its movement is uneven there, not measured yet and **left aside for now**. That is enough to **start M10 before La Une is tested** (changes D-352): the one-hour La Une test comes **after wave 2 and before the Auvio wave**, and still ends M10 when it fails. GitHub milestone **`M10 — RTBF Auvio live`**, no due date, done before M7, M8 and M9; same flow as M6 (D-325). Besides RTBF Auvio (D-351), the only Widevine stream is the **public test channel 803** (`test.drm`). The **licence screen** (D-350) shows at the **first** Widevine channel played. The **helper always runs**, from the box's start, once the module is installed. La Une, Tipik and La Trois get a **programme guide** (D-310). |
+| D-354 | Widevine helper | Crate **`egsob-widevine`**, a service crate (D-178), with Chromium's public interface header (BSD, pinned, unmodified) in `vendor/` and a small C++ side built by `cc`, so the gate and the release build need `gcc-c++`. It opts in to `unsafe` (D-58). The helper is this same program, **`egsob --widevine <module>`**; `egsob` starts it and talks to it over its standard input and output, one line per command (`play`, manifest, licence server) and per answer (`streams`, video, audio; or `error`, reason). It gives the player **two clear fragmented MP4 streams on `127.0.0.1`**, on a free port, under an id that cannot be guessed. Opening a stream ends the one before. The module is read from **`/var/lib/egsob/widevine/libwidevinecdm.so`**; without it the error screen says `Widevine is not installed`. Wave 1 plays DASH with **one file per stream and an index** (`SegmentBase`), H.264 of at most 1080 lines and AAC; live manifests come once La Une's has been read. **Small frames:** with the demo, the module refused every video frame of about 257–512 bytes (0.2 % of the frames at 1080p), for a reason not known; the engineer's choice is to **leave them out** (filler data in their place) and never to work around the refusal; a larger refused frame ends the stream. The module asks whether the TV link is protected; the answer is that **this is not known**. An error names only the server's host, never a full URL. An add-on channel with a `url` can give **`licence`**, the licence server's HTTPS URL (api stays 1). |
+| D-355 | M10 waves | Each issue after the previous one merges; waves 2–4 are drafted after the wave before. **Wave 1 — the helper:** M10-01…M10-20 (§8): docs; `gcc-c++` in CI; encrypted MP4; segments; the DASH manifest; the interface header; hosting the module; calling it; its Rust side; downloads; the local server; licences; tracks; the helper; its client; `egsob --widevine`; opening a stream in core; the add-ons' `licence`; channel 803 plays. **Wave 2 — the module on the box:** the licence screen, the download, the daily update with a rollback (D-351), the helper from the box's start and again after a crash; then the La Une test (D-353). **Wave 3 — RTBF Auvio:** live manifests, the login in Settings, the add-on and its updates, channels 4–6 in group `Belgique` (D-312), the guide. The login never puts the password in a URL, and the hosts that the script may reach stay fixed in the image. **Wave 4 — finish:** uneven movement, zapping, error texts, smoke checks, version 0.8.0 and the exit run. |
  
 ---
  
@@ -410,6 +413,7 @@ Act as a senior software engineer experienced in embedded Linux, TV/set-top-box 
 │  │  ├─ egsob-subtitles OpenSubtitles REST                            │  │
 │  │  ├─ egsob-epg       guide data import/storage                     │  │
 │  │  ├─ egsob-data      rusqlite, migrations, encrypted secrets       │  │
+│  │  ├─ egsob-widevine  Google's module in a helper process (D-354)   │  │
 │  │  └─ egsob-api       axum: local API + phone web remote (PIN)      │  │
 │  └───────────────────────────────────────────────────────────────────┘  │
 │  /var/lib/egsob: egsob.db · secret.key (0600) · addons/ · yt-dlp/       │
@@ -433,7 +437,7 @@ EGSetOpBox/
 ├── crates/
 │   ├── egsob-app/  egsob-core/  egsob-input/  egsob-player/
 │   ├── egsob-addons/  egsob-resolver/  egsob-catalog/  egsob-torrent/
-│   ├── egsob-subtitles/  egsob-epg/  egsob-data/  egsob-api/
+│   ├── egsob-subtitles/  egsob-epg/  egsob-data/  egsob-api/  egsob-widevine/
 ├── ui/                        # .slint files, translations (gettext .po)
 ├── web-remote/                # static phone remote page served by egsob-api
 ├── os/kiwi/                   # KIWI description (Pi aarch64 + x86_64 VM profile); root/ overlay holds egsob.service and the udev rule (D-114)
@@ -960,7 +964,7 @@ Wave 1: M6-01…M6-10 (D-338) and the fix M6-11 (D-340). Wave 2: M6-12…M6-21 (
 Release step (engineer, not an issue): the M6 exit run on tag `v0.7.0` (D-326), after wave 4.
 
 ### M7 — Torrent streaming
-On hold until the Widevine test (D-352).
+On hold; M10 is done first (D-353).
 
 - `Torrent — librqbit session with bounded RAM cache`
 - `Torrent — sequential piece priority for playback`
@@ -977,7 +981,36 @@ On hold until the Widevine test (D-352).
 - `Boot — boot straight to the UI with splash`
 - `Polish — performance pass on the Pi at 1080p`
 ### M10 — RTBF Auvio live
-Planned after the feasibility test (D-352).
+
+No due date; done before M7, M8 and M9 (D-353). Decisions: D-350…D-355. Items are listed **in implementation order**.
+
+| ID | Title | Epic | Deps |
+|---|---|---|---|
+| M10-01 | `Docs — record M10 planning decisions` (D-353…D-355) | E10.0 | — |
+| M10-02 | `CI — a C++ compiler for the gate and the release build` (D-354) | E10.0 | 01 |
+| M10-03 | `Widevine — make the start of an encrypted MP4 clear` (D-354) | E10.1 | 02 |
+| M10-04 | `Widevine — list the encrypted samples of a segment` (D-354) | E10.1 | 03 |
+| M10-05 | `Widevine — choose the streams of a DASH manifest` (D-354) | E10.1 | 04 |
+| M10-06 | `Widevine — Chromium's interface header` (D-354) | E10.1 | 05 |
+| M10-07 | `Widevine — load Google's module` (D-350, D-354) | E10.1 | 06 |
+| M10-08 | `Widevine — sessions, events and decryption in C++` (D-354) | E10.1 | 07 |
+| M10-09 | `Widevine — the module's Rust side` (D-354) | E10.1 | 08 |
+| M10-10 | `Widevine — downloads and licence requests` (D-354) | E10.1 | 09 |
+| M10-11 | `Widevine — the local server for the player` (D-354) | E10.1 | 10 |
+| M10-12 | `Widevine — get and renew licences` (D-354) | E10.1 | 11 |
+| M10-13 | `Widevine — decrypt a file while it plays` (D-354) | E10.1 | 12 |
+| M10-14 | `Widevine — the helper's commands` (D-354) | E10.1 | 13 |
+| M10-15 | `Widevine — start the helper and ask it to play` (D-354) | E10.1 | 14 |
+| M10-16 | `Core — run as the Widevine helper` (D-354) | E10.1 | 15 |
+| M10-17 | `App — egsob --widevine` (D-354) | E10.1 | 16 |
+| M10-18 | `Core — open a Widevine stream` (D-354) | E10.1 | 17 |
+| M10-19 | `Add-ons — a channel's licence server` (D-354) | E10.1 | 18 |
+| M10-20 | `App — channel 803 plays through Widevine` (D-353, D-354) | E10.1 | 19 |
+
+Epics: E10.0 Setup · E10.1 Helper · E10.2 Module on the box · E10.3 RTBF Auvio · E10.4 Finish.
+
+Wave 1: M10-01…M10-20 (D-355). Waves 2–4: titles drafted after the wave before (D-355).
+
 ---
  
 ## 9. PM chat system prompt (for planning sessions)
@@ -1067,3 +1100,4 @@ when the session ends.
 - **v53 (2026-12-14):** M6 wave 4 planning after wave 3 merged. Added D-347 (wave 4 details: saving a stream's position, Resume / Start over over the stream list, Continue watching with one tile per series and Stremio titles found through the add-ons, the player's seek, version 0.7.0) and D-348 (wave 4 order). D-335 points to D-347. §8 M6: M6-44…M6-51 replace the wave 4 title; its decisions now run to D-348.
 - **v54 (2026-12-15):** Added D-349 (new sources for Big Buck Bunny and Sintel, playback errors in words) and M6-52.
 - **v55 (2026-12-15):** Added D-350 (RTBF Auvio live through Google's unmodified Widevine module, its licence position and what stays forbidden), D-351 (Auvio scope and automatic updates) and D-352 (design and feasibility test). D-20, D-322 and D-323 changed accordingly. §8: M6-53, M7 on hold, new M10.
+- **v56 (2026-12-15):** M10 planning. Added D-353 (M10 starts after the public demo played; the La Une test moves before the Auvio wave; the engineer's choices), D-354 (the Widevine helper) and D-355 (M10 waves). D-352 points to D-353. §4: `egsob-widevine`. §8: M10-01…M10-20, M7 waits for M10.
