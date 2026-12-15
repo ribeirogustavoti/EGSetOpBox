@@ -41,4 +41,4 @@ pub use stremio::{
 };
 pub use test_media::{TEST_MEDIA_PATH, TestItem, TestSource, load_test_media, parse_test_media};
 pub use tools::{STATE_DIR, ToolReport, update_tools};
-pub use widevine::run_widevine;
+pub use widevine::{WidevineStream, run_widevine};

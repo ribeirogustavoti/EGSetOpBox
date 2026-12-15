@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! Live channels and videos resolved to streams on a background thread (Chat Master D-198,
-//! D-231, D-234, D-334), by yt-dlp or by an add-on's script (D-287); HLS and DASH manifests
-//! are checked for DRM first (D-309).
+//! D-231, D-234, D-334), by yt-dlp, by an add-on's script (D-287) or by the Widevine helper
+//! (D-354); other HLS and DASH manifests are checked for DRM first (D-309).
 
 use std::path::Path;
 use std::sync::mpsc::{self, Receiver, TryRecvError};
@@ -14,6 +14,7 @@ use egsob_resolver::{Manifest, Tool, ToolPaths, has_drm, resolve_live, resolve_v
 use crate::error::CoreError;
 use crate::log;
 use crate::tools::STATE_DIR;
+use crate::widevine::{self, WidevineStream};
 
 /// Limit for one yt-dlp run (D-198).
 const RESOLVE_TIMEOUT: Duration = Duration::from_secs(30);
@@ -117,6 +118,24 @@ impl LiveResolve {
             });
             // The receiver is gone when the resolve was abandoned; the result is not needed.
             sender.send(result).ok();
+        });
+        Self { receiver }
+    }
+
+    /// Starts opening the Widevine stream `stream` with the box's module (D-354).
+    #[must_use]
+    pub fn start_widevine(stream: &WidevineStream) -> Self {
+        Self::start_widevine_with(widevine::module_path(), stream)
+    }
+
+    /// Like [`LiveResolve::start_widevine`], with the module at `module`.
+    #[must_use]
+    pub fn start_widevine_with(module: &Path, stream: &WidevineStream) -> Self {
+        let (sender, receiver) = mpsc::channel();
+        let (module, stream) = (module.to_owned(), stream.clone());
+        thread::spawn(move || {
+            // The receiver is gone when the resolve was abandoned; the result is not needed.
+            sender.send(widevine::open(&module, &stream)).ok();
         });
         Self { receiver }
     }
