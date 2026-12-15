@@ -18,6 +18,7 @@ egsob-torrent.workspace = true
 egsob-subtitles.workspace = true
 egsob-epg.workspace = true
 egsob-data.workspace = true
+egsob-widevine.workspace = true
 egsob-api.workspace = true
 serde = { version = "1", features = ["derive"] }
 toml = "0.9"
