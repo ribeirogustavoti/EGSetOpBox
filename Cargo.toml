@@ -35,6 +35,7 @@ egsob-torrent = { path = "crates/egsob-torrent" }
 egsob-subtitles = { path = "crates/egsob-subtitles" }
 egsob-epg = { path = "crates/egsob-epg" }
 egsob-data = { path = "crates/egsob-data" }
+egsob-widevine = { path = "crates/egsob-widevine" }
 egsob-api = { path = "crates/egsob-api" }
 
 [workspace.lints.rust]

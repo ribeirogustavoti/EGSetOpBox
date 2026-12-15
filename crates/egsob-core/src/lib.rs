@@ -19,6 +19,7 @@ mod store;
 mod stremio;
 mod test_media;
 mod tools;
+mod widevine;
 
 pub use action::Action;
 pub use addons::{ADDONS_DIR, LoadedAddons};
@@ -40,3 +41,4 @@ pub use stremio::{
 };
 pub use test_media::{TEST_MEDIA_PATH, TestItem, TestSource, load_test_media, parse_test_media};
 pub use tools::{STATE_DIR, ToolReport, update_tools};
+pub use widevine::run_widevine;
