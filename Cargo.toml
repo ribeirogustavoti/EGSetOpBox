@@ -13,6 +13,7 @@ members = [
     "crates/egsob-subtitles",
     "crates/egsob-epg",
     "crates/egsob-data",
+    "crates/egsob-widevine",
     "crates/egsob-api",
 ]
 
