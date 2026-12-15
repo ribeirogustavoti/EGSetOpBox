@@ -9,8 +9,9 @@ pub mod dash;
 pub mod fetch;
 pub mod module;
 pub mod mp4;
+pub mod server;
 
-use std::fmt;
+use std::{fmt, io};
 
 /// A failure while opening or playing a protected stream.
 #[derive(Debug)]
@@ -26,6 +27,8 @@ pub enum WidevineError {
         /// What went wrong.
         message: String,
     },
+    /// A pipe, a socket or a process failed.
+    Io(io::Error),
     /// An MP4 file is not as expected.
     Mp4(String),
 }
@@ -36,9 +39,16 @@ impl fmt::Display for WidevineError {
             Self::Manifest(message) => write!(f, "manifest: {message}"),
             Self::Module(message) => write!(f, "Widevine module: {message}"),
             Self::Http { host, message } => write!(f, "{host}: {message}"),
+            Self::Io(error) => write!(f, "{error}"),
             Self::Mp4(message) => write!(f, "MP4: {message}"),
         }
     }
 }
 
 impl std::error::Error for WidevineError {}
+
+impl From<io::Error> for WidevineError {
+    fn from(error: io::Error) -> Self {
+        Self::Io(error)
+    }
+}
