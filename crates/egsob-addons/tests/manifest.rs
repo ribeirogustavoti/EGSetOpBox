@@ -122,3 +122,21 @@ fn channels_need_exactly_one_source_and_resolve_a_script() {
         "channel \"A\" uses resolve but there is no [script]"
     );
 }
+
+#[test]
+fn a_licence_server_goes_with_a_url() {
+    let channel = |lines: &str| manifest(&format!("[[channel]]\nname = \"A\"\n{lines}\n"));
+    let good = channel("url = \"https://a.b/c.mpd\"\nlicence = \"https://a.b/wv\"");
+    let channels = parse_manifest(&good).unwrap().channels;
+    assert_eq!(channels[0].licence.as_deref(), Some("https://a.b/wv"));
+    let plain = channel("url = \"https://a.b/c.mpd\"\nlicence = \"http://a.b/wv\"");
+    assert_eq!(
+        invalid_reason(&plain),
+        "channel \"A\": licence is not an HTTPS URL"
+    );
+    let youtube = channel("youtube = \"@a\"\nlicence = \"https://a.b/wv\"");
+    assert_eq!(
+        invalid_reason(&youtube),
+        "channel \"A\": licence goes only with url"
+    );
+}
