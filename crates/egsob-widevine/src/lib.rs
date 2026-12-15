@@ -6,6 +6,7 @@
 #![allow(unsafe_code)]
 
 pub mod dash;
+pub mod fetch;
 pub mod module;
 pub mod mp4;
 
@@ -18,6 +19,13 @@ pub enum WidevineError {
     Manifest(String),
     /// Google's module cannot be loaded, or fails.
     Module(String),
+    /// A request to a server failed.
+    Http {
+        /// The server.
+        host: String,
+        /// What went wrong.
+        message: String,
+    },
     /// An MP4 file is not as expected.
     Mp4(String),
 }
@@ -27,6 +35,7 @@ impl fmt::Display for WidevineError {
         match self {
             Self::Manifest(message) => write!(f, "manifest: {message}"),
             Self::Module(message) => write!(f, "Widevine module: {message}"),
+            Self::Http { host, message } => write!(f, "{host}: {message}"),
             Self::Mp4(message) => write!(f, "MP4: {message}"),
         }
     }
