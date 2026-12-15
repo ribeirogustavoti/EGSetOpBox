@@ -1176,6 +1176,10 @@ name = "egsob-torrent"
 version = "0.7.0"
 
 [[package]]
+name = "egsob-widevine"
+version = "0.7.0"
+
+[[package]]
 name = "either"
 version = "1.19.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
