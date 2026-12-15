@@ -7,6 +7,7 @@
 
 pub mod dash;
 pub mod fetch;
+pub mod helper;
 pub mod licence;
 pub mod module;
 pub mod mp4;
