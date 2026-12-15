@@ -98,7 +98,7 @@ Until the M0 gate tooling exists, the agent checks these limits manually and rep
 - **AI attribution anywhere**: commits, co-author trailers, PR titles/descriptions, branch names, code comments, changelogs.
 - Touching files not listed in Where (except tests).
 - Guessing file contents, APIs or decisions.
-- Circumventing DRM or adding DRM-decryption code.
+- Circumventing DRM: extracting or storing keys, saving decrypted video, or using any CDM other than Google's unmodified Widevine module as Chat Master D-350 allows. Never commit, release or put in an image that module or its contents.
 - Expanding scope beyond the issue's What / Out of scope.
 - Installing a package with `dnf` on the Pi or the VMs, or telling the engineer to: every package ships in the images (Chat Master D-219).
 ---
