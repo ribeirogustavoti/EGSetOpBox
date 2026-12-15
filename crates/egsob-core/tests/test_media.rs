@@ -16,7 +16,7 @@ fn the_shipped_list_has_the_four_test_items_in_order() {
         sources,
         [
             &TestSource::Url(
-                "https://mirrors.mit.edu/kodi/demo-files/BBB/bbb_sunflower_1080p_30fps_normal.mp4"
+                "https://mirrors.kodi.tv/demo-files/BBB/bbb_sunflower_1080p_30fps_normal.mp4"
                     .to_owned()
             ),
             &TestSource::Url("https://ireplay.tv/test/blender.m3u8".to_owned()),

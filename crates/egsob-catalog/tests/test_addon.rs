@@ -50,7 +50,7 @@ fn each_test_movie_has_a_file_a_video_and_a_torrent() {
     let addon = Stremio::new(&format!("{base}/manifest.json")).unwrap();
     for (id, file) in [
         ("tt1254207", "bbb_sunflower_1080p_30fps_normal.mp4"),
-        ("tt1727587", "Sintel.2010.1080p.mkv"),
+        ("tt1727587", "sintel-2048-stereo.mp4"),
     ] {
         let streams = addon.streams("movie", id).unwrap();
         assert_eq!(streams.len(), 3, "{id}");

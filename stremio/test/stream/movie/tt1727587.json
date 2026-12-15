@@ -2,8 +2,8 @@
   "streams": [
     {
       "name": "EGSetOpBox test",
-      "title": "1080p file",
-      "url": "https://download.blender.org/durian/movies/Sintel.2010.1080p.mkv"
+      "title": "2048x872 H.264 file",
+      "url": "https://archive.org/download/Sintel/sintel-2048-stereo.mp4"
     },
     {
       "name": "EGSetOpBox test",
