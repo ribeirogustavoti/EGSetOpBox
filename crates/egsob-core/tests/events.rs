@@ -31,5 +31,10 @@ fn a_missing_file_fails_with_a_playback_reason() {
     let PlaybackEvent::Failed(error) = event else {
         panic!("expected Failed, got {event:?}");
     };
-    assert!(error.to_string().starts_with("mpv playback: "), "{error}");
+    assert!(
+        error
+            .to_string()
+            .starts_with("the video could not be opened"),
+        "{error}"
+    );
 }

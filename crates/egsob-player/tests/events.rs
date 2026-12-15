@@ -31,7 +31,12 @@ fn reports_a_missing_file_as_failed() {
     let PlayerEvent::Failed(error) = event else {
         panic!("expected Failed, got {event:?}");
     };
-    assert!(error.to_string().starts_with("mpv playback: "), "{error}");
+    assert!(
+        error
+            .to_string()
+            .starts_with("the video could not be opened"),
+        "{error}"
+    );
 }
 
 #[test]
