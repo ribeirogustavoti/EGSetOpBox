@@ -5,6 +5,7 @@
 // The module has a C++ interface (D-58).
 #![allow(unsafe_code)]
 
+pub mod client;
 pub mod dash;
 pub mod fetch;
 pub mod helper;
@@ -34,6 +35,10 @@ pub enum WidevineError {
     Io(io::Error),
     /// The licence does not allow playing.
     Licence(String),
+    /// The helper process failed.
+    Helper(String),
+    /// The helper process could not open the stream, for this reason.
+    Refused(String),
     /// An MP4 file is not as expected.
     Mp4(String),
 }
@@ -46,6 +51,8 @@ impl fmt::Display for WidevineError {
             Self::Http { host, message } => write!(f, "{host}: {message}"),
             Self::Io(error) => write!(f, "{error}"),
             Self::Licence(message) => write!(f, "licence: {message}"),
+            Self::Helper(message) => write!(f, "Widevine helper: {message}"),
+            Self::Refused(message) => write!(f, "{message}"),
             Self::Mp4(message) => write!(f, "MP4: {message}"),
         }
     }
