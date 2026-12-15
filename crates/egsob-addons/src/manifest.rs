@@ -49,6 +49,8 @@ pub struct Channel {
     pub number: Option<u32>,
     /// Channel group, e.g. `News` (used by Live TV, M5).
     pub group: Option<String>,
+    /// The licence server of a `url` protected by Widevine (D-354).
+    pub licence: Option<String>,
     /// The channel's id in the guide feed (XMLTV), e.g. `JovemPanNews.br@SD` (D-310).
     pub epg_id: Option<String>,
 }
@@ -103,6 +105,7 @@ struct ChannelTable {
     url: Option<String>,
     youtube: Option<String>,
     resolve: Option<String>,
+    licence: Option<String>,
     number: Option<u32>,
     group: Option<String>,
     epg_id: Option<String>,
@@ -161,8 +164,8 @@ fn check_addon(addon: &AddonInfo) -> Result<(), AddonError> {
     Ok(())
 }
 
-/// Turns a table into a channel; it must give exactly one source, and `resolve` needs a
-/// script.
+/// Turns a table into a channel; it must give exactly one source, `resolve` needs a script,
+/// and `licence` is an HTTPS URL that goes with `url`.
 fn channel(table: ChannelTable, has_script: bool) -> Result<Channel, AddonError> {
     let source = match (table.url, table.youtube, table.resolve) {
         (Some(url), None, None) => ChannelSource::Url(url),
@@ -181,13 +184,33 @@ fn channel(table: ChannelTable, has_script: bool) -> Result<Channel, AddonError>
             )));
         }
     };
+    let licence = licence(&table.name, &source, table.licence)?;
     Ok(Channel {
         name: table.name,
         source,
+        licence,
         number: table.number,
         group: table.group,
         epg_id: table.epg_id,
     })
+}
+
+/// The licence server of the channel `name`, checked.
+fn licence(
+    name: &str,
+    source: &ChannelSource,
+    licence: Option<String>,
+) -> Result<Option<String>, AddonError> {
+    match (&licence, source) {
+        (None, _) => Ok(None),
+        (Some(url), ChannelSource::Url(_)) if url.starts_with("https://") => Ok(licence),
+        (Some(_), ChannelSource::Url(_)) => Err(invalid(format!(
+            "channel \"{name}\": licence is not an HTTPS URL"
+        ))),
+        (Some(_), _) => Err(invalid(format!(
+            "channel \"{name}\": licence goes only with url"
+        ))),
+    }
 }
 
 fn invalid(reason: String) -> AddonError {
