@@ -38,6 +38,10 @@ impl Loader {
                 self.resolving = Some(LiveResolve::start_script(&script));
                 playback.stop()
             }
+            TestSource::Widevine(stream) => {
+                self.resolving = Some(LiveResolve::start_widevine(&stream));
+                playback.stop()
+            }
             TestSource::Video(id) => {
                 self.resolving = Some(LiveResolve::start_video(&id));
                 playback.stop()
