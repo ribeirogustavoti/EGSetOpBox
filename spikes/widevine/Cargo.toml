@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: GPL-3.0-only
+[package]
+name = "wvtest"
+version = "0.0.0"
+edition = "2024"
+[dependencies]
+ureq = "2"
+[build-dependencies]
+cc = "1"
+[profile.release]
+debug = 1
+[workspace]

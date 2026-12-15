@@ -1,0 +1,24 @@
+# SPDX-License-Identifier: GPL-3.0-only
+name: Spike — Widevine test for aarch64
+
+on:
+  push:
+    branches: [spike-widevine-demo]
+
+permissions:
+  contents: read
+
+jobs:
+  aarch64:
+    runs-on: ubuntu-24.04-arm
+    container: fedora:44
+    steps:
+      - run: dnf -y install git gcc gcc-c++ cargo
+      - uses: actions/checkout@v6
+      - run: cargo build --release --locked
+        working-directory: spikes/widevine
+      - uses: actions/upload-artifact@v7
+        with:
+          name: wvtest-aarch64
+          path: spikes/widevine/target/release/wvtest
+          if-no-files-found: error
