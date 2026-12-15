@@ -58,7 +58,7 @@ Images are built on the laptop (the image host, with kiwi-ng, libvirt, `gh` and 
 
 ## Legal
 
-The torrent engine and the Stremio bridge are content-agnostic. This project ships no content sources; what is played is the user's responsibility. DRM-protected streams are not supported, and DRM is never circumvented.
+The torrent engine and the Stremio bridge are content-agnostic. This project ships no content sources; what is played is the user's responsibility. DRM is never circumvented. DRM-protected streams are not supported, except RTBF Auvio's live channels through Google's own Widevine module, which is not part of this project: the box downloads it from Google after its user accepts (Chat Master D-350).
 
 ## Licence
 
