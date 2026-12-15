@@ -2,7 +2,11 @@
 //! Widevine: protected DASH streams through Google's unmodified module (Chat Master D-350,
 //! D-354). Keys stay inside the module and nothing decrypted is written to disk.
 
+// The module has a C++ interface (D-58).
+#![allow(unsafe_code)]
+
 pub mod dash;
+pub mod module;
 pub mod mp4;
 
 use std::fmt;
@@ -12,6 +16,8 @@ use std::fmt;
 pub enum WidevineError {
     /// The DASH manifest cannot be read, or has nothing that the box plays.
     Manifest(String),
+    /// Google's module cannot be loaded, or fails.
+    Module(String),
     /// An MP4 file is not as expected.
     Mp4(String),
 }
@@ -20,6 +26,7 @@ impl fmt::Display for WidevineError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Manifest(message) => write!(f, "manifest: {message}"),
+            Self::Module(message) => write!(f, "Widevine module: {message}"),
             Self::Mp4(message) => write!(f, "MP4: {message}"),
         }
     }
