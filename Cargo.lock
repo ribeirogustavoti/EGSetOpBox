@@ -1178,6 +1178,9 @@ version = "0.7.0"
 [[package]]
 name = "egsob-widevine"
 version = "0.7.0"
+dependencies = [
+ "quick-xml",
+]
 
 [[package]]
 name = "either"
