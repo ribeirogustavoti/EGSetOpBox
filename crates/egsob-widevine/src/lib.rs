@@ -7,6 +7,7 @@
 
 pub mod dash;
 pub mod fetch;
+pub mod licence;
 pub mod module;
 pub mod mp4;
 pub mod server;
@@ -29,6 +30,8 @@ pub enum WidevineError {
     },
     /// A pipe, a socket or a process failed.
     Io(io::Error),
+    /// The licence does not allow playing.
+    Licence(String),
     /// An MP4 file is not as expected.
     Mp4(String),
 }
@@ -40,6 +43,7 @@ impl fmt::Display for WidevineError {
             Self::Module(message) => write!(f, "Widevine module: {message}"),
             Self::Http { host, message } => write!(f, "{host}: {message}"),
             Self::Io(error) => write!(f, "{error}"),
+            Self::Licence(message) => write!(f, "licence: {message}"),
             Self::Mp4(message) => write!(f, "MP4: {message}"),
         }
     }
