@@ -1,0 +1,118 @@
+// SPDX-License-Identifier: GPL-3.0-only
+//! The helper process: it holds Google's module, so a crash in it does not stop the TV
+//! interface (Chat Master D-352, D-354). It reads commands and writes answers, one per line,
+//! their fields separated by tabs:
+//!
+//! - `play`, manifest URL, licence server URL → `streams`, video URL, audio URL
+//! - any failure → `error`, reason
+
+use std::fs::File;
+use std::io::{BufRead, Read, Write};
+use std::path::Path;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+
+use crate::WidevineError;
+use crate::dash::choose_streams;
+use crate::fetch::Fetcher;
+use crate::licence::Licences;
+use crate::module::Module;
+use crate::server;
+use crate::track::Track;
+
+/// The stream that is open; its id is in its URLs, so only who asked for it finds it.
+struct Title {
+    id: String,
+    video: Arc<Track>,
+    audio: Arc<Track>,
+}
+
+/// What the commands and the server share.
+struct Helper {
+    fetcher: Fetcher,
+    licences: Arc<Licences>,
+    title: Mutex<Option<Title>>,
+}
+
+/// Runs the helper with the module at `path`: answers the commands of `input` on `output`
+/// until `input` ends.
+///
+/// # Errors
+///
+/// [`WidevineError::Module`] when the module does not start, [`WidevineError::Io`] when the
+/// server cannot start or `output` is closed.
+pub fn run(path: &Path, input: impl BufRead, mut output: impl Write) -> Result<(), WidevineError> {
+    let fetcher = Fetcher::default();
+    let helper = Arc::new(Helper {
+        licences: Licences::start(Module::open(path)?, fetcher.clone()),
+        fetcher,
+        title: Mutex::default(),
+    });
+    let streams = Arc::clone(&helper);
+    let port = server::start(move |path: &str| {
+        let track = streams.find(path)?;
+        let helper = Arc::clone(&streams);
+        Some(move |out: &mut dyn Write| track.write(&helper.fetcher, helper.licences.module(), out))
+    })?;
+    for line in input.lines() {
+        let fields = line?;
+        let answer = match fields.split('\t').collect::<Vec<_>>()[..] {
+            ["play", manifest, licence] => helper.play(manifest, licence),
+            _ => Err(WidevineError::Manifest("unknown command".to_owned())),
+        };
+        match answer {
+            Ok(id) => {
+                let url = format!("http://127.0.0.1:{port}/{id}");
+                writeln!(output, "streams\t{url}/video\t{url}/audio")?;
+            }
+            Err(error) => writeln!(output, "error\t{}", one_line(&error.to_string()))?,
+        }
+        output.flush()?;
+    }
+    Ok(())
+}
+
+impl Helper {
+    /// Opens the stream of `manifest` with licences from `licence`; returns its id.
+    fn play(&self, manifest: &str, licence: &str) -> Result<String, WidevineError> {
+        let streams = choose_streams(&self.fetcher.text(manifest)?, manifest)?;
+        let video = Track::open(&self.fetcher, &streams.video, true)?;
+        let audio = Track::open(&self.fetcher, &streams.audio, false)?;
+        *self.title() = None;
+        (self.licences).acquire(licence, &[video.pssh()?, audio.pssh()?])?;
+        let id = new_id()?;
+        *self.title() = Some(Title {
+            id: id.clone(),
+            video: Arc::new(video),
+            audio: Arc::new(audio),
+        });
+        Ok(id)
+    }
+
+    /// The track at `/<id>/video` or `/<id>/audio`.
+    fn find(&self, path: &str) -> Option<Arc<Track>> {
+        let (id, kind) = path.strip_prefix('/')?.split_once('/')?;
+        let title = self.title();
+        let title = title.as_ref().filter(|title| title.id == id)?;
+        match kind {
+            "video" => Some(Arc::clone(&title.video)),
+            "audio" => Some(Arc::clone(&title.audio)),
+            _ => None,
+        }
+    }
+
+    fn title(&self) -> MutexGuard<'_, Option<Title>> {
+        self.title.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+}
+
+/// An id that cannot be guessed: 16 random bytes in hexadecimal.
+fn new_id() -> Result<String, WidevineError> {
+    let mut bytes = [0; 16];
+    File::open("/dev/urandom")?.read_exact(&mut bytes)?;
+    Ok(format!("{:032x}", u128::from_be_bytes(bytes)))
+}
+
+/// `text` without line ends and tabs.
+fn one_line(text: &str) -> String {
+    text.replace(['\n', '\r', '\t'], " ")
+}
