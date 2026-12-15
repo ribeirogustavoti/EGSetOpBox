@@ -11,6 +11,7 @@ pub mod licence;
 pub mod module;
 pub mod mp4;
 pub mod server;
+pub mod track;
 
 use std::{fmt, io};
 
