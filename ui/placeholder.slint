@@ -2,6 +2,7 @@
 // The TV screen: splash (name, build line and clock), test list, settings, text entry,
 // video, or error (Chat Master D-126, D-188, D-250, D-269, D-270).
 
+import { Splash, ErrorScreen } from "splash.slint";
 import { Osd, PauseIcon } from "osd.slint";
 import { TestList } from "list.slint";
 import { SettingsScreen, SettingsRow } from "settings.slint";
@@ -130,34 +131,11 @@ export component Placeholder inherits Window {
         }
     }
 
-    if root.splash-visible: Text {
-        x: 0;
-        y: parent.height / 2 - self.height;
+    if root.splash-visible: Splash {
         width: parent.width;
-        horizontal-alignment: center;
-        text: "EGSetOpBox";
-        color: #ffffff;
-        font-size: 160px;
-    }
-
-    if root.splash-visible: Text {
-        x: 0;
-        y: parent.height / 2 + 40px;
-        width: parent.width;
-        horizontal-alignment: center;
-        text: root.build-line;
-        color: #9a9a9a;
-        font-size: 56px;
-    }
-
-    if root.splash-visible: Text {
-        x: 0;
-        y: 60px;
-        width: parent.width - 80px;
-        horizontal-alignment: right;
-        text: root.clock;
-        color: #ffffff;
-        font-size: 72px;
+        height: parent.height;
+        build-line: root.build-line;
+        clock: root.clock;
     }
 
     // The mouse off the list: a left click is OK, a right click Back (D-251).
@@ -281,25 +259,11 @@ export component Placeholder inherits Window {
         }
     }
 
-    if root.error-visible: Text {
-        x: 0;
-        y: parent.height / 2 - self.height;
+    if root.error-visible: ErrorScreen {
         width: parent.width;
-        horizontal-alignment: center;
-        text: root.error-title;
-        color: #ffffff;
-        font-size: 96px;
-    }
-
-    if root.error-visible: Text {
-        x: 80px;
-        y: parent.height / 2 + 40px;
-        width: parent.width - 160px;
-        horizontal-alignment: center;
-        wrap: word-wrap;
-        text: root.error-reason;
-        color: #9a9a9a;
-        font-size: 56px;
+        height: parent.height;
+        title: root.error-title;
+        reason: root.error-reason;
     }
 
     if root.playing-visible && root.osd-visible: Osd {
