@@ -1,11 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! Tool update service: deno, then yt-dlp, in `/var/lib/egsob` (Chat Master D-195…D-197).
+//! Tool update service: deno, yt-dlp, then Google's Widevine module once it is installed, in
+//! `/var/lib/egsob` (Chat Master D-195…D-197, D-356).
 
+use std::iter;
 use std::time::Duration;
 
 use egsob_resolver::{Outcome, Tool, ToolPaths, UpdateSettings, update};
 
 use crate::error::CoreError;
+use crate::widevine::module::ModuleFiles;
 
 /// Where the box keeps its state and its tools.
 pub const STATE_DIR: &str = "/var/lib/egsob";
@@ -28,7 +31,8 @@ pub struct ToolReport {
     pub result: Result<String, CoreError>,
 }
 
-/// Updates deno, then yt-dlp (whose self-test uses deno), and reports on both.
+/// Updates deno, then yt-dlp (whose self-test uses deno), then the Widevine module, and
+/// reports on each; without a Widevine module there is no report on it.
 #[must_use]
 pub fn update_tools() -> Vec<ToolReport> {
     let paths = ToolPaths::new(STATE_DIR);
@@ -36,6 +40,13 @@ pub fn update_tools() -> Vec<ToolReport> {
         download_timeout: DOWNLOAD_TIMEOUT,
         run_timeout: RUN_TIMEOUT,
         test_handle: TEST_HANDLE,
+    };
+    let widevine = || {
+        let result = ModuleFiles::on_box().update().transpose()?;
+        Some(ToolReport {
+            tool: "widevine",
+            result,
+        })
     };
     [Tool::Deno, Tool::YtDlp]
         .into_iter()
@@ -45,6 +56,7 @@ pub fn update_tools() -> Vec<ToolReport> {
                 .map_err(CoreError::service)
                 .and_then(describe),
         })
+        .chain(iter::once_with(widevine).flatten())
         .collect()
 }
 

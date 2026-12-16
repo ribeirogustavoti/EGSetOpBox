@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! `egsob --update-tools`: updates deno and yt-dlp, run by `egsob-tools-update.service`
-//! (Chat Master D-196).
+//! `egsob --update-tools`: updates deno, yt-dlp and the Widevine module, run by
+//! `egsob-tools-update.service` (Chat Master D-196, D-356).
 
 use std::process::ExitCode;
 

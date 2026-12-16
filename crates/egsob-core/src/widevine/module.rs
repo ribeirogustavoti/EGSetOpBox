@@ -5,12 +5,14 @@
 
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::process::Command;
 use std::time::Duration;
 
 use egsob_resolver::{
-    WidevinePackage, download_verified, extract_file, fetch_entry, latest_widevine,
+    WidevinePackage, download_verified, extract_file, fetch_entry, latest_widevine, read_hash_file,
     run_with_timeout, swap_in, write_hash_file,
 };
+use egsob_widevine::client::Client;
 
 use crate::error::CoreError;
 use crate::task::Task;
@@ -23,6 +25,13 @@ const DOWNLOAD_TIME: Duration = Duration::from_mins(5);
 
 /// Limit for a new module to start and stop.
 const START_TIME: Duration = Duration::from_secs(30);
+
+/// Longest wait for the test film to open.
+const PLAY_TIME: Duration = Duration::from_secs(60);
+
+/// The public test film of channel 803 (D-353).
+const TEST_FILM: &str = "https://storage.googleapis.com/shaka-demo-assets/sintel-widevine/dash.mpd";
+const TEST_LICENCE: &str = "https://cwip-shaka-proxy.appspot.com/no_auth";
 
 /// Whether a Widevine stream needs an answer to Google's licence first: the box has no
 /// module, or Google changed the text since it was accepted.
@@ -45,12 +54,12 @@ pub fn install_widevine(accepted: String) -> Task<()> {
 
 /// The module's file; the others are next to it.
 #[derive(Debug)]
-pub(super) struct ModuleFiles {
+pub(crate) struct ModuleFiles {
     module: PathBuf,
 }
 
 impl ModuleFiles {
-    pub(super) fn on_box() -> Self {
+    pub(crate) fn on_box() -> Self {
         Self {
             module: super::module_path().to_owned(),
         }
@@ -82,6 +91,41 @@ impl ModuleFiles {
         }
         let new = self.download(&package)?;
         self.put(&new, &package.sha256, accepted)
+    }
+
+    /// Installs the module that Google offers now, when it is another one than the box has;
+    /// returns what happened, or `None` when the box has no module. A new one that does not
+    /// start or play is not installed.
+    pub(crate) fn update(&self) -> Result<Option<String>, CoreError> {
+        if !self.module.exists() {
+            return Ok(None);
+        }
+        let package = latest()?;
+        let installed = read_hash_file(&self.hash()).map_err(CoreError::service)?;
+        if installed.as_ref() == Some(&package.sha256) {
+            return Ok(Some("up to date".to_owned()));
+        }
+        let licence = licence_of(&package)?;
+        if fs::read_to_string(self.licence()).ok().as_ref() != Some(&licence) {
+            fs::write(self.new_licence(), licence).map_err(CoreError::service)?;
+            return Err(CoreError::message(
+                "Google changed its licence; the next Widevine channel asks to accept it",
+            ));
+        }
+        let new = self.download(&package)?;
+        // When the one in use does not play it either, the fault is the test film's.
+        if !plays(&new) && plays(&self.module) {
+            fs::remove_file(&new).map_err(CoreError::service)?;
+            return Err(CoreError::message(&format!(
+                "{} does not play the test film, the current one stays",
+                package.version
+            )));
+        }
+        self.put(&new, &package.sha256, &licence)?;
+        Ok(Some(format!(
+            "{} installed; the old copy is kept as .previous",
+            package.version
+        )))
     }
 
     /// Downloads `package` and returns its module, which has shown that it starts.
@@ -135,6 +179,16 @@ fn starts(module: &Path) -> Result<(), CoreError> {
     let arguments = ["--widevine", &module.to_string_lossy()];
     run_with_timeout(&program, &arguments, START_TIME).map_err(CoreError::service)?;
     Ok(())
+}
+
+/// Whether a helper with the module at `module` gets the keys of the test film.
+fn plays(module: &Path) -> bool {
+    let Ok(program) = std::env::current_exe() else {
+        return false;
+    };
+    Client::start(Command::new(program).arg("--widevine").arg(module))
+        .and_then(|mut client| client.play(TEST_FILM, TEST_LICENCE, PLAY_TIME))
+        .is_ok()
 }
 
 #[cfg(test)]
