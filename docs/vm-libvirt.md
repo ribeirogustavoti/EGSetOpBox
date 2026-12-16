@@ -52,7 +52,7 @@ The image already answers it (Chat Master D-273): **2) Time settings** shows Eur
   ```
 
   This works from the laptop and from fedora-devel; both keys are in the image.
-- **Logs:** `ssh admin@"$ip" journalctl -b -u egsob`
+- **Logs:** `ssh admin@"$ip" journalctl -b -t egsob`
 
 ## 6. Replace the image after a rebuild
 
@@ -99,4 +99,4 @@ An existing VM keeps its old settings: remove it (step 7) and create it again wi
 
 ## If the graphical console stays black
 
-On a host with two GPUs, see the section above first. Otherwise, collect `journalctl -b -u egsob` over SSH, together with the output of `virsh -c qemu:///system dumpxml egsob | grep -A3 '<video'`.
+On a host with two GPUs, see the section above first. Otherwise, collect `journalctl -b -t egsob` over SSH, together with the output of `virsh -c qemu:///system dumpxml egsob | grep -A3 '<video'`.
