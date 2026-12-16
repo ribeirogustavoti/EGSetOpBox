@@ -167,6 +167,6 @@ pub fn choose(found: &[Representation]) -> Result<[&Representation; 2], Widevine
     Ok([video, audio])
 }
 
-fn error(message: &str) -> WidevineError {
+pub(super) fn error(message: &str) -> WidevineError {
     WidevineError::Manifest(message.to_owned())
 }
