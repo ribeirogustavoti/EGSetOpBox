@@ -138,10 +138,10 @@ check_tools() {
 	local timer
 	timer="$(vm_ssh systemctl is-active egsob-tools-update.timer 2>&1 || true)"
 	echo "egsob-tools-update.timer: ${timer}"
-	# The image ships five add-ons: three news channels, RTBF Auvio and a test one.
-	check_journal addons "egsob: add-ons ready (5)"
-	# Their seven channels and the four test items (D-305, D-313).
-	check_journal channels "egsob: channels ready (11)"
+	# The image ships four add-ons: three news channels and RTBF Auvio (D-291, D-304).
+	check_journal addons "egsob: add-ons ready (4)"
+	# Their six channels and the four test items (D-305, D-313).
+	check_journal channels "egsob: channels ready (10)"
 	# The guide feed is downloaded and stored at start (D-311, D-313).
 	check_journal guide "egsob: guide ready ("
 	# The image adds the test Stremio add-on, whose catalog becomes a row of Home (D-337,
