@@ -33,6 +33,7 @@ mod home_rows;
 mod home_screen;
 mod keyboard;
 mod keys;
+mod licence;
 mod list;
 mod list_screen;
 mod pointer;
@@ -75,6 +76,8 @@ struct State {
     pointer: Pointer,
     /// The movie or episode of a stream played on its own (D-335).
     watching: Option<Watching>,
+    /// Google's licence, asked before a protected channel plays (D-356).
+    licence: Option<licence::Licence>,
     loader: Loader,
     osd: Osd,
     frames: FrameLog,
@@ -135,6 +138,7 @@ pub fn start(
         shown_top: None,
         pointer: Pointer::default(),
         watching: None,
+        licence: None,
         loader: Loader::default(),
         osd: Osd::default(),
         frames: FrameLog::default(),
@@ -165,7 +169,7 @@ fn on_remote(state: &mut State, playback: Playback, event: RemoteEvent) {
 fn on_key(state: &mut State, playback: Playback, action: Option<Action>) {
     let now = Instant::now();
     let screen = state.autoplay.screen(now);
-    let Some(action) = action else {
+    let Some(action) = action.and_then(|action| licence::act(&mut state.licence, action)) else {
         return;
     };
     if screen == Screen::List && state.settings.is_open() {
@@ -229,14 +233,16 @@ fn step(state: &mut State, playback: Playback, window: &Placeholder) {
     }
     autoplay.tick(now);
     if let Some(source) = autoplay.take_load()
-        && let Err(reason) = state.loader.start(autoplay.title(), source, playback)
+        && let Some(source) = licence::ask_first(state, playback, source)
+        && let Err(reason) = (state.loader).start(state.autoplay.title(), source, playback)
     {
-        autoplay.report(Report::Failed(reason), now);
+        state.autoplay.report(Report::Failed(reason), now);
     }
+    licence::tick(state, playback, now);
     if let Err(reason) = state.loader.poll(playback) {
-        autoplay.report(Report::Failed(reason), now);
+        state.autoplay.report(Report::Failed(reason), now);
     }
-    let screen = autoplay.screen(now);
+    let screen = state.autoplay.screen(now);
     if let Some(number) = state.digits.take_due(now) {
         list_screen::go_to(state, number, screen == Screen::List, now);
     }
@@ -245,6 +251,7 @@ fn step(state: &mut State, playback: Playback, window: &Placeholder) {
         state.osd.hide();
     }
     show(window, &screen);
+    licence::show(window, state);
     home_screen::show(window, state, &screen);
     list_screen::show_list(window, state, &screen);
     if state.settings.poll_stremio() {
@@ -262,6 +269,7 @@ fn refresh(window: &Weak<Placeholder>, state: &mut State) {
     if let Some(window) = window.upgrade() {
         let screen = state.autoplay.screen(Instant::now());
         show(&window, &screen);
+        licence::show(&window, state);
         home_screen::show(&window, state, &screen);
         list_screen::show_list(&window, state, &screen);
         state.settings.show(&window, screen == Screen::List);

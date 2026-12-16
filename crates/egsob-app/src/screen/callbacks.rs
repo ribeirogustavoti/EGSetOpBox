@@ -10,8 +10,8 @@ use std::time::Instant;
 use egsob_core::{Action, Playback, Remote};
 use slint::ComponentHandle;
 
-use super::{State, home_screen, keys, list_screen, on_key, on_remote, refresh};
-use crate::ui::Placeholder;
+use super::{State, home_screen, keys, licence, list_screen, on_key, on_remote, refresh};
+use crate::ui::{LicenceButtons, Placeholder};
 
 /// Connects the window's callbacks to `state`, `playback` and the TV `remote`.
 pub(super) fn connect(
@@ -55,6 +55,22 @@ pub(super) fn connect(
     });
     on_settings_hover(window, state);
     on_entry_input(window, state);
+    let button_state = Rc::clone(state);
+    let button_window = window.as_weak();
+    let buttons = window.global::<LicenceButtons>();
+    buttons.on_hovered(move |index| {
+        let state = &mut button_state.borrow_mut();
+        licence::hover(&mut state.licence, index);
+        refresh(&button_window, state);
+    });
+    let pick_state = Rc::clone(state);
+    let pick_window = window.as_weak();
+    buttons.on_picked(move |index| {
+        let state = &mut pick_state.borrow_mut();
+        licence::hover(&mut state.licence, index);
+        on_key(state, playback, Some(Action::Ok));
+        refresh(&pick_window, state);
+    });
 }
 
 /// The mouse over a category or a row of the settings screen focuses it (D-251, D-269).
