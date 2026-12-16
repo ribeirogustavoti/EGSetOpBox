@@ -1,0 +1,38 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# First-party add-on: RTBF's live channels on Auvio, with the viewer's own Auvio account and
+# Google's Widevine module.
+
+[addon]
+id = "rtbf.auvio"
+name = "RTBF Auvio"
+version = "1.0.0"
+api = 2
+description = "La Une, Tipik and La Trois live, with an RTBF Auvio account"
+languages = ["fr"]
+
+[[channel]]
+name = "La Une"
+resolve = "la_une"
+number = 4
+group = "Belgique"
+epg_id = "LaUne.be@SD"
+
+[[channel]]
+name = "Tipik"
+resolve = "tipik"
+number = 5
+group = "Belgique"
+epg_id = "Tipik.be@SD"
+
+[[channel]]
+name = "La Trois"
+resolve = "la_trois"
+number = 6
+group = "Belgique"
+epg_id = "LaTrois.be@SD"
+
+[script]
+entry = "main.rhai"
+net_allow = ["accounts.eu1.gigya.com", "exposure.api.redbee.live"]
+account = "auvio"
+widevine = true
