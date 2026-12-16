@@ -15,6 +15,10 @@ use crate::error::CoreError;
 use crate::live::Stream;
 use crate::log;
 
+mod module;
+
+pub use module::{fetch_widevine_licence, install_widevine, widevine_needs_licence};
+
 /// Google's module on the box (D-354).
 const MODULE_PATH: &str = "/var/lib/egsob/widevine/libwidevinecdm.so";
 
