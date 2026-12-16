@@ -24,6 +24,13 @@ pub enum AddonError {
     /// The add-on's script failed: it does not compile, broke a limit, raised an error or
     /// returned something that is not a stream.
     Script(String),
+    /// The script says why there is no stream, in words for the viewer (API 2).
+    Told {
+        /// The words.
+        reason: String,
+        /// Whether the service refused the account's user name or password.
+        refused: bool,
+    },
     /// A file or folder could not be read.
     Io {
         /// The file or folder.
@@ -37,7 +44,9 @@ impl fmt::Display for AddonError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Toml(source) => write!(f, "manifest.toml: {}", source.message()),
-            Self::Invalid(reason) | Self::Script(reason) => write!(f, "{reason}"),
+            Self::Invalid(reason) | Self::Script(reason) | Self::Told { reason, .. } => {
+                write!(f, "{reason}")
+            }
             Self::Io { path, source } => write!(f, "cannot read {}: {source}", path.display()),
         }
     }
@@ -48,7 +57,7 @@ impl Error for AddonError {
         match self {
             Self::Toml(source) => Some(source),
             Self::Io { source, .. } => Some(source),
-            Self::Invalid(_) | Self::Script(_) => None,
+            Self::Invalid(_) | Self::Script(_) | Self::Told { .. } => None,
         }
     }
 }
