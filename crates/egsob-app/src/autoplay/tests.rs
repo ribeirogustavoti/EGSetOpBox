@@ -23,20 +23,30 @@ fn url(path: &str) -> TestSource {
 
 /// Auto-play with OK pressed on the first item.
 fn playing(now: Instant) -> AutoPlay {
-    let mut autoplay = AutoPlay::new(items(), now).unwrap();
+    let mut autoplay = AutoPlay::new(items(), now);
     autoplay.play(0);
     autoplay
 }
 
 #[test]
-fn an_empty_list_has_no_auto_play() {
-    assert!(AutoPlay::new(Vec::new(), Instant::now()).is_none());
+fn an_empty_list_shows_and_plays_nothing() {
+    let start = Instant::now();
+    let mut autoplay = AutoPlay::new(Vec::new(), start);
+    autoplay.play(0);
+    autoplay.next();
+    autoplay.previous();
+    assert_eq!(autoplay.take_load(), None);
+    assert_eq!((autoplay.index(), autoplay.title()), (0, ""));
+    assert_eq!(autoplay.screen(start + SPLASH_TIME), Screen::List);
+    autoplay.replace_after(0, items());
+    autoplay.play(1);
+    assert_eq!(autoplay.title(), "Title b");
 }
 
 #[test]
 fn starts_on_the_splash_for_three_seconds_then_the_list() {
     let start = Instant::now();
-    let mut autoplay = AutoPlay::new(items(), start).unwrap();
+    let mut autoplay = AutoPlay::new(items(), start);
     assert_eq!(autoplay.take_load(), None);
     assert_eq!(
         autoplay.screen(start + Duration::from_secs(2)),
@@ -48,7 +58,7 @@ fn starts_on_the_splash_for_three_seconds_then_the_list() {
 #[test]
 fn ok_loads_the_picked_item_once_with_the_splash_until_started() {
     let start = Instant::now();
-    let mut autoplay = AutoPlay::new(items(), start).unwrap();
+    let mut autoplay = AutoPlay::new(items(), start);
     autoplay.play(1);
     assert_eq!(autoplay.take_load(), Some(url("/srv/b.mp4")));
     assert_eq!(autoplay.take_load(), None);
@@ -60,7 +70,7 @@ fn ok_loads_the_picked_item_once_with_the_splash_until_started() {
 #[test]
 fn back_returns_to_the_list_and_stops_the_player_once() {
     let start = Instant::now();
-    let mut autoplay = AutoPlay::new(items(), start).unwrap();
+    let mut autoplay = AutoPlay::new(items(), start);
     autoplay.play(2);
     autoplay.take_load();
     autoplay.report(Report::Started, start);
@@ -75,7 +85,7 @@ fn back_returns_to_the_list_and_stops_the_player_once() {
 #[test]
 fn on_the_list_reports_and_channel_keys_do_nothing() {
     let start = Instant::now();
-    let mut autoplay = AutoPlay::new(items(), start).unwrap();
+    let mut autoplay = AutoPlay::new(items(), start);
     autoplay.report(Report::Ended, start);
     autoplay.report(Report::Failed("late".to_owned()), start);
     autoplay.next();
@@ -188,7 +198,7 @@ fn a_playing_item_has_no_time_limit() {
 
 #[test]
 fn the_items_after_the_kept_ones_can_be_replaced() {
-    let mut autoplay = AutoPlay::new(items(), Instant::now()).unwrap();
+    let mut autoplay = AutoPlay::new(items(), Instant::now());
     autoplay.play(2);
     let new = TestItem {
         title: "Title d".to_owned(),
@@ -204,7 +214,7 @@ fn the_items_after_the_kept_ones_can_be_replaced() {
     assert_eq!(autoplay.titles().collect::<Vec<_>>(), ["Title a"]);
     assert_eq!(autoplay.index(), 0);
     autoplay.replace_after(0, Vec::new());
-    assert_eq!(autoplay.titles().collect::<Vec<_>>(), ["Title a"]);
+    assert_eq!(autoplay.titles().count(), 0);
 }
 
 #[test]
