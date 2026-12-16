@@ -78,6 +78,19 @@ impl SecretKey {
     }
 }
 
+/// 32 random hexadecimal digits, for an id.
+///
+/// # Errors
+///
+/// [`DataError::Crypto`] when the operating system gives no random bytes.
+pub fn random_id() -> Result<String, DataError> {
+    let mut bytes = [0_u8; 16];
+    getrandom::fill(&mut bytes).map_err(|_| DataError::Crypto {
+        action: "make an id".to_owned(),
+    })?;
+    Ok(format!("{:032x}", u128::from_be_bytes(bytes)))
+}
+
 fn io_error(action: &str, path: &Path, source: io::Error) -> DataError {
     DataError::Io {
         action: action.to_owned(),

@@ -6,7 +6,7 @@ use std::io;
 use std::os::unix::fs::PermissionsExt;
 use std::path::PathBuf;
 
-use egsob_data::{DataError, KEY_LEN, KeyOrigin, SecretKey};
+use egsob_data::{DataError, KEY_LEN, KeyOrigin, SecretKey, random_id};
 
 fn temp_dir(name: &str) -> io::Result<PathBuf> {
     let dir = std::env::temp_dir().join(format!("egsob-key-{name}-{}", std::process::id()));
@@ -58,4 +58,12 @@ fn a_key_in_a_missing_directory_is_an_io_error() {
         Err(DataError::Io { .. })
     ));
     fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn an_id_is_32_hexadecimal_digits_and_each_one_differs() {
+    let (first, second) = (random_id().unwrap(), random_id().unwrap());
+    assert_eq!(first.len(), 32);
+    assert!(first.bytes().all(|byte| byte.is_ascii_hexdigit()));
+    assert_ne!(first, second);
 }
