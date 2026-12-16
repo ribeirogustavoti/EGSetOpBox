@@ -9,8 +9,9 @@ import { SettingsScreen, SettingsRow } from "settings.slint";
 import { TextEntry, EntryKey } from "entry.slint";
 import { GuideGrid, GuideBlock } from "guide.slint";
 import { Home, HomeView, HomeRow, HomePoster, DetailsView } from "home.slint";
+import { Licence, LicenceView, LicenceButtons } from "licence.slint";
 
-export { SettingsRow, EntryKey, GuideBlock, HomeView, HomeRow, HomePoster, DetailsView }
+export { SettingsRow, EntryKey, GuideBlock, HomeView, HomeRow, HomePoster, DetailsView, LicenceView, LicenceButtons }
 
 // What a key asks for (Chat Master D-190, D-248, D-308, D-311); `other` is any other key.
 export enum KeyAction { up, down, left, right, ok, back, play-pause, channel-up, channel-down, favourite, guide, other }
@@ -55,6 +56,8 @@ export component Placeholder inherits Window {
     in property <string> guide-info-text;
     // Home (D-327), shown when `home.visible`; the error and the video win over it.
     in property <HomeView> home;
+    // Google's licence for the Widevine module (D-356), shown when `licence.visible`.
+    in property <LicenceView> licence;
     // `IP <address>` or `no network`, shown on the list (D-258).
     in property <string> address;
     // true: the settings screen (D-269) instead of the list; the error and the video win.
@@ -90,7 +93,7 @@ export component Placeholder inherits Window {
     callback typed(string);
 
     property <bool> error-visible: root.error-title != "";
-    property <bool> splash-visible: !root.error-visible && !root.video-visible && !root.list-visible && !root.settings-visible && !root.entry-visible && !root.home.visible;
+    property <bool> splash-visible: !root.error-visible && !root.video-visible && !root.list-visible && !root.settings-visible && !root.entry-visible && !root.home.visible && !root.licence.visible;
     property <bool> test-list-visible: !root.error-visible && !root.video-visible && root.list-visible;
     property <bool> settings-screen-visible: !root.error-visible && !root.video-visible && root.settings-visible && !root.entry-visible;
     property <bool> entry-screen-visible: !root.error-visible && !root.video-visible && root.entry-visible;
@@ -165,6 +168,13 @@ export component Placeholder inherits Window {
         clock: root.clock;
         build-line: root.build-line;
         address: root.address;
+    }
+
+    if !root.error-visible && !root.video-visible && root.licence.visible: Licence {
+        width: parent.width;
+        height: parent.height;
+        view: root.licence;
+        clock: root.clock;
     }
 
     if root.test-list-visible: TestList {

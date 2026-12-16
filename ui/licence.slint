@@ -1,0 +1,116 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Google's licence text for the Widevine module, with `I accept` and `Cancel`, shown before
+// the first protected channel plays (Chat Master D-350, D-356).
+
+export struct LicenceView {
+    visible: bool,
+    // The channel that asks for it.
+    channel: string,
+    // Google's text, as it is.
+    text: string,
+    // 0: `I accept`, 1: `Cancel`.
+    focus: int,
+    // true: accepted, and the module is on its way; there are no buttons.
+    installing: bool,
+}
+
+// The mouse on the buttons (D-251), by index as in `focus`.
+export global LicenceButtons {
+    callback hovered(int);
+    callback picked(int);
+}
+
+export component Licence inherits Rectangle {
+    in property <LicenceView> view;
+    in property <string> clock;
+
+    background: #101010;
+
+    Text {
+        x: 80px;
+        y: 60px;
+        text: "Google Widevine";
+        color: #ffffff;
+        font-size: 72px;
+    }
+
+    Text {
+        x: 0;
+        y: 60px;
+        width: parent.width - 80px;
+        horizontal-alignment: right;
+        text: root.clock;
+        color: #ffffff;
+        font-size: 72px;
+    }
+
+    Text {
+        x: 80px;
+        y: 200px;
+        width: parent.width - 160px;
+        wrap: word-wrap;
+        text: "“" + root.view.channel + "” is protected. Playing it needs Google's Widevine module, which this box downloads from Google only after you accept Google's terms:";
+        color: #9a9a9a;
+        font-size: 40px;
+    }
+
+    Rectangle {
+        x: 80px;
+        y: 340px;
+        width: parent.width - 160px;
+        height: 480px;
+        border-radius: 12px;
+        background: #2a2a2a;
+        clip: true;
+
+        Text {
+            x: 40px;
+            y: 30px;
+            width: parent.width - 80px;
+            wrap: word-wrap;
+            text: root.view.text;
+            color: #ffffff;
+            font-size: 36px;
+        }
+    }
+
+    if root.view.installing: Text {
+        x: 0;
+        y: 890px;
+        width: parent.width;
+        horizontal-alignment: center;
+        text: "Downloading the module from Google…";
+        color: #ffffff;
+        font-size: 48px;
+    }
+
+    for label[index] in root.view.installing ? [] : ["I accept", "Cancel"]: Rectangle {
+        x: parent.width / 2 + (index == 0 ? -420px : 20px);
+        y: 870px;
+        width: 400px;
+        height: 100px;
+        border-radius: 12px;
+        background: index == root.view.focus ? #2a6ad8 : #2a2a2a;
+
+        Text {
+            width: parent.width;
+            height: parent.height;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+            text: label;
+            color: #ffffff;
+            font-size: 48px;
+        }
+
+        TouchArea {
+            changed has-hover => {
+                if self.has-hover {
+                    LicenceButtons.hovered(index);
+                }
+            }
+            clicked => {
+                LicenceButtons.picked(index);
+            }
+        }
+    }
+}
