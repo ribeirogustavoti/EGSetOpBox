@@ -72,6 +72,8 @@ net_allow = ["example.org"]
         Some(Script {
             entry: "main.rhai".to_owned(),
             net_allow: vec!["example.org".to_owned()],
+            account: None,
+            widevine: false,
         })
     );
 }
@@ -107,8 +109,8 @@ fn the_id_version_and_api_are_checked() {
     assert!(invalid_reason(&bad_id).starts_with("id \"Bad_Id\""));
     let bad_version = format!("{}{channel}", HEADER.replace("1.2.0", "1.2"));
     assert!(invalid_reason(&bad_version).starts_with("version \"1.2\""));
-    let bad_api = format!("{}{channel}", HEADER.replace("api = 1", "api = 2"));
-    assert!(invalid_reason(&bad_api).starts_with("api 2 is not supported"));
+    let bad_api = format!("{}{channel}", HEADER.replace("api = 1", "api = 3"));
+    assert!(invalid_reason(&bad_api).starts_with("api 3 is not supported"));
 }
 
 #[test]
@@ -139,4 +141,19 @@ fn a_licence_server_goes_with_a_url() {
         invalid_reason(&youtube),
         "channel \"A\": licence goes only with url"
     );
+}
+
+#[test]
+fn an_account_needs_api_2_and_protected_streams_an_account() {
+    let script = "[[channel]]\nname = \"A\"\nresolve = \"a\"\n[script]\nentry = \"m.rhai\"\n";
+    let account = manifest(&format!("{script}account = \"auvio\"\nwidevine = true\n"));
+    assert_eq!(invalid_reason(&account), "[script] account needs api 2");
+    let read = parse_manifest(&account.replace("api = 1", "api = 2")).unwrap();
+    let read = read.script.unwrap();
+    assert_eq!(
+        (read.account.as_deref(), read.widevine),
+        (Some("auvio"), true)
+    );
+    let alone = manifest(&format!("{script}widevine = true\n"));
+    assert_eq!(invalid_reason(&alone), "[script] widevine needs an account");
 }

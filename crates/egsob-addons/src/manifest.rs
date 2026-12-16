@@ -5,8 +5,8 @@ use serde::Deserialize;
 
 use crate::AddonError;
 
-/// The add-on API version this egsob runs.
-pub const API: u32 = 1;
+/// The newest add-on API version this egsob runs; it runs the ones before too.
+pub const API: u32 = 2;
 
 /// A checked manifest.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -29,7 +29,7 @@ pub struct AddonInfo {
     pub name: String,
     /// Semantic version, e.g. `1.0.0`.
     pub version: String,
-    /// The add-on API it is written for; must be [`API`].
+    /// The add-on API it is written for, 1 to [`API`].
     pub api: u32,
     /// What it gives, for people.
     pub description: Option<String>,
@@ -75,6 +75,11 @@ pub struct Script {
     /// Host names the script may reach over HTTPS.
     #[serde(default)]
     pub net_allow: Vec<String>,
+    /// The account whose user name and password the script may read (API 2), e.g. `auvio`.
+    pub account: Option<String>,
+    /// Whether its streams are protected by Widevine; only with an `account`.
+    #[serde(default)]
+    pub widevine: bool,
 }
 
 /// The file as written. Tables of the capability kinds of later milestones are accepted
@@ -121,6 +126,9 @@ struct ChannelTable {
 pub fn parse_manifest(text: &str) -> Result<Manifest, AddonError> {
     let file: ManifestFile = toml::from_str(text).map_err(AddonError::Toml)?;
     check_addon(&file.addon)?;
+    if let Some(script) = &file.script {
+        check_script(script, file.addon.api)?;
+    }
     if file.channel.is_empty() {
         return Err(invalid("there is no [[channel]]".to_owned()));
     }
@@ -155,11 +163,22 @@ fn check_addon(addon: &AddonInfo) -> Result<(), AddonError> {
             addon.version
         )));
     }
-    if addon.api != API {
+    if !(1..=API).contains(&addon.api) {
         return Err(invalid(format!(
-            "api {} is not supported; this egsob runs api {API}",
+            "api {} is not supported; this egsob runs api 1 to {API}",
             addon.api
         )));
+    }
+    Ok(())
+}
+
+/// Checks that an add-on of API `api` may have what `script` asks for.
+fn check_script(script: &Script, api: u32) -> Result<(), AddonError> {
+    if script.account.is_some() && api < 2 {
+        return Err(invalid("[script] account needs api 2".to_owned()));
+    }
+    if script.widevine && script.account.is_none() {
+        return Err(invalid("[script] widevine needs an account".to_owned()));
     }
     Ok(())
 }
