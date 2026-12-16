@@ -138,6 +138,8 @@ fn the_shipped_addons_give_their_numbered_channels() {
         licence: "https://cwip-shaka-proxy.appspot.com/no_auth".to_owned(),
     };
     assert_eq!(channels[5].source, TestSource::Widevine(widevine));
+    assert!(channels[5].source.uses_widevine());
+    assert!(!channels[4].source.uses_widevine());
 }
 
 #[test]

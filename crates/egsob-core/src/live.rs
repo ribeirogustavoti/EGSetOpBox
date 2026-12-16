@@ -41,6 +41,8 @@ pub struct AddonScript {
     pub(crate) call: ScriptCall,
     /// The account that the script may read.
     pub(crate) account: Option<String>,
+    /// Whether its streams are protected by Widevine.
+    pub(crate) widevine: bool,
 }
 
 /// A live channel being resolved on its own thread. Dropping it abandons the result.

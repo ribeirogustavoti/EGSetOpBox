@@ -29,6 +29,18 @@ pub enum TestSource {
     Video(String),
 }
 
+impl TestSource {
+    /// Whether the source plays through Google's Widevine module.
+    #[must_use]
+    pub fn uses_widevine(&self) -> bool {
+        match self {
+            Self::Widevine(_) => true,
+            Self::Script(script) => script.widevine,
+            _ => false,
+        }
+    }
+}
+
 /// One entry of the test list.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TestItem {
