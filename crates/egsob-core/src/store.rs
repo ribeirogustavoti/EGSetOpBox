@@ -203,14 +203,10 @@ impl Store {
     ///
     /// # Errors
     ///
-    /// When `channel` is a test item, which cannot be a favourite (D-306), or when the
-    /// database cannot be written.
+    /// When the database cannot be written.
     pub fn set_favourite(&self, channel: &Channel, favourite: bool) -> Result<(), CoreError> {
-        let Some(addon) = &channel.addon else {
-            return Err(CoreError::message("a test item cannot be a favourite"));
-        };
         Channels::new(&self.database)
-            .set_favourite(addon, &channel.name, favourite)
+            .set_favourite(&channel.addon, &channel.name, favourite)
             .map_err(CoreError::service)
     }
 
@@ -221,8 +217,8 @@ impl Store {
             .map_err(CoreError::service)
     }
 
-    /// The programmes of `channel` that overlap `from`…`to` (Unix seconds), by start time;
-    /// none for a test item (D-311).
+    /// The programmes of `channel` that overlap `from`…`to` (Unix seconds), by start time
+    /// (D-311).
     ///
     /// # Errors
     ///
@@ -233,11 +229,8 @@ impl Store {
         from: i64,
         to: i64,
     ) -> Result<Vec<Programme>, CoreError> {
-        let Some(addon) = &channel.addon else {
-            return Ok(Vec::new());
-        };
         let stored = Guide::new(&self.database)
-            .between(addon, &channel.name, from, to)
+            .between(&channel.addon, &channel.name, from, to)
             .map_err(CoreError::service)?;
         Ok((stored.into_iter())
             .map(|programme| Programme {

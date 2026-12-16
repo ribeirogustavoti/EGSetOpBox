@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! The channel list (Chat Master D-305, D-306): the enabled add-ons' channels with their
-//! numbers, groups and favourites, then the test items in group `Test`, numbered from 901,
-//! sorted by number.
+//! numbers, groups and favourites, sorted by number.
 
 use std::collections::BTreeSet;
 
@@ -10,13 +9,7 @@ use egsob_data::ChannelEntry;
 use crate::addons::{AddonChannel, LoadedAddons};
 use crate::log;
 use crate::store::Store;
-use crate::test_media::{TestItem, TestSource};
-
-/// The group of the test items.
-pub const TEST_GROUP: &str = "Test";
-
-/// The first number of the test items.
-const FIRST_TEST_NUMBER: u32 = 901;
+use crate::test_media::TestSource;
 
 /// One channel on the list.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -29,25 +22,20 @@ pub struct Channel {
     pub group: String,
     /// Whether the viewer marked it as a favourite (D-308).
     pub favourite: bool,
-    /// The add-on it comes from; `None` for a test item.
-    pub addon: Option<String>,
+    /// The add-on it comes from.
+    pub addon: String,
     /// What the player plays.
     pub source: TestSource,
 }
 
-/// The channels of the enabled add-ons in `addons` and the test items `tests`, sorted by
-/// number, and writes `channels ready (<count>)`. A channel keeps the number of its
+/// The channels of the enabled add-ons in `addons`, sorted by number, and writes `channels ready (<count>)`. A channel keeps the number of its
 /// manifest when it is free; one without a number, or whose number is taken, gets the next
 /// number after the highest (a taken one writes `warning: channel "<name>": number <n> is
-/// taken, now <m>`); the test items get the free numbers from 901. With `store`, its
+/// taken, now <m>`). With `store`, its
 /// channels table follows every add-on's channels (a disabled add-on's without a number)
 /// and gives the favourites; without it nothing is a favourite.
 #[must_use]
-pub fn channel_list(
-    tests: Vec<TestItem>,
-    addons: &LoadedAddons,
-    store: Option<&Store>,
-) -> Vec<Channel> {
+pub fn channel_list(addons: &LoadedAddons, store: Option<&Store>) -> Vec<Channel> {
     let mut taken = BTreeSet::new();
     let mut numbered = Vec::new();
     let mut waiting = Vec::new();
@@ -74,17 +62,6 @@ pub fn channel_list(
     let mut channels: Vec<Channel> = (numbered.into_iter())
         .map(|(number, channel)| listed(number, channel, store))
         .collect();
-    let mut next = FIRST_TEST_NUMBER;
-    for item in tests {
-        channels.push(Channel {
-            number: free(&mut taken, &mut next),
-            name: item.title,
-            group: TEST_GROUP.to_owned(),
-            favourite: false,
-            addon: None,
-            source: item.source,
-        });
-    }
     channels.sort_by_key(|channel| channel.number);
     log::info(&format!("channels ready ({})", channels.len()));
     channels
@@ -104,7 +81,7 @@ fn listed(number: u32, channel: AddonChannel, store: Option<&Store>) -> Channel 
         name: channel.item.title,
         group: channel.group,
         favourite,
-        addon: Some(channel.addon),
+        addon: channel.addon,
         source: channel.item.source,
     }
 }

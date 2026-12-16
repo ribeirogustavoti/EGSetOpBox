@@ -121,7 +121,7 @@ impl SettingsScreen {
 
     /// The channel list of the enabled add-ons, with the favourites (D-305).
     pub fn channels(&self) -> Vec<Channel> {
-        channel_list(Vec::new(), &self.addons, self.store.as_ref().ok())
+        channel_list(&self.addons, self.store.as_ref().ok())
     }
 
     /// The mouse is over key `index` of the text-entry screen (D-251).
