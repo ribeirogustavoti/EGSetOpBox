@@ -8,9 +8,10 @@ use std::sync::mpsc::{self, Receiver, TryRecvError};
 use std::thread;
 use std::time::Duration;
 
-use egsob_addons::{ScriptCall, ScriptStream, run_resolve};
+use egsob_addons::{ScriptCall, ScriptStream};
 use egsob_resolver::{Manifest, Tool, ToolPaths, has_drm, resolve_live, resolve_video};
 
+use crate::account;
 use crate::error::CoreError;
 use crate::log;
 use crate::tools::STATE_DIR;
@@ -38,6 +39,8 @@ pub struct Stream {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AddonScript {
     pub(crate) call: ScriptCall,
+    /// The account that the script may read.
+    pub(crate) account: Option<String>,
 }
 
 /// A live channel being resolved on its own thread. Dropping it abandons the result.
@@ -87,12 +90,17 @@ impl LiveResolve {
     /// yt-dlp as for [`LiveResolve::start`]. Errors read `add-on <id>: <reason>`.
     #[must_use]
     pub fn start_script(script: &AddonScript) -> Self {
+        Self::start_script_in(Path::new(STATE_DIR), script)
+    }
+
+    /// Like [`LiveResolve::start_script`], with the tools and the accounts in `state_dir`.
+    #[must_use]
+    pub fn start_script_in(state_dir: &Path, script: &AddonScript) -> Self {
         let (sender, receiver) = mpsc::channel();
-        let paths = ToolPaths::new(STATE_DIR);
-        let call = script.call.clone();
+        let (state_dir, script) = (state_dir.to_owned(), script.clone());
         thread::spawn(move || {
             // The receiver is gone when the resolve was abandoned; the result is not needed.
-            sender.send(resolve_script(&paths, &call)).ok();
+            sender.send(resolve_script(&state_dir, &script)).ok();
         });
         Self { receiver }
     }
@@ -177,16 +185,21 @@ fn resolve(paths: &ToolPaths, page: &Page) -> Result<Stream, CoreError> {
     })
 }
 
-/// Runs the script of `call`; a URL plays as it is, a video channel goes through yt-dlp.
-fn resolve_script(paths: &ToolPaths, call: &ScriptCall) -> Result<Stream, CoreError> {
-    let stream = run_resolve(call)
-        .map_err(|error| CoreError::message(&format!("add-on {}: {error}", call.id)))?;
-    match stream {
-        ScriptStream::Url(video) => {
+/// Runs `script`; a URL plays as it is, a video channel goes through yt-dlp and a protected
+/// stream through the Widevine helper.
+fn resolve_script(state_dir: &Path, script: &AddonScript) -> Result<Stream, CoreError> {
+    match account::run(state_dir, script)? {
+        (ScriptStream::Url(manifest), Some(licence)) => {
+            let stream = WidevineStream { manifest, licence };
+            widevine::open(widevine::module_path(), &stream)
+        }
+        (ScriptStream::Url(video), None) => {
             check_drm(&video)?;
             Ok(Stream { video, audio: None })
         }
-        ScriptStream::YouTube(handle) => resolve(paths, &Page::Live(handle)),
+        (ScriptStream::YouTube(handle), _) => {
+            resolve(&ToolPaths::new(state_dir), &Page::Live(handle))
+        }
     }
 }
 

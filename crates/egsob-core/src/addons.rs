@@ -154,6 +154,7 @@ fn items(dir: &Path, manifest: &Manifest) -> Vec<AddonChannel> {
                     net_allow: script.net_allow.clone(),
                     function: function.clone(),
                 },
+                account: script.account.clone(),
             }),
             // The manifest check makes a `resolve` channel come with a script.
             (ChannelSource::Resolve(_), None) => continue,

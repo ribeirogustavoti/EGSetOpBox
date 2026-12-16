@@ -9,6 +9,7 @@ use egsob_data::{
     SecretKey, Secrets, Settings, StremioAddons,
 };
 
+use crate::account::refusal_of;
 use crate::channels::Channel;
 use crate::error::CoreError;
 use crate::guide::Programme;
@@ -144,13 +145,17 @@ impl Store {
         })
     }
 
-    /// Stores `value` as the secret `name`.
+    /// Stores `value` as the secret `name`; an account typed again may be used again.
     ///
     /// # Errors
     ///
     /// When it cannot be encrypted or written.
     pub fn set_secret(&self, name: &str, value: &str) -> Result<(), CoreError> {
-        self.secrets().set(name, value).map_err(CoreError::service)
+        (self.secrets().set(name, value)).map_err(CoreError::service)?;
+        match refusal_of(name) {
+            Some(refusal) => self.clear_secret(&refusal),
+            None => Ok(()),
+        }
     }
 
     /// Deletes the secret `name`.
