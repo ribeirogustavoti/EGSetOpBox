@@ -120,9 +120,7 @@ pub fn start(
     );
     let settings = SettingsScreen::new(store, logging, addons);
     let channels = settings.channels(&tests);
-    let Some(autoplay) = AutoPlay::new(relist::items(&channels), Instant::now()) else {
-        return timer;
-    };
+    let autoplay = AutoPlay::new(relist::items(&channels), Instant::now());
     let list = ListFocus::new(autoplay.titles().count() + 1);
     let state = Rc::new(RefCell::new(State {
         autoplay,

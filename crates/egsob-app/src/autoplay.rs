@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! Auto-play of the test list (Chat Master D-188, D-250): order, timing and the screen to show;
+//! Auto-play of the channel list (Chat Master D-188, D-250): order, timing and the screen to show;
 //! and one stream played on its own (a Stremio stream from Home, D-345), after which the list
 //! comes back. Pure state with the time passed in, so it is tested without a player or a
 //! clock.
@@ -19,7 +19,7 @@ pub const ERROR_TIME: Duration = Duration::from_secs(10);
 pub enum Screen {
     /// The placeholder: at start and while an item loads.
     Splash,
-    /// The test list (D-250).
+    /// The channel list (D-250).
     List,
     /// The video, with the window transparent.
     Video,
@@ -65,13 +65,11 @@ pub struct AutoPlay {
 }
 
 impl AutoPlay {
-    /// Starts on the splash at `now`, then the list; `None` when `items` is empty.
+    /// Starts on the splash at `now`, then the list, which is empty when every add-on is
+    /// disabled.
     #[must_use]
-    pub fn new(items: Vec<TestItem>, now: Instant) -> Option<Self> {
-        if items.is_empty() {
-            return None;
-        }
-        Some(Self {
+    pub fn new(items: Vec<TestItem>, now: Instant) -> Self {
+        Self {
             items,
             index: 0,
             phase: Phase::Listing,
@@ -79,7 +77,7 @@ impl AutoPlay {
             pending: None,
             stop: false,
             once: None,
-        })
+        }
     }
 
     /// Plays `item` on its own (OK on a stream, D-345): when it ends, or its error has
@@ -93,7 +91,7 @@ impl AutoPlay {
 
     /// Plays item `index` (OK on the list, D-250); the last item when past the end.
     pub fn play(&mut self, index: usize) {
-        self.index = index.min(self.items.len() - 1);
+        self.index = index.min(self.items.len().saturating_sub(1));
         self.load_current();
     }
 
@@ -115,14 +113,11 @@ impl AutoPlay {
 
     /// Keeps the first `kept` items and puts `items` after them (the add-ons' channels after
     /// one is enabled or disabled, D-289); the current item becomes the last one when it is
-    /// gone. Nothing changes when no item would be left.
+    /// gone.
     pub fn replace_after(&mut self, kept: usize, items: Vec<TestItem>) {
-        if kept.min(self.items.len()) + items.len() == 0 {
-            return;
-        }
         self.items.truncate(kept);
         self.items.extend(items);
-        self.index = self.index.min(self.items.len() - 1);
+        self.index = self.index.min(self.items.len().saturating_sub(1));
     }
 
     /// Titles of all items, in order.
@@ -187,8 +182,9 @@ impl AutoPlay {
     /// Title of the current item.
     #[must_use]
     pub fn title(&self) -> &str {
-        let item = self.once.as_ref().unwrap_or(&self.items[self.index]);
-        &item.title
+        (self.once.as_ref())
+            .or_else(|| self.items.get(self.index))
+            .map_or("", |item| item.title.as_str())
     }
 
     /// Skips to the next item (channel up), on any screen but the splash and the list.
@@ -202,7 +198,8 @@ impl AutoPlay {
     /// list; before the first comes the last.
     pub fn previous(&mut self) {
         if self.phase != Phase::Listing && self.once.is_none() {
-            self.index = (self.index + self.items.len() - 1) % self.items.len();
+            let last = self.items.len().saturating_sub(1);
+            self.index = self.index.checked_sub(1).unwrap_or(last);
             self.load_current();
         }
     }
@@ -213,13 +210,20 @@ impl AutoPlay {
             self.back();
             return;
         }
-        self.index = (self.index + 1) % self.items.len();
+        self.index += 1;
+        if self.index >= self.items.len() {
+            self.index = 0;
+        }
         self.load_current();
     }
 
     fn load_current(&mut self) {
+        let Some(item) = self.items.get(self.index) else {
+            self.back();
+            return;
+        };
         self.phase = Phase::Loading;
-        self.pending = Some(self.items[self.index].source.clone());
+        self.pending = Some(item.source.clone());
         self.stop = false;
     }
 }
