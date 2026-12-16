@@ -20,8 +20,6 @@ egsob-epg.workspace = true
 egsob-data.workspace = true
 egsob-widevine.workspace = true
 egsob-api.workspace = true
-serde = { version = "1", features = ["derive"] }
-toml = "0.9"
 tracing = { version = "0.1", default-features = false, features = ["std"] }
 
 [lints]
