@@ -48,7 +48,7 @@ pub(super) fn ask_first(
     source: TestSource,
 ) -> Option<TestSource> {
     state.licence = None;
-    if !matches!(source, TestSource::Widevine(_)) || !widevine_needs_licence() {
+    if !source.uses_widevine() || !widevine_needs_licence() {
         return Some(source);
     }
     state.loader = Loader::default();

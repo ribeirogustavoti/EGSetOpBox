@@ -37,21 +37,21 @@ fn right_or_ok_enters_and_back_goes_up_then_closes() {
 #[test]
 fn the_mouse_focuses_categories_and_rows_on_screen_only() {
     let mut focus = SettingsFocus::default();
-    focus.hover_category(4);
+    focus.hover_category(5);
     focus.hover_row(2);
     assert_eq!((focus.category(), focus.row()), (Category::About, Some(2)));
     focus.hover_row(4);
     assert_eq!(focus.row(), Some(2));
-    focus.hover_category(5);
-    assert_eq!((focus.category_index(), focus.row()), (4, Some(2)));
-    focus.hover_category(3);
+    focus.hover_category(6);
+    assert_eq!((focus.category_index(), focus.row()), (5, Some(2)));
+    focus.hover_category(4);
     assert_eq!((focus.category(), focus.row()), (Category::Logging, None));
 }
 
 #[test]
 fn ok_left_and_right_on_a_row_are_for_the_app() {
     let mut focus = SettingsFocus::default();
-    for _ in 0..3 {
+    for _ in 0..4 {
         focus.act(Action::Down);
     }
     assert_eq!(focus.act(Action::Left), Outcome::Stay);
@@ -74,6 +74,7 @@ fn every_category_but_addons_has_fixed_rows() {
         [
             "API keys",
             "OpenSubtitles account",
+            "RTBF Auvio account",
             "Add-ons",
             "Logging",
             "About"
@@ -88,7 +89,7 @@ fn every_category_but_addons_has_fixed_rows() {
 #[test]
 fn the_addons_category_has_a_row_per_addon_and_none_without_addons() {
     let mut focus = SettingsFocus::new(2);
-    focus.hover_category(2);
+    focus.hover_category(3);
     assert_eq!((focus.category(), focus.rows()), (Category::Addons, 2));
     focus.act(Action::Right);
     focus.act(Action::Down);
@@ -102,7 +103,7 @@ fn the_addons_category_has_a_row_per_addon_and_none_without_addons() {
         }
     );
     let mut empty = SettingsFocus::default();
-    empty.hover_category(2);
+    empty.hover_category(3);
     assert_eq!(empty.act(Action::Ok), Outcome::Stay);
     assert_eq!(empty.row(), None);
     empty.hover_row(0);
@@ -115,7 +116,7 @@ fn the_account_and_key_rows_name_their_secrets() {
         .flat_map(|category| (0..category.labels().len()).map(|row| category.secret(row)))
         .collect();
     assert_eq!(
-        secrets[..7],
+        secrets[..9],
         [
             Some("tmdb.api_key"),
             None,
@@ -123,10 +124,12 @@ fn the_account_and_key_rows_name_their_secrets() {
             None,
             Some("opensubtitles.username"),
             Some("opensubtitles.password"),
+            Some("auvio.username"),
+            Some("auvio.password"),
             None
         ]
     );
-    assert!(secrets[7..].iter().all(Option::is_none));
+    assert!(secrets[9..].iter().all(Option::is_none));
 }
 
 #[test]

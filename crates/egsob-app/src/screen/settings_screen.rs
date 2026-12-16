@@ -17,7 +17,7 @@ mod stremio;
 pub const SETTINGS_TITLE: &str = "Settings";
 
 /// The secret shown without its last characters (D-269).
-const PASSWORD: &str = "opensubtitles.password";
+const PASSWORD: &str = ".password";
 
 /// The settings screen's focus while it is open, the text-entry screen over it, and what
 /// its rows show.
@@ -161,7 +161,7 @@ impl SettingsScreen {
             category.labels().get(row),
             &self.store,
         ) {
-            self.entry = Some(EntryScreen::new(name, title, name == PASSWORD));
+            self.entry = Some(EntryScreen::new(name, title, name.ends_with(PASSWORD)));
         }
     }
 
@@ -332,7 +332,7 @@ impl SettingsScreen {
         };
         match store.secret_status(name) {
             Ok(SecretStatus::NotSet) => "not set".to_owned(),
-            Ok(SecretStatus::Set { .. }) if name == PASSWORD => "set".to_owned(),
+            Ok(SecretStatus::Set { .. }) if name.ends_with(PASSWORD) => "set".to_owned(),
             Ok(SecretStatus::Set { hint }) => format!("set (…{hint})"),
             Err(error) => {
                 log::warn(&format!("secret {name}: {error}"));
