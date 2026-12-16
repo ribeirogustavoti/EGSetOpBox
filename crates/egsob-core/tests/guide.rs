@@ -10,8 +10,7 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use egsob_core::{
-    CoreError, GuideUpdates, LoadedAddons, Programme, Store, TestItem, TestSource, channel_list,
-    update_guide,
+    CoreError, GuideUpdates, LoadedAddons, Programme, Store, channel_list, update_guide,
 };
 
 /// A gzip guide (stored, not compressed) with one programme for `News.a@SD` and one for an
@@ -86,17 +85,10 @@ fn dirs(name: &str) -> io::Result<(PathBuf, PathBuf)> {
     Ok((addons, state))
 }
 
-fn test_item() -> TestItem {
-    TestItem {
-        title: "Test".to_owned(),
-        source: TestSource::Url("/srv/test.mp4".to_owned()),
-    }
-}
-
 /// The titles of the programmes of each listed channel on 2026-12-14 from 05:30 UTC.
 fn titles(store: &Store, addons: &Path) -> Result<Vec<Vec<String>>, CoreError> {
     let loaded = LoadedAddons::load(addons, Some(store));
-    let channels = channel_list(vec![test_item()], &loaded, Some(store));
+    let channels = channel_list(&loaded, Some(store));
     let mut titles = Vec::new();
     for channel in &channels {
         let programmes = store.programmes(channel, 1_797_227_000, 1_797_227_001)?;
@@ -115,14 +107,14 @@ fn the_guide_is_stored_for_the_channels_with_a_guide_id() {
     let (addons, state) = dirs("update").unwrap();
     let store = Store::open_in(&state).unwrap();
     let loaded = LoadedAddons::load(&addons, Some(&store));
-    let _listed = channel_list(Vec::new(), &loaded, Some(&store));
+    let _listed = channel_list(&loaded, Some(&store));
     let guide_channels = loaded.guide_channels();
     assert_eq!(guide_channels.len(), 1);
     let url = serve(gzip(GUIDE)).unwrap();
     assert_eq!(update_guide(&store, &url, &guide_channels).unwrap(), 1);
     assert_eq!(
         titles(&store, &addons).unwrap(),
-        [vec!["Morning".to_owned()], vec![], vec![]]
+        [vec!["Morning".to_owned()], vec![]]
     );
     let morning = Programme {
         start: 1_797_224_400,
@@ -130,7 +122,7 @@ fn the_guide_is_stored_for_the_channels_with_a_guide_id() {
         title: "Morning".to_owned(),
         description: Some("The news".to_owned()),
     };
-    let channels = channel_list(Vec::new(), &loaded, Some(&store));
+    let channels = channel_list(&loaded, Some(&store));
     assert_eq!(
         store.programmes(&channels[0], 0, i64::MAX).unwrap(),
         [morning]
@@ -145,7 +137,7 @@ fn the_updates_run_on_their_own_thread() {
     let (addons, state) = dirs("thread").unwrap();
     let store = Store::open_in(&state).unwrap();
     let loaded = LoadedAddons::load(&addons, Some(&store));
-    let _listed = channel_list(Vec::new(), &loaded, Some(&store));
+    let _listed = channel_list(&loaded, Some(&store));
     let url = serve(gzip(GUIDE)).unwrap();
     let updates = GuideUpdates::start_from(&url, &state, loaded.guide_channels());
     let deadline = Instant::now() + Duration::from_secs(10);

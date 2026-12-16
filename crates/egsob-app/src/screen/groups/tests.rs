@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! The group shown, the channels in it and zapping within it.
 
-use egsob_core::{Channel, TEST_GROUP, TestSource};
+use egsob_core::{Channel, TestSource};
 
 use super::{ALL_CHANNELS, FAVOURITES, Groups};
 
@@ -11,7 +11,7 @@ fn channel(number: u32, group: &str, favourite: bool) -> Channel {
         name: format!("Channel {number}"),
         group: group.to_owned(),
         favourite,
-        addon: None,
+        addon: "a.b".to_owned(),
         source: TestSource::Url(format!("/srv/{number}.mp4")),
     }
 }
@@ -21,7 +21,7 @@ fn channels() -> Vec<Channel> {
         channel(1, "News", false),
         channel(2, "News", true),
         channel(4, "Belgique", true),
-        channel(901, TEST_GROUP, false),
+        channel(7, "Music", false),
     ]
 }
 
@@ -41,13 +41,13 @@ fn left_and_right_cycle_all_favourites_and_the_groups_by_number() {
             FAVOURITES,
             "News",
             "Belgique",
-            TEST_GROUP,
+            "Music",
             ALL_CHANNELS
         ]
     );
     assert_eq!(groups.name(), FAVOURITES);
     groups.step(&channels, -2);
-    assert_eq!(groups.name(), TEST_GROUP);
+    assert_eq!(groups.name(), "Music");
 }
 
 #[test]

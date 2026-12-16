@@ -108,7 +108,7 @@ fn with_a_store_the_addons_are_recorded_and_can_be_disabled() {
 #[test]
 fn the_shipped_addons_give_their_numbered_channels() {
     let addons = LoadedAddons::load(Path::new(SHIPPED), None);
-    let channels = channel_list(Vec::new(), &addons, None);
+    let channels = channel_list(&addons, None);
     let numbered: Vec<_> = (channels.iter())
         .map(|channel| {
             (
