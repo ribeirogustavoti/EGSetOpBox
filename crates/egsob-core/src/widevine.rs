@@ -15,7 +15,7 @@ use crate::error::CoreError;
 use crate::live::Stream;
 use crate::log;
 
-mod module;
+pub(crate) mod module;
 
 pub use module::{fetch_widevine_licence, install_widevine, widevine_needs_licence};
 
