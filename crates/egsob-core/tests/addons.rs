@@ -7,9 +7,7 @@ use std::path::{Path, PathBuf};
 use std::thread;
 use std::time::Duration;
 
-use egsob_core::{
-    LiveResolve, LoadedAddons, Store, Stream, TEST_GROUP, TestItem, TestSource, channel_list,
-};
+use egsob_core::{LiveResolve, LoadedAddons, Store, Stream, TestItem, TestSource, channel_list};
 
 /// The add-ons the image ships (Chat Master D-284).
 const SHIPPED: &str = concat!(
@@ -128,17 +126,13 @@ fn the_shipped_addons_give_their_numbered_channels() {
             (3, "Revista Oeste", "News"),
             (4, "La Une", "Belgique"),
             (5, "Tipik", "Belgique"),
-            (6, "La Trois", "Belgique"),
-            (802, "Blender test stream (script)", TEST_GROUP)
+            (6, "La Trois", "Belgique")
         ]
     );
     let protected: Vec<bool> = (channels.iter())
         .map(|channel| channel.source.uses_widevine())
         .collect();
-    assert_eq!(
-        protected[..7],
-        [false, false, false, true, true, true, false]
-    );
+    assert_eq!(protected, [false, false, false, true, true, true]);
     assert_eq!(addons.guide_channels().len(), 5);
 }
 
