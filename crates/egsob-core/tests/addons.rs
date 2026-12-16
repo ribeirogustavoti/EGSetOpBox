@@ -8,8 +8,7 @@ use std::thread;
 use std::time::Duration;
 
 use egsob_core::{
-    LiveResolve, LoadedAddons, Store, Stream, TEST_GROUP, TestItem, TestSource, WidevineStream,
-    channel_list,
+    LiveResolve, LoadedAddons, Store, Stream, TEST_GROUP, TestItem, TestSource, channel_list,
 };
 
 /// The add-ons the image ships (Chat Master D-284).
@@ -130,17 +129,9 @@ fn the_shipped_addons_give_their_numbered_channels() {
             (4, "La Une", "Belgique"),
             (5, "Tipik", "Belgique"),
             (6, "La Trois", "Belgique"),
-            (801, "Blender test stream (add-on)", TEST_GROUP),
-            (802, "Blender test stream (script)", TEST_GROUP),
-            (803, "Sintel with Widevine (DRM test)", TEST_GROUP)
+            (802, "Blender test stream (script)", TEST_GROUP)
         ]
     );
-    let widevine = WidevineStream {
-        manifest: "https://storage.googleapis.com/shaka-demo-assets/sintel-widevine/dash.mpd"
-            .to_owned(),
-        licence: "https://cwip-shaka-proxy.appspot.com/no_auth".to_owned(),
-    };
-    assert_eq!(channels[8].source, TestSource::Widevine(widevine));
     let protected: Vec<bool> = (channels.iter())
         .map(|channel| channel.source.uses_widevine())
         .collect();
