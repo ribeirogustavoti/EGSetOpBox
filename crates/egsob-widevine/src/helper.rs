@@ -15,6 +15,7 @@ use crate::WidevineError;
 use crate::dash::choose_streams;
 use crate::fetch::Fetcher;
 use crate::licence::Licences;
+use crate::live::{Live, is_live};
 use crate::module::Module;
 use crate::server;
 use crate::track::Track;
@@ -22,8 +23,14 @@ use crate::track::Track;
 /// The stream that is open; its id is in its URLs, so only who asked for it finds it.
 struct Title {
     id: String,
-    video: Arc<Track>,
-    audio: Arc<Track>,
+    source: Source,
+}
+
+/// What is open: a film or a live stream.
+#[derive(Clone)]
+enum Source {
+    Film(Arc<[Track; 2]>),
+    Live(Arc<Live>),
 }
 
 /// What the commands and the server share.
@@ -49,9 +56,15 @@ pub fn run(path: &Path, input: impl BufRead, mut output: impl Write) -> Result<(
     });
     let streams = Arc::clone(&helper);
     let port = server::start(move |path: &str| {
-        let track = streams.find(path)?;
+        let (source, video) = streams.find(path)?;
         let helper = Arc::clone(&streams);
-        Some(move |out: &mut dyn Write| track.write(&helper.fetcher, helper.licences.module(), out))
+        Some(move |out: &mut dyn Write| {
+            let (fetcher, module) = (&helper.fetcher, helper.licences.module());
+            match source {
+                Source::Film(tracks) => tracks[usize::from(!video)].write(fetcher, module, out),
+                Source::Live(live) => live.write(fetcher, module, video, out),
+            }
+        })
     })?;
     for line in input.lines() {
         let fields = line?;
@@ -74,28 +87,36 @@ pub fn run(path: &Path, input: impl BufRead, mut output: impl Write) -> Result<(
 impl Helper {
     /// Opens the stream of `manifest` with licences from `licence`; returns its id.
     fn play(&self, manifest: &str, licence: &str) -> Result<String, WidevineError> {
-        let streams = choose_streams(&self.fetcher.text(manifest)?, manifest)?;
-        let video = Track::open(&self.fetcher, &streams.video, true)?;
-        let audio = Track::open(&self.fetcher, &streams.audio, false)?;
-        *self.title() = None;
-        (self.licences).acquire(licence, &[video.pssh()?, audio.pssh()?])?;
+        let text = self.fetcher.text(manifest)?;
+        let source = if is_live(&text) {
+            let live = Live::open(&self.fetcher, manifest, &text)?;
+            *self.title() = None;
+            self.licences.acquire(licence, &live.boxes()?)?;
+            Source::Live(Arc::new(live))
+        } else {
+            let streams = choose_streams(&text, manifest)?;
+            let video = Track::open(&self.fetcher, &streams.video, true)?;
+            let audio = Track::open(&self.fetcher, &streams.audio, false)?;
+            *self.title() = None;
+            (self.licences).acquire(licence, &[video.pssh()?, audio.pssh()?])?;
+            Source::Film(Arc::new([video, audio]))
+        };
         let id = new_id()?;
         *self.title() = Some(Title {
             id: id.clone(),
-            video: Arc::new(video),
-            audio: Arc::new(audio),
+            source,
         });
         Ok(id)
     }
 
-    /// The track at `/<id>/video` or `/<id>/audio`.
-    fn find(&self, path: &str) -> Option<Arc<Track>> {
+    /// What is at `/<id>/video` or `/<id>/audio`, and whether it is the video.
+    fn find(&self, path: &str) -> Option<(Source, bool)> {
         let (id, kind) = path.strip_prefix('/')?.split_once('/')?;
         let title = self.title();
         let title = title.as_ref().filter(|title| title.id == id)?;
         match kind {
-            "video" => Some(Arc::clone(&title.video)),
-            "audio" => Some(Arc::clone(&title.audio)),
+            "video" => Some((title.source.clone(), true)),
+            "audio" => Some((title.source.clone(), false)),
             _ => None,
         }
     }

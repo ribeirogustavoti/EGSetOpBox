@@ -12,6 +12,7 @@ use std::path::Path;
 use std::process::Command;
 use std::sync::{LazyLock, Mutex, PoisonError};
 use std::thread;
+use std::time::Duration;
 
 use egsob_widevine::helper::run;
 
@@ -36,8 +37,13 @@ static HELPER: LazyLock<Mutex<(PipeWriter, BufReader<PipeReader>)>> = LazyLock::
 /// Asks the helper to play the film of `server` with the licence at `licence`; its answer's
 /// fields.
 fn play(server: &str, licence: &str) -> Vec<String> {
+    play_at(server, "/film.mpd", licence)
+}
+
+/// Like [`play`], for the manifest at `path`.
+fn play_at(server: &str, path: &str, licence: &str) -> Vec<String> {
     let mut helper = HELPER.lock().unwrap_or_else(PoisonError::into_inner);
-    writeln!(helper.0, "play\t{server}/film.mpd\t{server}{licence}").ok();
+    writeln!(helper.0, "play\t{server}{path}\t{server}{licence}").ok();
     let mut answer = String::new();
     helper.1.read_line(&mut answer).ok();
     answer.trim_end().split('\t').map(str::to_owned).collect()
@@ -55,6 +61,24 @@ fn read(url: &str) -> (Vec<u8>, bool) {
     }
     let ended = bytes.ends_with(b"\r\n0\r\n\r\n");
     (bytes, ended)
+}
+
+/// Whether the live stream at `url` sends `text`; a live stream has no end to wait for.
+fn sends(url: &str, text: &[u8]) -> bool {
+    let (host, path) = (url.strip_prefix("http://"))
+        .and_then(|rest| rest.split_once('/'))
+        .unwrap_or_default();
+    let mut connection = TcpStream::connect(host).unwrap_or_else(|e| panic!("{e}"));
+    (connection.set_read_timeout(Some(Duration::from_secs(10)))).ok();
+    write!(connection, "GET /{path} HTTP/1.1\r\n\r\n").ok();
+    let (mut bytes, mut part) = (Vec::new(), [0; 4096]);
+    while !has(&bytes, text) {
+        match connection.read(&mut part) {
+            Ok(read) if read > 0 => bytes.extend_from_slice(&part[..read]),
+            _ => return false,
+        }
+    }
+    true
 }
 
 fn has(data: &[u8], text: &[u8]) -> bool {
@@ -90,6 +114,10 @@ fn the_helper_plays_protected_films() {
 
     assert_eq!(play(&good, "/no"), ["error", "licence: bad licence (7)"]);
     assert_eq!(play(&good, "/yes")[0], "streams");
+
+    let live = play_at(&good, "/live.mpd", "/yes");
+    assert_eq!(live[0], "streams", "{live:?}");
+    assert!(sends(&live[1], b"film!from") && sends(&live[2], b"film!from"));
 
     let large = film::serve(&[frame(), refused(513)], &[frame(), refused(40)]);
     let streams = play(&large, "/yes");
