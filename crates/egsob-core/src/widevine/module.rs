@@ -29,7 +29,7 @@ const START_TIME: Duration = Duration::from_secs(30);
 /// Longest wait for the test film to open.
 const PLAY_TIME: Duration = Duration::from_secs(60);
 
-/// The public test film of channel 803 (D-353).
+/// A public test film (D-353).
 const TEST_FILM: &str = "https://storage.googleapis.com/shaka-demo-assets/sintel-widevine/dash.mpd";
 const TEST_LICENCE: &str = "https://cwip-shaka-proxy.appspot.com/no_auth";
 
