@@ -10,6 +10,7 @@ pub mod dash;
 pub mod fetch;
 pub mod helper;
 pub mod licence;
+pub mod live;
 pub mod module;
 pub mod mp4;
 pub mod server;
