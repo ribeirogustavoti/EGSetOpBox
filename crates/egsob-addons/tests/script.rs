@@ -5,7 +5,9 @@ use std::fs;
 use std::io;
 use std::path::PathBuf;
 
-use egsob_addons::{AddonError, ScriptCall, ScriptStream, run_resolve};
+use egsob_addons::{
+    Account, AddonError, Context, ScriptCall, ScriptStream, run_resolve, run_script,
+};
 
 fn call(name: &str, script: &str, function: &str) -> io::Result<ScriptCall> {
     let folder = std::env::temp_dir().join(format!("egsob-script-{name}-{}", std::process::id()));
@@ -173,6 +175,35 @@ fn json_regex_html_and_log_help_find_the_stream() {
             "{function}"
         );
     }
+    remove(run.folder);
+}
+
+#[test]
+fn api_2_gives_the_account_the_device_and_the_last_session() {
+    let script = r#"
+        fn who() {
+            let last = session();
+            keep_session(last + "+");
+            "https://h/" + username() + "/" + password() + "/" + device_id() + "/" + last
+        }
+    "#;
+    let run = call("context", script, "who").unwrap();
+    let context = Context {
+        account: Account {
+            username: "me".to_owned(),
+            password: "pw".to_owned(),
+        },
+        device: "box".to_owned(),
+        session: "s".to_owned(),
+    };
+    let resolved = run_script(&run, &context);
+    let url = ScriptStream::Url("https://h/me/pw/box/s".to_owned());
+    assert_eq!(resolved.stream.unwrap(), url);
+    assert_eq!(resolved.session, "s+");
+    assert_eq!(
+        format!("{context:?} {:?}", context.account),
+        "Context Account"
+    );
     remove(run.folder);
 }
 
