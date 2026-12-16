@@ -71,6 +71,26 @@ impl Fetcher {
         }
     }
 
+    /// The whole file at `url`, asked for up to three times.
+    ///
+    /// # Errors
+    ///
+    /// [`WidevineError::Http`] when every try fails.
+    pub fn whole(&self, url: &str) -> Result<Vec<u8>, WidevineError> {
+        let mut tries = 1;
+        loop {
+            let result = (self.agent.get(url).call())
+                .and_then(|mut r| r.body_mut().with_config().limit(MAX_RANGE).read_to_vec());
+            match result {
+                Err(_) if tries < TRIES => {
+                    tries += 1;
+                    thread::sleep(PAUSE);
+                }
+                result => return result.map_err(|e| http(url, &e)),
+            }
+        }
+    }
+
     fn range_once(&self, url: &str, range: ByteRange) -> Result<Vec<u8>, WidevineError> {
         let request =
             (self.agent.get(url)).header("Range", format!("bytes={}-{}", range.0, range.1));

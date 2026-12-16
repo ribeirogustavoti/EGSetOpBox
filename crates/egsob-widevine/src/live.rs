@@ -4,4 +4,4 @@
 
 mod manifest;
 
-pub use manifest::{Representation, Segment, is_live, representations};
+pub use manifest::{Representation, Segment, choose, is_live, representations};

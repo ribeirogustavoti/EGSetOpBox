@@ -70,30 +70,38 @@ impl Track {
         out.write_all(&self.init)?;
         for range in &self.segments {
             let mut segment = fetcher.range(&self.url, *range)?;
-            self.decrypt(module, &mut segment)?;
+            decrypt(module, &self.protection, self.video, &mut segment)?;
             out.write_all(&segment)?;
-        }
-        Ok(())
-    }
-
-    /// Makes `segment` clear, in place.
-    fn decrypt(&self, module: &Module, segment: &mut [u8]) -> Result<(), WidevineError> {
-        for sample in encrypted_samples(segment, &self.protection)? {
-            if module.decrypt(segment, &sample, &self.protection)? == Decryption::Done {
-                continue;
-            }
-            let frame = &mut segment[sample.bytes];
-            if !self.video || frame.len() > MAX_LEFT_OUT {
-                return Err(WidevineError::Licence("a key is missing".to_owned()));
-            }
-            leave_out(frame);
         }
         Ok(())
     }
 }
 
+/// Makes `segment`, of a `video` or of audio, clear in place.
+pub(crate) fn decrypt(
+    module: &Module,
+    protection: &Protection,
+    video: bool,
+    segment: &mut [u8],
+) -> Result<(), WidevineError> {
+    for sample in encrypted_samples(segment, protection)? {
+        if module.decrypt(segment, &sample, protection)? == Decryption::Done {
+            continue;
+        }
+        let frame = &mut segment[sample.bytes];
+        if !video || frame.len() > MAX_LEFT_OUT {
+            let size = frame.len();
+            let reason = format!("a key is missing for {size} bytes (video: {video})");
+            return Err(WidevineError::Licence(reason));
+        }
+        leave_out(frame);
+    }
+    Ok(())
+}
+
 /// Turns an H.264 frame into filler data of the same size, which a decoder skips.
 fn leave_out(frame: &mut [u8]) {
+    tracing::info!("Widevine: left out a frame of {} bytes", frame.len());
     let Some(size) = frame
         .len()
         .checked_sub(4)
