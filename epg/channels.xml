@@ -3,6 +3,9 @@
 <!-- The guide feed's channels (Chat Master D-310): one per shipped channel with a source in
      iptv-org/epg; xmltv_id is the epg_id in the channel's manifest. -->
 <channels>
-  <channel site="meo.pt" site_id="EURN" lang="pt" xmltv_id="EuronewsPortuguese.fr@SD">Euronews</channel>
-  <channel site="i.mjh.nz" site_id="PlutoTV/br#6317ba014d4d040007227f72" lang="pt" xmltv_id="JovemPanNews.br@SD">Jovem Pan NEWS</channel>
+  <channel site="plex.tv" site_id="6245cd154f27f4e9c76d67e9" lang="pt" xmltv_id="EuronewsPortuguese.fr@SD">Euronews em Português</channel>
+  <channel site="vivoplay.com.br" site_id="lch5573" lang="pt" xmltv_id="JovemPanNews.br@SD">Jovem Pan News</channel>
+  <channel site="telenet.tv" site_id="launehd" lang="fr" xmltv_id="LaUne.be@SD">La Une</channel>
+  <channel site="mon-programme-tv.be" site_id="1916/programme-television-tipik" lang="fr" xmltv_id="Tipik.be@SD">Tipik</channel>
+  <channel site="telenet.tv" site_id="latrois" lang="fr" xmltv_id="LaTrois.be@SD">La Trois</channel>
 </channels>
