@@ -56,7 +56,8 @@ fn segment(frames: &[Vec<u8>]) -> Vec<u8> {
     [moof(start), mp4_box(*b"mdat", &frames.concat())].concat()
 }
 
-/// Serves the film with these video and audio frames at `/film.mpd`, and a licence server
+/// Serves the film with these video and audio frames at `/film.mpd`, the same as a live
+/// stream of one segment, which starts at 7, at `/live.mpd`, and a licence server
 /// that answers `yes` at `/yes`, `no` elsewhere; returns the server's URL.
 pub fn serve(video: &[Vec<u8>], audio: &[Vec<u8>]) -> String {
     let (video, audio) = (file(video), file(audio));
@@ -71,6 +72,7 @@ pub fn serve(video: &[Vec<u8>], audio: &[Vec<u8>]) -> String {
     };
     let sets = set("video", "avc1.640028", &video) + &set("audio", "mp4a.40.2", &audio);
     let manifest = format!("<MPD><Period>{sets}</Period></MPD>").into_bytes();
+    let live = live_manifest().into_bytes();
     let listener = TcpListener::bind("127.0.0.1:0").unwrap_or_else(|e| panic!("{e}"));
     let port = listener.local_addr().map_or(0, |address| address.port());
     thread::spawn(move || {
@@ -80,6 +82,11 @@ pub fn serve(video: &[Vec<u8>], audio: &[Vec<u8>]) -> String {
                 "/film.mpd" => &manifest[..],
                 "/video" => &video.0,
                 "/audio" => &audio.0,
+                "/live.mpd" => &live,
+                "/live/video-init" => &video.0[..video.1],
+                "/live/audio-init" => &audio.0[..audio.1],
+                "/live/video-7" => &video.0[video.2..],
+                "/live/audio-7" => &audio.0[audio.2..],
                 "/yes" => b"yes",
                 _ => b"no",
             };
@@ -87,6 +94,20 @@ pub fn serve(video: &[Vec<u8>], audio: &[Vec<u8>]) -> String {
         }
     });
     format!("http://127.0.0.1:{port}")
+}
+
+fn live_manifest() -> String {
+    let set = |kind: &str, codec: &str| {
+        format!(
+            r#"<AdaptationSet lang="fr"><SegmentTemplate timescale="1"
+            initialization="$RepresentationID$-init" media="$RepresentationID$-$Time$">
+            <SegmentTimeline><S t="7" d="2"/></SegmentTimeline></SegmentTemplate>
+            <Representation id="{kind}" codecs="{codec}" height="720" bandwidth="1"/>
+            </AdaptationSet>"#
+        )
+    };
+    let sets = set("video", "avc1.64001F") + &set("audio", "mp4a.40.2");
+    format!(r#"<MPD type="dynamic"><Period><BaseURL>live/</BaseURL>{sets}</Period></MPD>"#)
 }
 
 /// The request's path and the range it asks for; its body is read too.
