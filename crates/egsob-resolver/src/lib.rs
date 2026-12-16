@@ -9,6 +9,7 @@ mod process;
 mod tools;
 mod unpack;
 mod update;
+mod widevine;
 mod youtube;
 
 pub use drm::{Manifest, dash_has_drm, has_drm, hls_first_variant, hls_has_drm};
@@ -19,6 +20,7 @@ pub use process::run_with_timeout;
 pub use tools::{Outcome, Tool, ToolPaths, UpdateSettings};
 pub use unpack::extract_file;
 pub use update::update;
+pub use widevine::{WidevinePackage, latest_widevine, parse_widevine_answer};
 pub use youtube::{
     LIVE_FORMAT, LiveStream, live_page_url, resolve_live, resolve_video, video_page_url,
 };
