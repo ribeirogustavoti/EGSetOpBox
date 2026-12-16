@@ -20,7 +20,7 @@ mod ui {
     slint::include_modules!();
 }
 
-use egsob_core::{Playback, Remote, Store, local_ipv4, log};
+use egsob_core::{Playback, Remote, Store, local_ipv4, log, start_widevine_helper};
 use logging::{LOG_LEVEL_SETTING, LogLevel, Logging};
 use slint::ComponentHandle;
 use ui::Placeholder;
@@ -65,8 +65,10 @@ fn clock_text() -> String {
 
 /// Shows the placeholder screen on KMS and refreshes the clock every second (D-126),
 /// with the player's video drawn under it (D-182), auto-play of the test list (D-188), the
-/// TV remote (D-247) and the box's address, read every 10 s (D-258).
+/// TV remote (D-247) and the box's address, read every 10 s (D-258); the Widevine helper
+/// starts with it (D-353).
 fn run_ui(logging: &Logging) -> Result<(), slint::PlatformError> {
+    start_widevine_helper();
     let store = open_store(logging);
     let window = Placeholder::new()?;
     let remote = Remote::start(remote_notify(&window));

@@ -2,17 +2,18 @@
 //! Widevine streams (Chat Master D-350, D-354): a helper process holds Google's module and
 //! gives the player clear streams on 127.0.0.1.
 
-use std::io;
 use std::path::Path;
 use std::process::Command;
 use std::sync::{Mutex, PoisonError};
-use std::time::Duration;
+use std::time::{Duration, SystemTime};
+use std::{fs, io};
 
 use egsob_widevine::client::Client;
 use egsob_widevine::{WidevineError, helper};
 
 use crate::error::CoreError;
 use crate::live::Stream;
+use crate::log;
 
 /// Google's module on the box (D-354).
 const MODULE_PATH: &str = "/var/lib/egsob/widevine/libwidevinecdm.so";
@@ -20,8 +21,14 @@ const MODULE_PATH: &str = "/var/lib/egsob/widevine/libwidevinecdm.so";
 /// Longest wait for a stream to open.
 const OPEN_TIME: Duration = Duration::from_secs(60);
 
-/// The running helper; it starts with the first stream and stays.
-static HELPER: Mutex<Option<Client>> = Mutex::new(None);
+/// The running helper, which stays between streams.
+static HELPER: Mutex<Option<Running>> = Mutex::new(None);
+
+struct Running {
+    client: Client,
+    /// When its module was put on the box: an update brings another one.
+    module: Option<SystemTime>,
+}
 
 /// A DASH stream protected by Widevine.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -39,15 +46,12 @@ pub(crate) fn open(module: &Path, stream: &WidevineStream) -> Result<Stream, Cor
         return Err(CoreError::message("Widevine is not installed"));
     }
     let mut helper = HELPER.lock().unwrap_or_else(PoisonError::into_inner);
-    let mut client = match helper.take() {
-        Some(client) => client,
-        None => start(module)?,
-    };
-    let result = client.play(&stream.manifest, &stream.licence, OPEN_TIME);
+    let mut running = keep_or_start(helper.take(), module)?;
+    let result = (running.client).play(&stream.manifest, &stream.licence, OPEN_TIME);
     // After any other error the helper is of no use: it stops here, and the next stream
     // starts a new one.
     if matches!(result, Ok(_) | Err(WidevineError::Refused(_))) {
-        *helper = Some(client);
+        *helper = Some(running);
     }
     let streams = result.map_err(CoreError::service)?;
     Ok(Stream {
@@ -56,10 +60,37 @@ pub(crate) fn open(module: &Path, stream: &WidevineStream) -> Result<Stream, Cor
     })
 }
 
-/// Starts this program again as the helper.
-fn start(module: &Path) -> Result<Client, CoreError> {
+/// Starts the helper when the box has the module, so that the first stream does not wait
+/// for it (D-353).
+pub fn start_widevine_helper() {
+    let module = module_path();
+    if !module.exists() {
+        return;
+    }
+    let mut helper = HELPER.lock().unwrap_or_else(PoisonError::into_inner);
+    match keep_or_start(helper.take(), module) {
+        Ok(running) => *helper = Some(running),
+        Err(error) => log::warn(&format!("Widevine helper: {error}")),
+    }
+}
+
+/// `helper` when it still runs, with the module now at `module`; else a new one, which is
+/// this program started again.
+fn keep_or_start(helper: Option<Running>, module: &Path) -> Result<Running, CoreError> {
+    let installed = fs::metadata(module).and_then(|file| file.modified()).ok();
+    if let Some(mut running) = helper
+        && running.module == installed
+        && running.client.is_running()
+    {
+        return Ok(running);
+    }
     let program = std::env::current_exe().map_err(CoreError::service)?;
-    Client::start(Command::new(program).arg("--widevine").arg(module)).map_err(CoreError::service)
+    let client = Client::start(Command::new(program).arg("--widevine").arg(module))
+        .map_err(CoreError::service)?;
+    Ok(Running {
+        client,
+        module: installed,
+    })
 }
 
 /// The box's module.
