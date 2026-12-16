@@ -208,6 +208,53 @@ fn api_2_gives_the_account_the_device_and_the_last_session() {
 }
 
 #[test]
+fn a_protected_stream_is_a_map_of_https_urls() {
+    let script = r#"
+        fn good() { #{ manifest: "https://h/a.mpd", licence: "https://h/wv" } }
+        fn half() { #{ manifest: "https://h/a.mpd" } }
+        fn plain() { #{ manifest: "http://h/a.mpd", licence: "https://h/wv" } }
+    "#;
+    let mut run = call("protected", script, "good").unwrap();
+    let resolved = run_script(&run, &Context::default());
+    let manifest = ScriptStream::Url("https://h/a.mpd".to_owned());
+    assert_eq!(resolved.stream.unwrap(), manifest);
+    assert_eq!(resolved.licence.as_deref(), Some("https://h/wv"));
+    run.function = "half".to_owned();
+    assert_eq!(
+        script_error(run_resolve(&run)),
+        "half: licence is not an HTTPS URL"
+    );
+    run.function = "plain".to_owned();
+    assert_eq!(
+        script_error(run_resolve(&run)),
+        "plain: manifest is not an HTTPS URL"
+    );
+    remove(run.folder);
+}
+
+#[test]
+fn a_script_says_in_words_why_there_is_no_stream() {
+    let script = r#"
+        fn inner() { throw #{ reason: "Not now" } }
+        fn later() { inner() }
+        fn refused() { throw #{ reason: "Wrong password", refused: true } }
+    "#;
+    let mut run = call("told", script, "later").unwrap();
+    for (function, words, locked) in [
+        ("later", "Not now", false),
+        ("refused", "Wrong password", true),
+    ] {
+        run.function = function.to_owned();
+        let told = match run_resolve(&run) {
+            Err(AddonError::Told { reason, refused }) => (reason, refused),
+            other => panic!("{other:?}"),
+        };
+        assert_eq!(told, (words.to_owned(), locked));
+    }
+    remove(run.folder);
+}
+
+#[test]
 fn errors_never_show_more_of_a_url_than_its_host() {
     let script = r#"
         fn plain() { http_get("http://h.example/a?token=SECRET") }

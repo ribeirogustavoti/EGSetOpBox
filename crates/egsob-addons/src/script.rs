@@ -6,7 +6,7 @@ use std::fs;
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
-use rhai::{AST, Dynamic, Engine, Scope};
+use rhai::{AST, Dynamic, Engine, EvalAltResult, Map, Scope};
 
 use self::context::SessionCell;
 use crate::AddonError;
@@ -61,6 +61,9 @@ pub enum ScriptStream {
 pub struct Resolved {
     /// The stream, or why there is none.
     pub stream: Result<ScriptStream, AddonError>,
+    /// The licence server of a DASH stream protected by Widevine, which the script returns as
+    /// `#{ manifest, licence }`.
+    pub licence: Option<String>,
     /// What the script wants to find again at its next run, e.g. a service's session; it is
     /// a secret.
     pub session: String,
@@ -83,8 +86,13 @@ pub fn run_resolve(call: &ScriptCall) -> Result<ScriptStream, AddonError> {
 pub fn run_script(call: &ScriptCall, context: &Context) -> Resolved {
     let session = context.session_cell();
     let returned = run(call, context, &session);
+    let (stream, licence) = match returned.and_then(|value| stream(&call.function, value)) {
+        Ok((stream, licence)) => (Ok(stream), licence),
+        Err(error) => (Err(error), None),
+    };
     Resolved {
-        stream: returned.and_then(|value| stream(&call.function, value)),
+        stream,
+        licence,
         session: session.take(),
     }
 }
@@ -106,7 +114,7 @@ fn run(call: &ScriptCall, context: &Context, session: &SessionCell) -> Result<Dy
         .map_err(|error| AddonError::Script(format!("{}: {error}", call.entry)))?;
     engine
         .call_fn(&mut Scope::new(), &ast, &call.function, ())
-        .map_err(|error| AddonError::Script(format!("{}: {error}", call.function)))
+        .map_err(|error| failure(&call.function, &error))
 }
 
 /// A fresh engine with every limit set and the host API for `call`; `eval` and `import`
@@ -131,13 +139,43 @@ fn engine(call: &ScriptCall, started: Instant) -> Engine {
     engine
 }
 
-/// The stream named by `value`, which `function` returned.
-fn stream(function: &str, value: Dynamic) -> Result<ScriptStream, AddonError> {
+/// Why `function` failed: the words that the script threw as `#{ reason, refused }`, or the
+/// error.
+fn failure(function: &str, error: &EvalAltResult) -> AddonError {
+    if let EvalAltResult::ErrorInFunctionCall(_, _, inner, _) = error {
+        return failure(function, inner);
+    }
+    if let EvalAltResult::ErrorRuntime(value, _) = error
+        && let Some(told) = value.read_lock::<Map>()
+        && let Some(reason) = told.get("reason")
+    {
+        return AddonError::Told {
+            reason: reason.to_string(),
+            refused: told.get("refused").is_some_and(|v| v.as_bool() == Ok(true)),
+        };
+    }
+    AddonError::Script(format!("{function}: {error}"))
+}
+
+/// The stream named by `value`, which `function` returned, and its licence server when it is
+/// protected.
+fn stream(function: &str, value: Dynamic) -> Result<(ScriptStream, Option<String>), AddonError> {
+    if let Some(map) = value.read_lock::<Map>() {
+        let url = |name: &str| {
+            (map.get(name).map(ToString::to_string))
+                .filter(|url| url.starts_with("https://"))
+                .ok_or_else(|| {
+                    AddonError::Script(format!("{function}: {name} is not an HTTPS URL"))
+                })
+        };
+        return Ok((ScriptStream::Url(url("manifest")?), Some(url("licence")?)));
+    }
     let Ok(text) = value.into_string() else {
         return Err(AddonError::Script(format!("{function} returned no string")));
     };
-    Ok(match text.strip_prefix(YOUTUBE_PREFIX) {
+    let stream = match text.strip_prefix(YOUTUBE_PREFIX) {
         Some(handle) => ScriptStream::YouTube(handle.to_owned()),
         None => ScriptStream::Url(text),
-    })
+    };
+    Ok((stream, None))
 }
