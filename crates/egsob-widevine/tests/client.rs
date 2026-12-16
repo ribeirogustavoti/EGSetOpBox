@@ -2,6 +2,7 @@
 //! The client, with shell scripts in place of the helper.
 
 use std::process::Command;
+use std::thread;
 use std::time::Duration;
 
 use egsob_widevine::WidevineError;
@@ -52,4 +53,16 @@ fn a_helper_that_stops_or_hangs_is_an_error() {
 fn a_url_cannot_hold_a_second_command() {
     let error = play("cat", "https://a/l\nplay", TIME).unwrap_err();
     assert_eq!(error.to_string(), "not a URL");
+}
+
+#[test]
+fn a_helper_that_ended_does_not_run() {
+    let start = |script| Client::start(Command::new("sh").args(["-c", script])).unwrap();
+    assert!(start("exec sleep 60").is_running());
+    let mut ended = start("exit 0");
+    let gone = (0..500).any(|_| {
+        thread::sleep(Duration::from_millis(10));
+        !ended.is_running()
+    });
+    assert!(gone);
 }

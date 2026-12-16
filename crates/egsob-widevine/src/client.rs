@@ -56,6 +56,11 @@ impl Client {
         })
     }
 
+    /// Whether the process still runs.
+    pub fn is_running(&mut self) -> bool {
+        matches!(self.process.try_wait(), Ok(None))
+    }
+
     /// Opens the DASH stream at `manifest`, with licences from the server at `licence`,
     /// within `timeout`. The stream open before ends.
     ///
