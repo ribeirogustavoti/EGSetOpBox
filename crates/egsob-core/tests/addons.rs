@@ -127,6 +127,9 @@ fn the_shipped_addons_give_their_numbered_channels() {
             (1, "Euronews em Português", "News"),
             (2, "Jovem Pan News", "News"),
             (3, "Revista Oeste", "News"),
+            (4, "La Une", "Belgique"),
+            (5, "Tipik", "Belgique"),
+            (6, "La Trois", "Belgique"),
             (801, "Blender test stream (add-on)", TEST_GROUP),
             (802, "Blender test stream (script)", TEST_GROUP),
             (803, "Sintel with Widevine (DRM test)", TEST_GROUP)
@@ -137,9 +140,15 @@ fn the_shipped_addons_give_their_numbered_channels() {
             .to_owned(),
         licence: "https://cwip-shaka-proxy.appspot.com/no_auth".to_owned(),
     };
-    assert_eq!(channels[5].source, TestSource::Widevine(widevine));
-    assert!(channels[5].source.uses_widevine());
-    assert!(!channels[4].source.uses_widevine());
+    assert_eq!(channels[8].source, TestSource::Widevine(widevine));
+    let protected: Vec<bool> = (channels.iter())
+        .map(|channel| channel.source.uses_widevine())
+        .collect();
+    assert_eq!(
+        protected[..7],
+        [false, false, false, true, true, true, false]
+    );
+    assert_eq!(addons.guide_channels().len(), 5);
 }
 
 #[test]

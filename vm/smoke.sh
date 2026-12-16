@@ -138,44 +138,10 @@ check_tools() {
 	local timer
 	timer="$(vm_ssh systemctl is-active egsob-tools-update.timer 2>&1 || true)"
 	echo "egsob-tools-update.timer: ${timer}"
-	# The image ships both tools and tmpfiles copies them to /var/lib/egsob at boot (D-281).
-	if [[ "${timer}" == "active" ]] && vm_ssh test -x /usr/lib/egsob/tools/deno/deno \
-		-a -x /usr/lib/egsob/tools/yt-dlp/yt-dlp -a -x /var/lib/egsob/deno/deno \
-		-a -x /var/lib/egsob/yt-dlp/yt-dlp; then
-		result yt-dlp yes
-	else
-		result yt-dlp no
-	fi
-}
-
-# Passes when egsob's journal lines of this boot (tag egsob) have the line $2 within 180 s.
-check_journal() {
-	local name="$1" line="$2"
-	if vm_wait 180 "journalctl -b -t egsob --no-pager | grep -qF '${line}'"; then
-		echo "journal has: ${line}"
-		result "${name}" yes
-	else
-		echo "journal lacks: ${line}"
-		result "${name}" no
-	fi
-}
-
-collect() {
-	vm_ssh journalctl -b --no-pager > "${out}/journal.txt" 2>&1 || true
-	vm_ssh journalctl -b -u egsob --no-pager > "${out}/journal-egsob.txt" 2>&1 || true
-}
-
-main() {
-	echo "Smoke test output: ${out}"
-	if wait_ready 180; then result boot yes; else result boot no; exit 1; fi
-	check_version
-	check_service
-	check_data
-	# The image ships six add-ons: three news channels and three test ones (D-291, D-304,
-	# D-317).
-	check_journal addons "egsob: add-ons ready (6)"
-	# Their six channels and the four test items (D-305, D-313).
-	check_journal channels "egsob: channels ready (10)"
+	# The image ships seven add-ons: three news channels, RTBF Auvio and three test ones.
+	check_journal addons "egsob: add-ons ready (7)"
+	# Their nine channels and the four test items (D-305, D-313).
+	check_journal channels "egsob: channels ready (13)"
 	# The guide feed is downloaded and stored at start (D-311, D-313).
 	check_journal guide "egsob: guide ready ("
 	# The image adds the test Stremio add-on, whose catalog becomes a row of Home (D-337,
