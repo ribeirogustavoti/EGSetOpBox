@@ -12,7 +12,7 @@ mod script;
 
 pub use load::{Loaded, MANIFEST, load_dir};
 pub use manifest::{API, AddonInfo, Channel, ChannelSource, Manifest, Script, parse_manifest};
-pub use script::{ScriptCall, ScriptStream, run_resolve};
+pub use script::{Account, Context, Resolved, ScriptCall, ScriptStream, run_resolve, run_script};
 
 /// Why an add-on cannot be used.
 #[derive(Debug)]

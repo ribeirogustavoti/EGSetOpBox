@@ -8,10 +8,14 @@ use std::time::{Duration, Instant};
 
 use rhai::{AST, Dynamic, Engine, Scope};
 
+use self::context::SessionCell;
 use crate::AddonError;
 
+mod context;
 mod http;
 mod text;
+
+pub use context::{Account, Context};
 
 /// Most operations one call may run.
 const MAX_OPERATIONS: u64 = 1_000_000;
@@ -52,6 +56,16 @@ pub enum ScriptStream {
     YouTube(String),
 }
 
+/// What a run gave.
+#[derive(Debug)]
+pub struct Resolved {
+    /// The stream, or why there is none.
+    pub stream: Result<ScriptStream, AddonError>,
+    /// What the script wants to find again at its next run, e.g. a service's session; it is
+    /// a secret.
+    pub session: String,
+}
+
 /// Runs `call.function` of the add-on's script with no arguments and returns its stream:
 /// a string, `yt:<handle>` for a video channel or a URL otherwise.
 ///
@@ -61,6 +75,22 @@ pub enum ScriptStream {
 /// [`AddonError::Io`] when the script cannot be read, [`AddonError::Script`] when it does
 /// not compile, breaks a limit, raises an error, or returns no string.
 pub fn run_resolve(call: &ScriptCall) -> Result<ScriptStream, AddonError> {
+    run_script(call, &Context::default()).stream
+}
+
+/// Like [`run_resolve`], for a box and an account described by `context`.
+#[must_use]
+pub fn run_script(call: &ScriptCall, context: &Context) -> Resolved {
+    let session = context.session_cell();
+    let returned = run(call, context, &session);
+    Resolved {
+        stream: returned.and_then(|value| stream(&call.function, value)),
+        session: session.take(),
+    }
+}
+
+/// What the script's function returns.
+fn run(call: &ScriptCall, context: &Context, session: &SessionCell) -> Result<Dynamic, AddonError> {
     if call.entry.is_empty() || call.entry.contains('/') || call.entry == ".." {
         return Err(AddonError::Invalid(format!(
             "script entry \"{}\" is not a file name",
@@ -69,14 +99,14 @@ pub fn run_resolve(call: &ScriptCall) -> Result<ScriptStream, AddonError> {
     }
     let path = call.folder.join(&call.entry);
     let text = fs::read_to_string(&path).map_err(|source| AddonError::Io { path, source })?;
-    let engine = engine(call, Instant::now());
+    let mut engine = engine(call, Instant::now());
+    context::register(&mut engine, context, session);
     let ast: AST = engine
         .compile(text)
         .map_err(|error| AddonError::Script(format!("{}: {error}", call.entry)))?;
-    let value: Dynamic = engine
+    engine
         .call_fn(&mut Scope::new(), &ast, &call.function, ())
-        .map_err(|error| AddonError::Script(format!("{}: {error}", call.function)))?;
-    stream(&call.function, value)
+        .map_err(|error| AddonError::Script(format!("{}: {error}", call.function)))
 }
 
 /// A fresh engine with every limit set and the host API for `call`; `eval` and `import`
