@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! The manifest of a live DASH stream: its streams and their segments.
+//! The manifest of a live DASH stream: its streams, their segments, and the ones that play.
 
 use quick_xml::events::{BytesStart, Event};
 use quick_xml::{Reader, XmlVersion};
 
 use crate::WidevineError;
+
+/// The tallest video chosen, in lines.
+const MAX_HEIGHT: u64 = 1080;
 
 /// One segment: when it starts and how long it is, in the timescale of its stream.
 pub type Segment = (u64, u64);
@@ -141,6 +144,27 @@ fn attributes(start: &BytesStart<'_>) -> Result<Vec<(String, String)>, WidevineE
             Ok((attribute.key.as_ref().to_owned(), value.into_owned()))
         })
         .collect()
+}
+
+/// The best video that the box plays, and the best audio in the first language.
+///
+/// # Errors
+///
+/// [`WidevineError::Manifest`] when there is no such video or audio.
+pub fn choose(found: &[Representation]) -> Result<[&Representation; 2], WidevineError> {
+    let usable = |kind: &'static str| {
+        (found.iter()).filter(move |one| one.codecs.starts_with(kind) && !one.segments.is_empty())
+    };
+    let video = usable("avc1")
+        .filter(|one| one.height <= MAX_HEIGHT)
+        .max_by_key(|one| (one.height, one.bandwidth))
+        .ok_or_else(|| error("no H.264 video that the box plays"))?;
+    let language = usable("mp4a").next().map(|one| &one.language);
+    let audio = usable("mp4a")
+        .filter(|one| Some(&one.language) == language)
+        .max_by_key(|one| one.bandwidth)
+        .ok_or_else(|| error("no AAC audio that the box plays"))?;
+    Ok([video, audio])
 }
 
 fn error(message: &str) -> WidevineError {

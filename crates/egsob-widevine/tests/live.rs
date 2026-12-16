@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! The manifest of a live stream.
 
-use egsob_widevine::live::{is_live, representations};
+use egsob_widevine::live::{Representation, choose, is_live, representations};
 
 const MANIFEST: &str = r#"<MPD type="dynamic"><Period><BaseURL>dash/</BaseURL>
 <AdaptationSet contentType="video"><SegmentTemplate timescale="600" initialization="x-$RepresentationID$.dash" media="x-$RepresentationID$-$Time$.dash">
@@ -24,4 +24,29 @@ fn reads_a_timeline() {
     assert_eq!(video.micros(1200), 2_000_000);
     let endless = MANIFEST.replace("r=\"2\"", "r=\"999999\"");
     assert!(representations(&endless, "https://h/a").is_err());
+}
+
+#[test]
+fn chooses_the_best_video_and_the_first_language() {
+    let stream = |id: &str, codecs: &str, language: &str, height, bandwidth| Representation {
+        id: id.to_owned(),
+        codecs: codecs.to_owned(),
+        language: language.to_owned(),
+        height,
+        bandwidth,
+        segments: vec![(0, 1)],
+        ..Representation::default()
+    };
+    let streams = [
+        stream("540", "avc1.64001F", "", 540, 2),
+        stream("720", "avc1.64001F", "", 720, 3),
+        stream("2160", "avc1.640033", "", 2160, 9),
+        stream("fr", "mp4a.40.2", "fr", 0, 128),
+        stream("qaa", "mp4a.40.2", "qaa", 0, 192),
+        stream("text", "wvtt", "fr", 0, 1),
+    ];
+    let [video, audio] = choose(&streams).unwrap();
+    assert_eq!((video.id.as_str(), audio.id.as_str()), ("720", "fr"));
+    assert!(choose(&streams[..3]).is_err());
+    assert!(choose(&streams[3..]).is_err());
 }
