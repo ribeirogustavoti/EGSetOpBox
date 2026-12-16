@@ -42,7 +42,7 @@ pub use stremio::{
     stremio_at_start,
 };
 pub use task::Task;
-pub use test_media::{TEST_MEDIA_PATH, TestItem, TestSource, load_test_media, parse_test_media};
+pub use test_media::{TestItem, TestSource};
 pub use tools::{STATE_DIR, ToolReport, update_tools};
 pub use widevine::{
     WidevineStream, fetch_widevine_licence, install_widevine, run_widevine, start_widevine_helper,
