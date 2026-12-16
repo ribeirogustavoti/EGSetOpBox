@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! A small HTTP server on 127.0.0.1 that the player reads the clear streams from.
+//! A small HTTP server on 127.0.0.1 that the player reads the clear streams from. A stream is
+//! sent in chunks, so the player is told where it ends.
 
 use std::io::{self, BufRead, BufReader, Read, Write};
 use std::net::{Ipv4Addr, TcpListener, TcpStream};
@@ -54,9 +55,32 @@ where
         connection.write_all(b"HTTP/1.1 404 Not Found\r\nConnection: close\r\n\r\n")?;
         return Ok(());
     };
-    connection
-        .write_all(b"HTTP/1.1 200 OK\r\nContent-Type: video/mp4\r\nConnection: close\r\n\r\n")?;
-    write(&mut connection)
+    connection.write_all(
+        b"HTTP/1.1 200 OK\r\nContent-Type: video/mp4\r\nTransfer-Encoding: chunked\r\n\
+          Connection: close\r\n\r\n",
+    )?;
+    write(&mut Chunks(connection))?;
+    connection.write_all(b"0\r\n\r\n")?;
+    Ok(())
+}
+
+/// Sends what is written to it as HTTP chunks.
+struct Chunks<'a>(&'a TcpStream);
+
+impl Write for Chunks<'_> {
+    fn write(&mut self, data: &[u8]) -> io::Result<usize> {
+        // An empty chunk would be the end of the stream.
+        if !data.is_empty() {
+            write!(self.0, "{:x}\r\n", data.len())?;
+            self.0.write_all(data)?;
+            self.0.write_all(b"\r\n")?;
+        }
+        Ok(data.len())
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        self.0.flush()
+    }
 }
 
 /// The path of a `GET` request, read to its end; `None` for any other request.
