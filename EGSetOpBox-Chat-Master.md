@@ -385,9 +385,17 @@ Act as a senior software engineer experienced in embedded Linux, TV/set-top-box 
 | D-352 | Widevine design and feasibility test | **Design:** the code lives in this workspace as a service crate (D-178). It runs as a **separate process** started by `egsob`, an exception to D-42, so a crash in the module does not stop the UI; it reads the DASH manifest, gets the licence, decrypts and gives mpv the streams on `127.0.0.1`, so the player, OSD, zapping and remote stay as they are. **Test before any wave, stopping at the first failure:** (1) Auvio plays in Chrome on Linux at 720p or more; (2) the public `Sintel with Widevine` demo (D-317) plays through the module and mpv on the dev box and on the Pi; (3) La Une plays for one hour on the Pi with the engineer's account, watching dropped frames, memory and licence renewal. It also stops if RTBF's licences only allow decoding inside the module. The milestone is **M10**, planned after the test; **M7 (torrents) is on hold** until then. The test's order is changed by D-353. |
 | D-353 | M10 starts | The engineer's choices (2026-12-15). Google's module played the public demo on the dev box and, through `egsob`, on the Pi with the TV; its movement is uneven there, not measured yet and **left aside for now**. That is enough to **start M10 before La Une is tested** (changes D-352): the one-hour La Une test comes **after wave 2 and before the Auvio wave**, and still ends M10 when it fails. GitHub milestone **`M10 — RTBF Auvio live`**, no due date, done before M7, M8 and M9; same flow as M6 (D-325). Besides RTBF Auvio (D-351), the only Widevine stream is the **public test channel 803** (`test.drm`). The **licence screen** (D-350) shows at the **first** Widevine channel played. The **helper always runs**, from the box's start, once the module is installed. La Une, Tipik and La Trois get a **programme guide** (D-310). |
 | D-354 | Widevine helper | Crate **`egsob-widevine`**, a service crate (D-178), with Chromium's public interface header (BSD, pinned, unmodified) in `vendor/` and a small C++ side built by `cc`, so the gate and the release build need `gcc-c++`. It opts in to `unsafe` (D-58). The helper is this same program, **`egsob --widevine <module>`**; `egsob` starts it and talks to it over its standard input and output, one line per command (`play`, manifest, licence server) and per answer (`streams`, video, audio; or `error`, reason). It gives the player **two clear fragmented MP4 streams on `127.0.0.1`**, on a free port, under an id that cannot be guessed. Opening a stream ends the one before. The module is read from **`/var/lib/egsob/widevine/libwidevinecdm.so`**; without it the error screen says `Widevine is not installed` (wave 2: the licence screen, D-356). Wave 1 plays DASH with **one file per stream and an index** (`SegmentBase`), H.264 of at most 1080 lines and AAC; live manifests come once La Une's has been read. **Small frames:** with the demo, the module refused every video frame of about 257–512 bytes (0.2 % of the frames at 1080p), for a reason not known; the engineer's choice is to **leave them out** (filler data in their place) and never to work around the refusal; a larger refused frame ends the stream. The module asks whether the TV link is protected; the answer is that **this is not known**. An error names only the server's host, never a full URL. An add-on channel with a `url` can give **`licence`**, the licence server's HTTPS URL (api stays 1). |
-| D-355 | M10 waves | Each issue after the previous one merges; waves 2–4 are drafted after the wave before. **Wave 1 — the helper:** M10-01…M10-20 (§8): docs; `gcc-c++` in CI; encrypted MP4; segments; the DASH manifest; the interface header; hosting the module; calling it; its Rust side; downloads; the local server; licences; tracks; the helper; its client; `egsob --widevine`; opening a stream in core; the add-ons' `licence`; channel 803 plays. **Wave 2 — the module on the box:** the licence screen, the download, the daily update with a rollback (D-351), the helper from the box's start and again after a crash; then the La Une test (D-353). **Wave 3 — RTBF Auvio:** live manifests, the login in Settings, the add-on and its updates, channels 4–6 in group `Belgique` (D-312), the guide. The login never puts the password in a URL, and the hosts that the script may reach stay fixed in the image. **Wave 4 — finish:** uneven movement, zapping, error texts, smoke checks, version 0.8.0 and the exit run. |
+| D-355 | M10 waves | Each issue after the previous one merges; waves 2–4 are drafted after the wave before. **Wave 1 — the helper:** M10-01…M10-20 (§8): docs; `gcc-c++` in CI; encrypted MP4; segments; the DASH manifest; the interface header; hosting the module; calling it; its Rust side; downloads; the local server; licences; tracks; the helper; its client; `egsob --widevine`; opening a stream in core; the add-ons' `licence`; channel 803 plays. **Wave 2 — the module on the box:** the licence screen, the download, the daily update with a rollback (D-351), the helper from the box's start and again after a crash; then the La Une test (D-353). **Wave 3 — RTBF Auvio:** live manifests, the login in Settings, the add-on and its updates, channels 4–6 in group `Belgique` (D-312), the guide (waves 3 to 5: changed by D-359). The login never puts the password in a URL, and the hosts that the script may reach stay fixed in the image. **Wave 4 — finish:** uneven movement, zapping, error texts, smoke checks, version 0.8.0 and the exit run. |
 | D-356 | M10 wave 2 details | From the wave 2 dry run (2026-12-16), with Google's servers and module. **Finding the module:** Chrome's component update service (`update.googleapis.com`) names the newest package for the machine (`linux_arm64` on the Pi, `linux_x64` in the VM), its HTTPS address, size and SHA-256. The request names program version `999.0.0.0`, because the service offers nothing to old versions. **Licence screen:** OK on a Widevine channel without the module reads Google's licence text out of the package on the server (about 1 KB; nothing of the module is downloaded) and shows it as it is, with **`I accept`** and **`Cancel`** in the list's style; the focus starts on **`Cancel`**, so a second press of OK accepts nothing. Left/Right and the mouse move the focus; Cancel and Back return to the list; channel up/down move on. `I accept` shows `Downloading the module from Google…`, installs it and plays the channel. **Install:** the text must still be the accepted one; the package is checked against its SHA-256; the new module must start in a helper of its own (30 s); then it is swapped in. The accepted text (`LICENSE`) and the package's SHA-256 are kept next to it in `/var/lib/egsob/widevine/`; they go with a flash (D-113). **Daily update:** `egsob --update-tools` (D-196) ends with the module, only when one is installed. A new one is downloaded when the SHA-256 differs, and must also open the film of channel 803, unless the one in use cannot open it either; otherwise the current one stays. The one before is kept as `libwidevinecdm.so.previous`. When Google has **changed its licence text**, nothing is downloaded: the new text waits as `LICENSE.new` and the next Widevine channel asks again. **Helper:** it starts with `egsob` when the module is installed; after a crash or an update the next stream starts a new one. Its streams are sent in HTTP chunks, so the player is told where they end. When the helper stops during a film, the player takes it for the end (seen with mpv); wave 4 looks at it. **Tests:** a stand-in module, written for the tests and with nothing of Google's, lets CI test licences, refused frames and the end of streams. Journal: `egsob: widevine: licence shown`, `licence accepted`, `installed`; from the updater `egsob: widevine: up to date` or `<version> installed; the old copy is kept as .previous`. |
 | D-357 | M10 wave 2 order | M10-21…M10-32, each after the previous one merges: docs; streams in chunks; the stand-in module; whether the helper runs; the helper from the box's start; Google's package; one file of a remote package; the licence text and the install; the daily update; the splash and error screens in a file of their own (the main screen was at its size limit); the licence screen's layout; the licence question in the app. Then the engineer's VM and Pi check, and the one-hour La Une test (D-353). |
+| D-358 | La Une test result | 2026-12-16, with the engineer's account, through Google's module and a test build (D-353). **PC:** one hour with no dropped frame, no refused frame and no missing segment, one licence. **Pi with the TV:** about 6 minutes measured (0 dropped frames, helper 148 MB, 63–65 °C), and the engineer said **it looks fine** and chose to go on with the Auvio wave. **Still open:** the full hour on the Pi was not read; a licence renewal was never seen, because the licence lasts longer than an hour; with a live stream the memory of `egsob` on the Pi grew by about 28 MB a minute and its ceiling was not reached. They are looked at before the M10 exit run. The stream has H.264 up to **1280x720 at 25 fps, 3.5 Mbit/s**. |
+| D-359 | M10 waves 3 to 5 | The engineer's choices (2026-12-16), changing D-355. **Wave 3 — the channels:** live manifests, the account in Settings, the add-on, the guide, and only real channels on the list. **Wave 4 — the Auvio script's updates** (D-351). **Wave 5 — finish:** uneven movement, zapping, error texts, smoke checks, version 0.8.0 and the exit run. **French sound only** for now: no choice of the original version or audio description, no subtitles. **Arte** was asked for too: on 2026-12-16 its live stream was refused for Belgium (`DE_FR`), and Auvio has only its recordings; a country block is never worked around (O-32). |
+| D-360 | Live streams in the helper | Changes D-354. The helper also plays **live DASH**: segments named by their time (`SegmentTemplate` with `SegmentTimeline`), in a manifest that it reads again, at most every 1.5 s, when it has no new segment. It starts **5 segments behind** the newest (about 10 s), with the best H.264 video of at most 1080 lines and the best AAC audio of the first language. After **40 s** without a new segment the stream ends with an error. No pause or rewind within the server's window. |
+| D-361 | Add-on API 2 | `api` may be **1 or 2**. With API 2, `[script]` may have **`account`**, the name of the account whose user name and password the script may read, and with it **`widevine = true`** when its streams are protected. New in the host API: `username()`, `password()`, `device_id()`, `session()`, `keep_session(text)`, and **`http_send(#{ url, headers, form, body })`**, which returns `#{ status, body }` also when the server refuses. **Cookies** are kept during one run (changes D-46). `resolve` may also return **`#{ manifest, licence }`**, and may throw **`#{ reason, refused }`**: the viewer reads `reason` as it is. An error names only the host, never a URL. **Account:** the secrets are `<account>.username` and `<account>.password` (D-22). The session stays in memory only, for the same account. When a script says `refused: true`, the account is **not used again until it is typed again**, also after a restart, because repeated refusals lock it at the service. The box's id for services is a random one, the setting `device.id`. |
+| D-362 | RTBF Auvio add-on | **`rtbf.auvio`** (D-351): `La Une` 4, `Tipik` 5, `La Trois` 6, group `Belgique` (D-312). It logs in as Auvio's web page does, with the password in a POST body only, and may reach only `accounts.eu1.gigya.com` and `exposure.api.redbee.live`, fixed in the image. Without an account it asks for a **visitor's session**, because RTBF lets visitors watch some channels; where it does not, the screen says `Add your RTBF Auvio account in Settings`. Settings gets the category **`RTBF Auvio account`** after `OpenSubtitles account`, with `E-mail` and `Password` (shown as dots). The licence screen (D-356) also shows for these channels. |
+| D-363 | Real channels only | The engineer's choice (2026-12-16): the list shows only real channels, under their own names. Removed, because unit tests and the Auvio channels cover what they checked: the add-ons **`test.hls`, `test.resolver`, `test.drm`** (801–803) and the **test list** `/etc/egsob/test-media.toml` (901–904), its code, the group `Test` and the drop folder `/srv/egsob-media`. Replaces D-161…D-163, D-186 and D-233, and the test items of D-305. The film that the daily Widevine update plays (D-356) stays in the code. The list **may be empty**, when every add-on is disabled. |
+| D-364 | Guide sources | Changes D-317. `Euronews em Português`: `plex.tv`; `Jovem Pan News`: `vivoplay.com.br`, with the programmes' own names; `La Une` and `La Trois`: `telenet.tv`; `Tipik`: `mon-programme-tv.be`. `Revista Oeste` has no source in iptv-org/epg and stays without a guide. Grabbed on the dev box on 2026-12-16; after M10-47 merges the `epg` workflow is started and its release checked, as in D-318. |
+| D-365 | M10 wave 3 order | M10-33…M10-54, each after the previous one merges, created after the samples were built and tested in a dry run (D-127). Then the engineer's VM and Pi check. |
  
 ---
  
@@ -451,7 +459,7 @@ EGSetOpBox/
  
 Add-on repository `EGSetOpBox-addons`: `index.json` + one folder per add-on (deferred, D-284; first-party add-ons are in `os/kiwi/root/usr/share/egsob/addons/`).
  
-### 4.3 Add-on package (api = 1, D-285)
+### 4.3 Add-on package (api 1: D-285, api 2: D-361)
  
 ```toml
 # os/kiwi/root/usr/share/egsob/addons/<id>/manifest.toml
@@ -473,12 +481,14 @@ epg_id = "EuronewsPortuguese.fr@SD"   # optional, the channel's id in the guide 
 [script]                        # required when a channel uses resolve (M4 wave 2)
 entry = "main.rhai"
 net_allow = ["example-broadcaster.tld"]   # hosts the script may reach over HTTPS
+account = "example"             # api 2, optional: the account the script may read (D-361)
+widevine = true                 # api 2, with account: its streams are protected (D-361)
 ```
  
 - `[[catalog]]`, `[[stream]]`, `[[subtitles]]` and `[[stremio]]` tables are accepted and ignored until their milestone; other unknown fields are rejected (D-285).
 - Stremio bridge (later): `[[stremio]] transport_url = "https://…/manifest.json"`; the core speaks the Stremio protocol (`/{resource}/{type}/{id}.json`).
 - Stream results are one of: `url` (HTTP/HLS/DASH), `yt:<handle>`, `magnet:`/infohash (→ torrent engine).
-- Rhai host API and limits: D-287.
+- Rhai host API and limits: D-287, D-361.
 - Package integrity for downloaded add-ons (`index.json` with `id`, `version`, `url`, `sha256`): deferred with D-16 and D-48 (D-284).
 ### 4.4 Data (SQLite, sketch)
  
@@ -567,6 +577,7 @@ net_allow = ["example-broadcaster.tld"]   # hosts the script may reach over HTTP
 | O-29 | Whether `/dev/cec0` on the Pi is the adapter of HDMI 0, where the Bravia is (D-68): `cec-ctl -d /dev/cec0` shows a physical address other than f.f.f.f with the TV on. | M2 wave 1 Pi run |
 | O-30 | Which CEC user control codes the Bravia remote sends for BACK, OK and the playback keys (the `not mapped` lines of D-255). | M2 wave 1 Pi run |
 | O-31 | When to remove the VM image's pre-added test Stremio add-on (the `EGSOB_STREMIO_ADDON` drop-in and its smoke checks, D-345). | At the engineer's request |
+| O-32 | Whether Arte live can be added (D-359): its own service refused it for Belgium at each check on 2026-12-16 (18:31, 18:46, 19:01). If it opens for some programmes: French, number 7, group `Belgique`. | At the engineer's request |
  
 ---
  
@@ -984,7 +995,7 @@ On hold; M10 is done first (D-353).
 - `Polish — performance pass on the Pi at 1080p`
 ### M10 — RTBF Auvio live
 
-No due date; done before M7, M8 and M9 (D-353). Decisions: D-350…D-357. Items are listed **in implementation order**.
+No due date; done before M7, M8 and M9 (D-353). Decisions: D-350…D-365. Items are listed **in implementation order**.
 
 | ID | Title | Epic | Deps |
 |---|---|---|---|
@@ -1020,10 +1031,32 @@ No due date; done before M7, M8 and M9 (D-353). Decisions: D-350…D-357. Items 
 | M10-30 | `UI — splash and error screens in their own file` (D-357) | E10.2 | 29 |
 | M10-31 | `UI — the Widevine licence screen` (D-350, D-356) | E10.2 | 30 |
 | M10-32 | `App — ask for the Widevine licence at the first channel` (D-353, D-356) | E10.2 | 31 |
+| M10-33 | `Docs — record M10 wave 3 decisions` (D-358…D-365) | E10.0 | 32 |
+| M10-34 | `Widevine — read a live manifest` (D-360) | E10.3 | 33 |
+| M10-35 | `Widevine — choose and download live segments` (D-360) | E10.3 | 34 |
+| M10-36 | `Widevine — follow a live stream` (D-360) | E10.3 | 35 |
+| M10-37 | `Widevine — the helper plays live streams` (D-360) | E10.3 | 36 |
+| M10-38 | `Add-ons — API 2 in the manifest` (D-361) | E10.3 | 37 |
+| M10-39 | `Add-ons — cookies and http_send for scripts` (D-361) | E10.3 | 38 |
+| M10-40 | `Add-ons — give a script its account and session` (D-361) | E10.3 | 39 |
+| M10-41 | `Add-ons — protected streams and reasons from scripts` (D-361) | E10.3 | 40 |
+| M10-42 | `Data — random ids` (D-361) | E10.3 | 41 |
+| M10-43 | `Core — run scripts with an account` (D-361) | E10.3 | 42 |
+| M10-44 | `Core — tell which channels use Widevine` (D-361) | E10.3 | 43 |
+| M10-45 | `App — the RTBF Auvio account in Settings` (D-362) | E10.3 | 44 |
+| M10-46 | `Image — the rtbf.auvio add-on` (D-362) | E10.3 | 45 |
+| M10-47 | `CI — guide sources for the six channels` (D-364) | E10.3 | 46 |
+| M10-48 | `App — the channel list may be empty` (D-363) | E10.3 | 47 |
+| M10-49 | `Image — remove test.hls and test.drm` (D-363) | E10.3 | 48 |
+| M10-50 | `Image — remove test.resolver` (D-363) | E10.3 | 49 |
+| M10-51 | `App — start without the test list` (D-363) | E10.3 | 50 |
+| M10-52 | `Core — the channel list without test items` (D-363; cap waiver: crosses `egsob-core` and `egsob-app`, Issue Master §5.3) | E10.3 | 51 |
+| M10-53 | `Core — remove the test list` (D-363) | E10.3 | 52 |
+| M10-54 | `VM — drop the test files and read only new journal lines` (D-363) | E10.3 | 53 |
 
 Epics: E10.0 Setup · E10.1 Helper · E10.2 Module on the box · E10.3 RTBF Auvio · E10.4 Finish.
 
-Wave 1: M10-01…M10-20 (D-355). Wave 2: M10-21…M10-32 (D-357). Waves 3 and 4: titles drafted after the wave before (D-355).
+Wave 1: M10-01…M10-20 (D-355). Wave 2: M10-21…M10-32 (D-357). Wave 3: M10-33…M10-54 (D-365). Waves 4 and 5: titles drafted after the wave before (D-359).
 
 ---
  
@@ -1116,3 +1149,4 @@ when the session ends.
 - **v55 (2026-12-15):** Added D-350 (RTBF Auvio live through Google's unmodified Widevine module, its licence position and what stays forbidden), D-351 (Auvio scope and automatic updates) and D-352 (design and feasibility test). D-20, D-322 and D-323 changed accordingly. §8: M6-53, M7 on hold, new M10.
 - **v56 (2026-12-15):** M10 planning. Added D-353 (M10 starts after the public demo played; the La Une test moves before the Auvio wave; the engineer's choices), D-354 (the Widevine helper) and D-355 (M10 waves). D-352 points to D-353. §4: `egsob-widevine`. §8: M10-01…M10-20, M7 waits for M10.
 - **v57 (2026-12-16):** M10 wave 2 planning after wave 1 merged. Added D-356 (wave 2 details: the licence screen, installing and updating Google's module, the helper's start) and D-357 (wave 2 order). D-354 points to D-356. §8 M10: M10-21…M10-32.
+- **v58 (2026-12-16):** M10 wave 3 planning after the La Une test. Added D-358 (test result), D-359 (waves 3 to 5), D-360 (live streams in the helper), D-361 (add-on API 2), D-362 (the `rtbf.auvio` add-on), D-363 (real channels only), D-364 (guide sources), D-365 (wave 3 order) and O-32 (Arte). D-355 points to D-359. §4.3: API 2. §8 M10: M10-33…M10-54; cap waiver for M10-52.
