@@ -43,7 +43,7 @@ fn a_stream_is_sent() {
         "GET /a/video HTTP/1.1\r\nHost: x\r\nRange: bytes=0-\r\n\r\n",
     );
     assert!(answer.starts_with("HTTP/1.1 200 OK\r\n"));
-    assert!(answer.ends_with("\r\n\r\nfilm"));
+    assert!(answer.ends_with("\r\n\r\n4\r\nfilm\r\n0\r\n\r\n"));
 }
 
 #[test]
@@ -59,8 +59,8 @@ fn other_paths_and_requests_are_not_found() {
 }
 
 #[test]
-fn a_stream_that_breaks_ends_and_the_server_goes_on() {
+fn a_stream_that_breaks_has_no_end_and_the_server_goes_on() {
     let port = server();
-    assert!(ask(port, "GET /a/audio HTTP/1.1\r\n\r\n").ends_with("film"));
-    assert!(ask(port, "GET /a/video HTTP/1.1\r\n\r\n").ends_with("film"));
+    assert!(ask(port, "GET /a/audio HTTP/1.1\r\n\r\n").ends_with("4\r\nfilm\r\n"));
+    assert!(ask(port, "GET /a/video HTTP/1.1\r\n\r\n").ends_with("0\r\n\r\n"));
 }
