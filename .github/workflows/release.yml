@@ -13,7 +13,7 @@ jobs:
   aarch64:
     name: aarch64 release binary
     runs-on: ubuntu-24.04-arm
-    container: fedora:44
+    container: registry.fedoraproject.org/fedora:44
     steps:
       - name: Install build tools, Slint and libmpv build dependencies
         run: >

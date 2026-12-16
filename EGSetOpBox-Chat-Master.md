@@ -90,7 +90,7 @@ Act as a senior software engineer experienced in embedded Linux, TV/set-top-box 
 | D-57 | Binary | Crate `egsob-app` builds the binary via `[[bin]] name = "egsob"`. |
 | D-58 | Lints and format | Workspace lints: `clippy::cognitive_complexity` (threshold 15), **`clippy::pedantic` warn**, **`clippy::unwrap_used` and `clippy::expect_used` deny** outside tests, **`unsafe_code` deny** (FFI crates opt in at crate level). Only the Slint-generated `mod ui` may carry `#[allow(clippy::unwrap_used)]` (D-128). `rustfmt.toml` holds `edition = "2024"` only. |
 | D-59 | Code limits tooling | Bash script **`scripts/check-limits.sh`**. `tokei` and `lizard` (D-78) come from **Fedora RPMs where packaged**, otherwise a pinned upstream install (`cargo install --locked`, or `pip` for lizard, D-78). The 300-code-line limit also covers **`.slint`** files. |
-| D-60 | CI runner | GitHub-hosted **`ubuntu-24.04-arm`** running a **`fedora:44` container**; **arm64 only**. **shellcheck** runs on every `.sh` file in the PR gate. |
+| D-60 | CI runner | GitHub-hosted **`ubuntu-24.04-arm`** running a **`fedora:44` container** (from Fedora's registry, D-366); **arm64 only**. **shellcheck** runs on every `.sh` file in the PR gate. |
 | D-61 | COPR | Superseded by D-113. |
 | D-62 | Versioning | **SemVer 0.x**, one version for workspace and image; tags `vX.Y.Z`. |
 | D-63 | Service user | Superseded by D-122. |
@@ -396,6 +396,7 @@ Act as a senior software engineer experienced in embedded Linux, TV/set-top-box 
 | D-363 | Real channels only | The engineer's choice (2026-12-16): the list shows only real channels, under their own names. Removed, because unit tests and the Auvio channels cover what they checked: the add-ons **`test.hls`, `test.resolver`, `test.drm`** (801–803) and the **test list** `/etc/egsob/test-media.toml` (901–904), its code, the group `Test` and the drop folder `/srv/egsob-media`. Replaces D-161…D-163, D-186 and D-233, and the test items of D-305. The film that the daily Widevine update plays (D-356) stays in the code. The list **may be empty**, when every add-on is disabled. |
 | D-364 | Guide sources | Changes D-317. `Euronews em Português`: `plex.tv`; `Jovem Pan News`: `vivoplay.com.br`, with the programmes' own names; `La Une` and `La Trois`: `telenet.tv`; `Tipik`: `mon-programme-tv.be`. `Revista Oeste` has no source in iptv-org/epg and stays without a guide. Grabbed on the dev box on 2026-12-16; after M10-47 merges the `epg` workflow is started and its release checked, as in D-318. |
 | D-365 | M10 wave 3 order | M10-33…M10-54, each after the previous one merges, created after the samples were built and tested in a dry run (D-127). Then the engineer's VM and Pi check. |
+| D-366 | CI container from Fedora's registry | Changes D-60 and D-217. The CI, release and mpv workflows use **`registry.fedoraproject.org/fedora:44`** instead of Docker Hub's `fedora:44`. On 2026-12-16 Docker Hub refused the login of GitHub's runners (`unauthorized: incorrect username or password`), and every job failed before its first step. |
  
 ---
  
@@ -995,7 +996,7 @@ On hold; M10 is done first (D-353).
 - `Polish — performance pass on the Pi at 1080p`
 ### M10 — RTBF Auvio live
 
-No due date; done before M7, M8 and M9 (D-353). Decisions: D-350…D-365. Items are listed **in implementation order**.
+No due date; done before M7, M8 and M9 (D-353). Decisions: D-350…D-366. Items are listed **in implementation order**.
 
 | ID | Title | Epic | Deps |
 |---|---|---|---|
@@ -1053,10 +1054,11 @@ No due date; done before M7, M8 and M9 (D-353). Decisions: D-350…D-365. Items 
 | M10-52 | `Core — the channel list without test items` (D-363; cap waiver: crosses `egsob-core` and `egsob-app`, Issue Master §5.3) | E10.3 | 51 |
 | M10-53 | `Core — remove the test list` (D-363) | E10.3 | 52 |
 | M10-54 | `VM — drop the test files and read only new journal lines` (D-363) | E10.3 | 53 |
+| M10-55 | `CI — take the Fedora container from Fedora's registry` (D-366) | E10.3 | 52 |
 
 Epics: E10.0 Setup · E10.1 Helper · E10.2 Module on the box · E10.3 RTBF Auvio · E10.4 Finish.
 
-Wave 1: M10-01…M10-20 (D-355). Wave 2: M10-21…M10-32 (D-357). Wave 3: M10-33…M10-54 (D-365). Waves 4 and 5: titles drafted after the wave before (D-359).
+Wave 1: M10-01…M10-20 (D-355). Wave 2: M10-21…M10-32 (D-357). Wave 3: M10-33…M10-54 (D-365), and M10-55 (D-366). Waves 4 and 5: titles drafted after the wave before (D-359).
 
 ---
  
@@ -1150,3 +1152,4 @@ when the session ends.
 - **v56 (2026-12-15):** M10 planning. Added D-353 (M10 starts after the public demo played; the La Une test moves before the Auvio wave; the engineer's choices), D-354 (the Widevine helper) and D-355 (M10 waves). D-352 points to D-353. §4: `egsob-widevine`. §8: M10-01…M10-20, M7 waits for M10.
 - **v57 (2026-12-16):** M10 wave 2 planning after wave 1 merged. Added D-356 (wave 2 details: the licence screen, installing and updating Google's module, the helper's start) and D-357 (wave 2 order). D-354 points to D-356. §8 M10: M10-21…M10-32.
 - **v58 (2026-12-16):** M10 wave 3 planning after the La Une test. Added D-358 (test result), D-359 (waves 3 to 5), D-360 (live streams in the helper), D-361 (add-on API 2), D-362 (the `rtbf.auvio` add-on), D-363 (real channels only), D-364 (guide sources), D-365 (wave 3 order) and O-32 (Arte). D-355 points to D-359. §4.3: API 2. §8 M10: M10-33…M10-54; cap waiver for M10-52.
+- **v59 (2026-12-16):** Docker Hub refused GitHub's runners. Added D-366 (CI container from Fedora's registry); D-60 points to it. §8 M10: M10-55.
