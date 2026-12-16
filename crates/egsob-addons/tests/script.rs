@@ -175,3 +175,22 @@ fn json_regex_html_and_log_help_find_the_stream() {
     }
     remove(run.folder);
 }
+
+#[test]
+fn errors_never_show_more_of_a_url_than_its_host() {
+    let script = r#"
+        fn plain() { http_get("http://h.example/a?token=SECRET") }
+        fn send() { http_send(#{ url: "https://localhost:1/a?token=SECRET", form: #{ a: "b&c" } }) }
+        fn get() { http_get("https://localhost:1/a?token=SECRET") }
+        fn none() { http_send(#{}) }
+    "#;
+    let mut run = call("hosts", script, "plain").unwrap();
+    run.net_allow = vec!["localhost".to_owned()];
+    for function in ["plain", "send", "get", "none"] {
+        run.function = function.to_owned();
+        let error = script_error(run_resolve(&run));
+        assert!(error.contains("http: "), "{error}");
+        assert!(!error.contains("SECRET"), "{error}");
+    }
+    remove(run.folder);
+}
