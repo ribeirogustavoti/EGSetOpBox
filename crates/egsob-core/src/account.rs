@@ -28,7 +28,7 @@ pub(crate) fn run(
     state_dir: &Path,
     script: &AddonScript,
 ) -> Result<(ScriptStream, Option<String>), CoreError> {
-    let AddonScript { call, account } = script;
+    let AddonScript { call, account, .. } = script;
     let Some(name) = account else {
         let stream = run_resolve(call).map_err(|error| failure(call, &error))?;
         return Ok((stream, None));
