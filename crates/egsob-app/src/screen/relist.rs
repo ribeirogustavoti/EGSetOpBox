@@ -8,7 +8,7 @@ use super::{State, list_screen};
 /// Makes the channel list again at once and keeps the list's focus on its last row,
 /// Settings.
 pub(super) fn relist(state: &mut State) {
-    state.channels = state.settings.channels(&state.tests);
+    state.channels = state.settings.channels();
     state.autoplay.replace_after(0, items(&state.channels));
     list_screen::reset(state);
     state.list.set(usize::MAX);

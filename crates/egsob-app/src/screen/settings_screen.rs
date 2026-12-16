@@ -2,7 +2,7 @@
 //! The settings screen on the window: opened from the list's last row, its actions and its
 //! rows (Chat Master D-269, D-274, D-289, D-332).
 
-use egsob_core::{Action, Channel, LoadedAddons, SecretStatus, Store, TestItem, channel_list, log};
+use egsob_core::{Action, Channel, LoadedAddons, SecretStatus, Store, channel_list, log};
 use slint::{ModelRc, SharedString, VecModel};
 
 use super::entry_screen::{EntryOutcome, EntryScreen};
@@ -97,7 +97,7 @@ impl SettingsScreen {
     }
 
     /// Marks `channel` as a favourite or not and writes `channel "<name>" favourite on|off`
-    /// (D-308); with a database only, and not for a test item. True when it was stored.
+    /// (D-308); with a database only. True when it was stored.
     pub fn set_favourite(&self, channel: &Channel, favourite: bool) -> bool {
         let name = &channel.name;
         let stored = match &self.store {
@@ -119,9 +119,9 @@ impl SettingsScreen {
         }
     }
 
-    /// The channel list of the enabled add-ons and `tests`, with the favourites (D-305).
-    pub fn channels(&self, tests: &[TestItem]) -> Vec<Channel> {
-        channel_list(tests.to_vec(), &self.addons, self.store.as_ref().ok())
+    /// The channel list of the enabled add-ons, with the favourites (D-305).
+    pub fn channels(&self) -> Vec<Channel> {
+        channel_list(Vec::new(), &self.addons, self.store.as_ref().ok())
     }
 
     /// The mouse is over key `index` of the text-entry screen (D-251).

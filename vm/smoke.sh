@@ -140,8 +140,8 @@ check_tools() {
 	echo "egsob-tools-update.timer: ${timer}"
 	# The image ships four add-ons: three news channels and RTBF Auvio (D-291, D-304).
 	check_journal addons "egsob: add-ons ready (4)"
-	# Their six channels and the four test items (D-305, D-313).
-	check_journal channels "egsob: channels ready (10)"
+	# Their six channels (D-305, D-313).
+	check_journal channels "egsob: channels ready (6)"
 	# The guide feed is downloaded and stored at start (D-311, D-313).
 	check_journal guide "egsob: guide ready ("
 	# The image adds the test Stremio add-on, whose catalog becomes a row of Home (D-337,

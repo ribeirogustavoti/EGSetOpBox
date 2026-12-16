@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! Runs auto-play every 250 ms, handles the keys and shows the screen (Chat Master D-188,
-//! D-191, D-250, D-269, D-327): Home first; the list has the add-ons' channels after the
-//! test items (D-288).
+//! D-191, D-250, D-269, D-327): Home first, then the list of the add-ons' channels.
 
 use std::cell::RefCell;
 use std::path::Path;
@@ -10,7 +9,7 @@ use std::time::{Duration, Instant};
 
 use egsob_core::{
     ADDONS_DIR, Action, CatalogQueries, Channel, HomeFeed, LoadedAddons, Playback, PlaybackEvent,
-    Remote, RemoteEvent, Store, TEST_MEDIA_PATH, TestItem, load_test_media, log,
+    Remote, RemoteEvent, Store, log,
 };
 use slint::{ComponentHandle, Timer, TimerMode, Weak};
 
@@ -59,8 +58,6 @@ const TICK: Duration = Duration::from_millis(250);
 /// statistics, shared by the timer and the key callback.
 struct State {
     autoplay: AutoPlay,
-    /// The test items, for a new channel list.
-    tests: Vec<TestItem>,
     /// The channels auto-play plays, in the same order (D-305).
     channels: Vec<Channel>,
     groups: Groups,
@@ -83,12 +80,11 @@ struct State {
     frames: FrameLog,
 }
 
-/// Starts auto-play of the test list and the add-ons' channels on `playback`, handles the keys of `window` and the
+/// Starts auto-play of the add-ons' channels on `playback`, handles the keys of `window` and the
 /// events of `remote`, and shows its screens there; the settings screen shows `store` (or
 /// why it did not open) and `logging`'s level.
 ///
-/// Keep the returned timer alive as long as the UI runs. If the test list cannot be read,
-/// the error screen stays with the reason, nothing plays and the remote is dropped.
+/// Keep the returned timer alive as long as the UI runs.
 pub fn start(
     window: &Placeholder,
     playback: Playback,
@@ -97,21 +93,6 @@ pub fn start(
     logging: Logging,
 ) -> Timer {
     let timer = Timer::default();
-    let tests = match load_test_media(Path::new(TEST_MEDIA_PATH)) {
-        Ok(items) => items,
-        Err(error) => {
-            log::error(&format!("test list {TEST_MEDIA_PATH}: {error}"));
-            let reason = error.to_string();
-            show(
-                window,
-                &Screen::Error {
-                    title: "Test list".to_owned(),
-                    reason,
-                },
-            );
-            return timer;
-        }
-    };
     let addons = LoadedAddons::load(Path::new(ADDONS_DIR), store.as_ref().ok());
     let guide = GuideView::start(&addons, store.is_ok());
     let home = HomeScreen::new(
@@ -119,12 +100,11 @@ pub fn start(
         CatalogQueries::start(store.as_ref().ok()),
     );
     let settings = SettingsScreen::new(store, logging, addons);
-    let channels = settings.channels(&tests);
+    let channels = settings.channels();
     let autoplay = AutoPlay::new(relist::items(&channels), Instant::now());
     let list = ListFocus::new(autoplay.titles().count() + 1);
     let state = Rc::new(RefCell::new(State {
         autoplay,
-        tests,
         channels,
         groups: Groups::default(),
         digits: Digits::default(),
