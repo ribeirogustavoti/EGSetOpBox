@@ -12,14 +12,15 @@ use sha2::{Digest, Sha256};
 use crate::error::ResolverError;
 
 /// An HTTP agent whose requests give up after `timeout`.
-fn agent(timeout: Duration) -> ureq::Agent {
+pub(crate) fn agent(timeout: Duration) -> ureq::Agent {
     ureq::Agent::config_builder()
         .timeout_global(Some(timeout))
         .build()
         .into()
 }
 
-fn http_error(url: &str, error: &impl fmt::Display) -> ResolverError {
+/// A failed request for `url`.
+pub(crate) fn http_error(url: &str, error: &impl fmt::Display) -> ResolverError {
     ResolverError::Http {
         url: url.to_owned(),
         message: error.to_string(),
