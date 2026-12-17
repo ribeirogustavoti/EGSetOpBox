@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! An add-on's page in Settings (Chat Master D-372): Settings → Add-ons → the add-on, with
-//! whether it is enabled and the version in use. On the screen its name takes the place of
-//! the categories.
+//! whether it is enabled, the version in use and, for an add-on with an account, its user
+//! name and password. On the screen its name takes the place of the categories.
 
 use egsob_core::{Action, AddonFacts};
 
-use super::SettingsScreen;
+use super::{PASSWORD, SettingsScreen};
+use crate::screen::entry_screen::EntryScreen;
 
 /// What a row of an add-on's page is.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -14,14 +15,24 @@ pub enum PageRow {
     Enabled,
     /// The version in use, from the image or updated.
     Version,
+    /// A secret of its account: OK opens the text-entry screen for it.
+    Secret(String),
 }
 
 /// The rows of the page of the add-on `facts` tells of, with their labels.
-pub fn page_rows(_facts: &AddonFacts) -> Vec<(String, PageRow)> {
-    vec![
+/// The account's secrets keep their names, e.g. `auvio.username` and `auvio.password`.
+pub fn page_rows(facts: &AddonFacts) -> Vec<(String, PageRow)> {
+    let mut rows = vec![
         ("Enabled".to_owned(), PageRow::Enabled),
         ("Version".to_owned(), PageRow::Version),
-    ]
+    ];
+    if let Some(account) = &facts.account {
+        let user = PageRow::Secret(format!("{account}.username"));
+        let password = PageRow::Secret(format!("{account}{PASSWORD}"));
+        rows.push((facts.account_label.clone(), user));
+        rows.push(("Password".to_owned(), password));
+    }
+    rows
 }
 
 /// The version row's value: `1.1.0 (updated)` or `1.0.0 (image)`.
@@ -105,14 +116,17 @@ impl SettingsScreen {
         let mut moved = page;
         let outcome = moved.act(action, rows.len());
         self.page = Some(moved);
-        match outcome {
-            PageOutcome::Close => self.page = None,
-            PageOutcome::Row(row, _)
-                if rows.get(row).map(|(_, row)| row) == Some(&PageRow::Enabled) =>
-            {
-                return self.toggle_addon(page.index());
+        let PageOutcome::Row(row, action) = outcome else {
+            self.page = self.page.filter(|_| outcome == PageOutcome::Stay);
+            return false;
+        };
+        match rows.into_iter().nth(row) {
+            Some((_, PageRow::Enabled)) => return self.toggle_addon(page.index()),
+            Some((label, PageRow::Secret(name))) if action == Action::Ok && self.store.is_ok() => {
+                let hidden = name.ends_with(PASSWORD);
+                self.entry = Some(EntryScreen::new(name, label, hidden));
             }
-            PageOutcome::Stay | PageOutcome::Row(..) => {}
+            _ => {}
         }
         false
     }
@@ -129,6 +143,7 @@ impl SettingsScreen {
                         other => other.to_owned(),
                     },
                     PageRow::Version => version_value(&facts),
+                    PageRow::Secret(name) => self.secret_value(&name),
                 };
                 (label, value)
             })

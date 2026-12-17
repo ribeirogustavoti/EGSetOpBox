@@ -16,6 +16,20 @@ fn facts(updated: bool) -> AddonFacts {
 }
 
 #[test]
+fn an_add_on_with_an_account_shows_its_user_name_and_password() {
+    let facts = AddonFacts {
+        account: Some("auvio".to_owned()),
+        account_label: "E-mail".to_owned(),
+        ..facts(false)
+    };
+    let rows = page_rows(&facts);
+    let labels: Vec<&str> = rows.iter().map(|(label, _)| label.as_str()).collect();
+    assert_eq!(labels, ["Enabled", "Version", "E-mail", "Password"]);
+    assert_eq!(rows[2].1, PageRow::Secret("auvio.username".to_owned()));
+    assert_eq!(rows[3].1, PageRow::Secret("auvio.password".to_owned()));
+}
+
+#[test]
 fn a_page_shows_whether_it_is_enabled_and_its_version() {
     let rows: Vec<PageRow> = page_rows(&facts(true))
         .into_iter()

@@ -11,9 +11,8 @@ pub enum Category {
     ApiKeys,
     /// The user of the subtitle service.
     OpenSubtitles,
-    /// The user of RTBF Auvio.
-    Auvio,
-    /// The loaded add-ons, each enabled or disabled, then the Stremio add-ons.
+    /// The loaded add-ons, each with its page and its account (D-372), then the Stremio
+    /// add-ons.
     Addons,
     /// The log level.
     Logging,
@@ -28,10 +27,9 @@ const TMDB_KEY: Option<&str> = Some("tmdb.api_key");
 const OPENSUBTITLES_KEY: Option<&str> = Some("opensubtitles.api_key");
 
 /// The categories, top to bottom.
-pub const CATEGORIES: [Category; 6] = [
+pub const CATEGORIES: [Category; 5] = [
     Category::ApiKeys,
     Category::OpenSubtitles,
-    Category::Auvio,
     Category::Addons,
     Category::Logging,
     Category::About,
@@ -43,7 +41,6 @@ impl Category {
         match self {
             Self::ApiKeys => "API keys",
             Self::OpenSubtitles => "OpenSubtitles account",
-            Self::Auvio => "RTBF Auvio account",
             Self::Addons => "Add-ons",
             Self::Logging => "Logging",
             Self::About => "About",
@@ -61,7 +58,6 @@ impl Category {
                 "Clear OpenSubtitles API key",
             ],
             Self::OpenSubtitles => &["Username", "Password"],
-            Self::Auvio => &["E-mail", "Password"],
             Self::Addons => &[],
             Self::Logging => &["Log level"],
             Self::About => &["Version", "Address", "Database", "Secret key"],
@@ -76,7 +72,6 @@ impl Category {
                 Some("opensubtitles.username"),
                 Some("opensubtitles.password"),
             ],
-            Self::Auvio => &[Some("auvio.username"), Some("auvio.password")],
             Self::Addons | Self::Logging | Self::About => &[],
         };
         names.get(row).copied().flatten()
@@ -86,7 +81,7 @@ impl Category {
     pub fn cleared(self, row: usize) -> Option<&'static str> {
         let names: &[Option<&str>] = match self {
             Self::ApiKeys => &[None, TMDB_KEY, None, OPENSUBTITLES_KEY],
-            Self::OpenSubtitles | Self::Auvio | Self::Addons | Self::Logging | Self::About => &[],
+            Self::OpenSubtitles | Self::Addons | Self::Logging | Self::About => &[],
         };
         names.get(row).copied().flatten()
     }
