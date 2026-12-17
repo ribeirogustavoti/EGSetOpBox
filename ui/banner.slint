@@ -1,0 +1,144 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Home's banner (M11): the title's backdrop behind gradients, a `FEATURED` pill with movie or
+// series, the title, the facts line, two lines of overview, and the `Play` and `More info`
+// buttons, the focused one ringed.
+
+import { Theme, FocusRing } from "theme.slint";
+
+// What the banner shows.
+export struct BannerView {
+    visible: bool,
+    // `MOVIE` or `SERIES`.
+    kind: string,
+    title: string,
+    // The year, the runtime or the seasons, and the genres.
+    facts: string,
+    overview: string,
+    backdrop: image,
+    has-backdrop: bool,
+    // The focused button: 0 none, 1 `Play`, 2 `More info`.
+    focus: int,
+}
+
+component BannerButton inherits Rectangle {
+    in property <string> label;
+    in property <bool> primary;
+    in property <bool> focused;
+
+    height: 64px;
+    border-radius: self.height / 2;
+    background: root.primary ? Theme.text : #ffffff26;
+
+    Text {
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        text: root.label;
+        color: root.primary ? #000000 : Theme.text;
+        font-size: 28px;
+        font-weight: 600;
+    }
+
+    FocusRing {
+        border-radius: parent.border-radius;
+        shown: root.focused;
+    }
+}
+
+export component Banner inherits Rectangle {
+    in property <BannerView> view;
+
+    border-radius: 24px;
+    background: #ffffff0f;
+    clip: true;
+
+    if root.view.has-backdrop: Image {
+        width: parent.width;
+        height: parent.height;
+        source: root.view.backdrop;
+        image-fit: cover;
+    }
+
+    Rectangle {
+        background: @linear-gradient(90deg, #000000f2 0%, #000000b3 45%, #00000000 80%);
+    }
+
+    Rectangle {
+        background: @linear-gradient(0deg, #000000cc 0%, #00000000 50%);
+    }
+
+    Rectangle {
+        border-radius: parent.border-radius;
+        border-width: 1px;
+        border-color: Theme.panel-ring;
+    }
+
+    Rectangle {
+        x: 56px;
+        y: 40px;
+        width: pill.preferred-width + 32px;
+        height: 40px;
+        border-radius: 20px;
+        background: Theme.accent;
+
+        pill := Text {
+            horizontal-alignment: center;
+            vertical-alignment: center;
+            text: "FEATURED  ·  " + root.view.kind;
+            color: Theme.text;
+            font-size: 22px;
+            font-weight: 600;
+            letter-spacing: 2px;
+        }
+    }
+
+    Text {
+        x: 56px;
+        y: 92px;
+        width: parent.width * 0.6;
+        overflow: elide;
+        text: root.view.title;
+        color: Theme.text;
+        font-size: 64px;
+        font-weight: 700;
+    }
+
+    Text {
+        x: 56px;
+        y: 176px;
+        width: parent.width * 0.6;
+        overflow: elide;
+        text: root.view.facts;
+        color: Theme.text-mid;
+        font-size: 28px;
+    }
+
+    Text {
+        x: 56px;
+        y: 220px;
+        width: parent.width * 0.55;
+        height: 76px;
+        wrap: word-wrap;
+        overflow: elide;
+        text: root.view.overview;
+        color: Theme.text-high;
+        font-size: 28px;
+    }
+
+    BannerButton {
+        x: 56px;
+        y: 312px;
+        width: 200px;
+        label: "▶  Play";
+        primary: true;
+        focused: root.view.focus == 1;
+    }
+
+    BannerButton {
+        x: 280px;
+        y: 312px;
+        width: 240px;
+        label: "More info";
+        primary: false;
+        focused: root.view.focus == 2;
+    }
+}
