@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! The frame around Home, Live TV and Settings on the window (M11): the section shown and
-//! the sidebar's focus, and the header's title and message.
+//! The frame around Home, Live TV, Add-ons and Settings on the window (M11): the section
+//! shown and the sidebar's focus, and the header's title and message.
 
 use slint::ModelRc;
 
@@ -25,7 +25,12 @@ pub(super) fn show(window: &Placeholder, state: &mut State, screen: &Screen) {
         return;
     }
     let (entry, title, message, focus) = if state.settings.is_open() {
-        (Entry::Settings, Entry::Settings.name().to_owned(), "", None)
+        let entry = if state.settings.is_addons() {
+            Entry::Addons
+        } else {
+            Entry::Settings
+        };
+        (entry, entry.name().to_owned(), "", None)
     } else if state.home.is_open() {
         let (entry, message, focus) = state.home.frame();
         (entry, entry.name().to_owned(), message, focus)
