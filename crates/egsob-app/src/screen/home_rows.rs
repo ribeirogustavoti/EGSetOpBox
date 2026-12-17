@@ -54,7 +54,12 @@ pub(super) fn poster_row(
             }
         })
         .collect();
-    (!posters.is_empty()).then(|| row(title, posters))
+    let caption = if title.is_empty() {
+        String::new()
+    } else {
+        count(posters.len(), "title")
+    };
+    (!posters.is_empty()).then(|| row(title, &caption, posters))
 }
 
 /// The row of the favourite `channels` (by index in `all`), each with its number, name and
@@ -77,7 +82,8 @@ pub(super) fn favourites_row(
             }
         })
         .collect();
-    (!tiles.is_empty()).then(|| row(FAVOURITES, tiles))
+    let caption = count(tiles.len(), "channel");
+    (!tiles.is_empty()).then(|| row(FAVOURITES, &caption, tiles))
 }
 
 /// `share` (0 to 1) for the window.
@@ -89,10 +95,17 @@ fn share(share: f64) -> f32 {
     share as f32
 }
 
-/// A row titled `title` with `posters`.
-fn row(title: &str, posters: Vec<HomePoster>) -> HomeRow {
+/// `n` and `noun` in capitals, plural but for one, e.g. `20 TITLES`.
+fn count(n: usize, noun: &str) -> String {
+    let plural = if n == 1 { "" } else { "s" };
+    format!("{n} {noun}{plural}").to_uppercase()
+}
+
+/// A row titled `title` with `caption` and `posters`.
+fn row(title: &str, caption: &str, posters: Vec<HomePoster>) -> HomeRow {
     HomeRow {
         title: title.into(),
+        caption: caption.into(),
         posters: ModelRc::new(VecModel::from(posters)),
         first: 0,
     }
