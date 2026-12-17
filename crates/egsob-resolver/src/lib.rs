@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! Resolver: yt-dlp management, HLS/DASH and DRM detection.
 
+mod addons;
 mod drm;
 mod error;
 mod fetch;
@@ -13,6 +14,7 @@ mod update;
 mod widevine;
 mod youtube;
 
+pub use addons::{ADDON_INDEX, AddonRelease, fetch_addon_index, parse_addon_index};
 pub use drm::{Manifest, dash_has_drm, has_drm, hls_first_variant, hls_has_drm};
 pub use error::ResolverError;
 pub use fetch::{download_verified, fetch_text, published_sha256, sha256_of_file};
