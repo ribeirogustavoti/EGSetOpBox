@@ -49,6 +49,16 @@ pub struct Watch {
     pub tmdb_id: u64,
 }
 
+/// Where a title of Continue watching was left (M11): the share of it watched, and for a
+/// series the episode in progress.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Left {
+    /// The position over the duration, from 0 to 1.
+    pub share: f64,
+    /// A series' episode in progress: its season and its number.
+    pub episode: Option<(u32, u32)>,
+}
+
 /// What saving a position did.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Saved {
@@ -138,6 +148,26 @@ pub(crate) fn continue_row(
     })
 }
 
+/// Whether `entry` is the movie or series of `poster`: the same TMDB id, or the same
+/// Stremio id.
+fn same_title(entry: &ProgressEntry, poster: &Poster) -> bool {
+    if media_kind(&entry.kind) != Some(poster.kind) {
+        return false;
+    }
+    match &poster.stremio {
+        Some(stremio) => entry.tmdb_id == 0 && title_id(&entry.media_id) == Some(&stremio.id),
+        None => entry.tmdb_id != 0 && entry.tmdb_id == poster.tmdb_id,
+    }
+}
+
+/// The season and the episode of `series:<id>:<season>:<episode>`.
+fn episode_of(media_id: &str) -> Option<(u32, u32)> {
+    let mut parts = media_id.strip_prefix("series:")?.rsplitn(3, ':');
+    let episode = parts.next()?.parse().ok()?;
+    let season = parts.next()?.parse().ok()?;
+    Some((season, episode))
+}
+
 /// The first of `addons` whose manifest (in `manifests`, when it could be read) answers the
 /// meta of the title `id` of Stremio type `kind`.
 fn meta_addon(
@@ -156,6 +186,23 @@ fn meta_addon(
 }
 
 impl Store {
+    /// Where each of `posters` was left: its movie's or series' most recent position;
+    /// `None` for a title without one or with no duration.
+    #[must_use]
+    pub fn left_at(&self, posters: &[Poster]) -> Vec<Option<Left>> {
+        let entries = in_progress(self);
+        (posters.iter())
+            .map(|poster| {
+                let entry = entries.iter().find(|entry| same_title(entry, poster))?;
+                let share = entry.position_s / entry.duration_s.filter(|d| *d > 0.0)?;
+                Some(Left {
+                    share: share.clamp(0.0, 1.0),
+                    episode: episode_of(&entry.media_id),
+                })
+            })
+            .collect()
+    }
+
     /// Where `media_id` was left, in seconds, when it is between 2 % and 90 % of its
     /// duration; `None` otherwise or when it cannot be read.
     #[must_use]
