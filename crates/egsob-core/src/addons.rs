@@ -86,6 +86,15 @@ impl LoadedAddons {
         })
     }
 
+    /// How many loaded add-ons are enabled in `store`; every one without it (the Sources
+    /// box, M11).
+    #[must_use]
+    pub fn enabled_count(&self, store: Option<&Store>) -> usize {
+        (self.addons.iter())
+            .filter(|addon| enabled(store, &addon.manifest.addon.id))
+            .count()
+    }
+
     /// What the Settings page of the loaded add-on at `index` shows (D-372).
     #[must_use]
     pub fn facts(&self, index: usize) -> Option<AddonFacts> {
