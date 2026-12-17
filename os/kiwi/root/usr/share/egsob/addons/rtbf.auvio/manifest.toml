@@ -5,7 +5,7 @@
 [addon]
 id = "rtbf.auvio"
 name = "RTBF Auvio"
-version = "1.0.0"
+version = "1.1.0"
 api = 2
 description = "La Une, Tipik and La Trois live, with an RTBF Auvio account"
 languages = ["fr"]
@@ -35,4 +35,7 @@ epg_id = "LaTrois.be@SD"
 entry = "main.rhai"
 net_allow = ["accounts.eu1.gigya.com", "exposure.api.redbee.live"]
 account = "auvio"
+account_label = "E-mail"
+# The daily update checks a new copy with a visitor's run of La Trois (Chat Master D-370).
+test = "la_trois"
 widevine = true
