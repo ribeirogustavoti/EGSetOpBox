@@ -283,7 +283,14 @@ pub(super) fn show(window: &Placeholder, state: &mut State, screen: &Screen) {
         in_menu,
         rows: ModelRc::from(Rc::clone(&home.model)),
         banner: (home.banner.as_ref()).map_or_else(BannerView::default, |banner| {
-            banner_view(banner.poster().kind, &banner.poster().title)
+            let poster = banner.poster();
+            banner_view(
+                poster.kind,
+                &poster.title,
+                banner.info(),
+                0,
+                &mut home.images,
+            )
         }),
         in_banner: false,
         top: index(top),

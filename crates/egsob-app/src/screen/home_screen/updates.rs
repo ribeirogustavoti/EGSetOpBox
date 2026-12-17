@@ -17,7 +17,7 @@ const NOTHING_FOUND: &str = "Nothing found";
 use crate::ui::HomeRow;
 
 /// Takes the rows the feed sent, loading their posters; Continue watching's show how much
-/// of each was watched, and the banner's title is chosen (M11).
+/// of each was watched, and the banner's title is chosen, its details asked (M11).
 pub(super) fn take_feed(state: &mut State) {
     let Some(rows) = state.home.feed.take() else {
         return;
@@ -42,7 +42,15 @@ pub(super) fn take_feed(state: &mut State) {
             poster_row(&row.title, &row.posters, &left, &mut home.images)
         })
         .collect();
-    home.banner = Banner::choose(&rows);
+    let banner = Banner::choose(&rows);
+    match banner {
+        Some((banner, _)) if home.banner.as_ref().is_some_and(|old| old.shows(&banner)) => {}
+        Some((banner, query)) => {
+            home.queries.ask(query);
+            home.banner = Some(banner);
+        }
+        None => home.banner = None,
+    }
     home.favourites.1 = -1;
 }
 
@@ -51,6 +59,9 @@ pub(super) fn take_feed(state: &mut State) {
 /// come.
 pub(super) fn take_answers(home: &mut HomeScreen) {
     while let Some(answer) = home.queries.take() {
+        if let (Some(banner), Answer::Details(info)) = (&mut home.banner, &answer) {
+            banner.take_details(info);
+        }
         if let Some(details) = &mut home.details {
             match &answer {
                 Answer::Details(info) => {
