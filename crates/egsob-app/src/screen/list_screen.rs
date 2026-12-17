@@ -26,6 +26,7 @@ pub(super) fn on_hover(state: &mut State, row: i32) {
         && state.guide_grid.is_none()
         && let Ok(row) = usize::try_from(row)
     {
+        state.sidebar.clear();
         state.list.set(state.list.top() + row);
     }
 }

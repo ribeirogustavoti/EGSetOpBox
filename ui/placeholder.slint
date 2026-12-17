@@ -88,6 +88,8 @@ export component Placeholder inherits Window {
     callback remote();
     // The mouse moved (D-251).
     callback pointer-moved();
+    // The mouse is over entry `index` of the sidebar (M11).
+    callback sidebar-hover(int);
     // The mouse is over row `row` of `list-titles` (D-251).
     callback list-hover(int);
     // The mouse is over a settings category or a row of the focused category (D-269).
@@ -224,6 +226,9 @@ export component Placeholder inherits Window {
         date: root.date;
         build-line: root.build-line;
         address: root.address;
+        hovered(index) => {
+            root.sidebar-hover(index);
+        }
         moved => {
             root.pointer-moved();
         }
