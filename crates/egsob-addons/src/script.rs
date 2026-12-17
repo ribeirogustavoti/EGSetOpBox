@@ -11,10 +11,12 @@ use rhai::{AST, Dynamic, Engine, EvalAltResult, Map, Scope};
 use self::context::SessionCell;
 use crate::AddonError;
 
+mod check;
 mod context;
 mod http;
 mod text;
 
+pub use check::check_script;
 pub use context::{Account, Context};
 
 /// Most operations one call may run.
@@ -99,14 +101,7 @@ pub fn run_script(call: &ScriptCall, context: &Context) -> Resolved {
 
 /// What the script's function returns.
 fn run(call: &ScriptCall, context: &Context, session: &SessionCell) -> Result<Dynamic, AddonError> {
-    if call.entry.is_empty() || call.entry.contains('/') || call.entry == ".." {
-        return Err(AddonError::Invalid(format!(
-            "script entry \"{}\" is not a file name",
-            call.entry
-        )));
-    }
-    let path = call.folder.join(&call.entry);
-    let text = fs::read_to_string(&path).map_err(|source| AddonError::Io { path, source })?;
+    let text = source(call)?;
     let mut engine = engine(call, Instant::now());
     context::register(&mut engine, context, session);
     let ast: AST = engine
@@ -115,6 +110,18 @@ fn run(call: &ScriptCall, context: &Context, session: &SessionCell) -> Result<Dy
     engine
         .call_fn(&mut Scope::new(), &ast, &call.function, ())
         .map_err(|error| failure(&call.function, &error))
+}
+
+/// The text of the script, whose entry must be a file name in the add-on's folder.
+fn source(call: &ScriptCall) -> Result<String, AddonError> {
+    if call.entry.is_empty() || call.entry.contains('/') || call.entry == ".." {
+        return Err(AddonError::Invalid(format!(
+            "script entry \"{}\" is not a file name",
+            call.entry
+        )));
+    }
+    let path = call.folder.join(&call.entry);
+    fs::read_to_string(&path).map_err(|source| AddonError::Io { path, source })
 }
 
 /// A fresh engine with every limit set and the host API for `call`; `eval` and `import`
