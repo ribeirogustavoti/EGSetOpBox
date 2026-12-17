@@ -86,6 +86,23 @@ impl LoadedAddons {
         })
     }
 
+    /// What the Settings page of the loaded add-on at `index` shows (D-372).
+    #[must_use]
+    pub fn facts(&self, index: usize) -> Option<AddonFacts> {
+        let addon = self.addons.get(index)?;
+        let info = &addon.manifest.addon;
+        let script = addon.manifest.script.as_ref();
+        Some(AddonFacts {
+            id: info.id.clone(),
+            name: info.name.clone(),
+            version: info.version.clone(),
+            updated: addon.updated,
+            account: script.and_then(|script| script.account.clone()),
+            account_label: (script.and_then(|script| script.account_label.clone()))
+                .unwrap_or_else(|| USER_NAME.to_owned()),
+        })
+    }
+
     /// The channels of every loaded add-on, enabled or not, whose manifest gives an `epg_id`
     /// (D-310), for the guide updates.
     #[must_use]
@@ -123,6 +140,26 @@ impl LoadedAddons {
             .flat_map(|addon| items(&addon.folder, &addon.manifest))
             .collect()
     }
+}
+
+/// The name of an account's user name row when the manifest gives none (D-372).
+const USER_NAME: &str = "User name";
+
+/// What an add-on's page in Settings shows (D-372).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AddonFacts {
+    /// Its id, e.g. `rtbf.auvio`.
+    pub id: String,
+    /// Its name, e.g. `RTBF Auvio`.
+    pub name: String,
+    /// The version in use.
+    pub version: String,
+    /// Whether that is a downloaded update rather than the image's copy.
+    pub updated: bool,
+    /// The account whose user name and password it reads, e.g. `auvio`.
+    pub account: Option<String>,
+    /// The name of the account's user name row, e.g. `E-mail`.
+    pub account_label: String,
 }
 
 /// Tells when the daily update has put an add-on update in place (D-371): the stamp in the

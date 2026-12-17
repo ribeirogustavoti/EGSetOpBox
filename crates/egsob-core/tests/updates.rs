@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 
 use std::time::{Duration, SystemTime};
 
-use egsob_core::{AddonUpdates, LoadedAddons};
+use egsob_core::{AddonFacts, AddonUpdates, LoadedAddons};
 
 fn manifest(id: &str, version: &str, channel: &str) -> String {
     format!(
@@ -90,5 +90,33 @@ fn a_new_stamp_tells_that_an_update_was_put_in_place() {
     assert!(!watch.changed());
     let mut empty = AddonUpdates::watch(&dir.join("missing"));
     assert!(!empty.changed());
+    fs::remove_dir_all(dir).ok();
+}
+
+#[test]
+fn an_add_on_page_shows_its_version_and_account() {
+    let dir = temp_dir("facts").unwrap();
+    let account = "[addon]\nid = \"f.account\"\nname = \"F\"\nversion = \"1.0.0\"\napi = 2\n\n\
+                   [[channel]]\nname = \"F\"\nresolve = \"f\"\n\n[script]\nentry = \"m.rhai\"\n\
+                   account = \"f\"\naccount_label = \"E-mail\"\n";
+    write(&dir.join("image"), "f.account", account).unwrap();
+    let addons = LoadedAddons::load_updated(&dir.join("image"), Some(&dir.join("updates")), None);
+    assert_eq!(
+        addons.facts(0),
+        Some(AddonFacts {
+            id: "a.newer".to_owned(),
+            name: "a.newer".to_owned(),
+            version: "1.1.0".to_owned(),
+            updated: true,
+            account: None,
+            account_label: "User name".to_owned(),
+        })
+    );
+    let image = addons.facts(1).unwrap();
+    assert_eq!((image.version.as_str(), image.updated), ("1.2.0", false));
+    let with_account = addons.facts(4).unwrap();
+    assert_eq!(with_account.account.as_deref(), Some("f"));
+    assert_eq!(with_account.account_label, "E-mail");
+    assert_eq!(addons.facts(5), None);
     fs::remove_dir_all(dir).ok();
 }
