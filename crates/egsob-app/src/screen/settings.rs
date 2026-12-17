@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! The settings screen's categories, rows and focus (Chat Master D-269, D-274, D-289,
-//! D-332).
+//! D-332); the Add-ons section is the same screen with the add-ons only (M11).
 
 use egsob_core::Action;
 
@@ -12,7 +12,7 @@ pub enum Category {
     /// The user of the subtitle service.
     OpenSubtitles,
     /// The loaded add-ons, each with its page and its account (D-372), then the Stremio
-    /// add-ons.
+    /// add-ons: the Add-ons section's only category.
     Addons,
     /// The log level.
     Logging,
@@ -26,14 +26,16 @@ const TMDB_KEY: Option<&str> = Some("tmdb.api_key");
 /// The subtitle service's key's name in the store (D-274).
 const OPENSUBTITLES_KEY: Option<&str> = Some("opensubtitles.api_key");
 
-/// The categories, top to bottom.
-pub const CATEGORIES: [Category; 5] = [
+/// The settings' categories, top to bottom.
+pub const CATEGORIES: [Category; 4] = [
     Category::ApiKeys,
     Category::OpenSubtitles,
-    Category::Addons,
     Category::Logging,
     Category::About,
 ];
+
+/// The Add-ons section's category.
+pub const ADDONS: [Category; 1] = [Category::Addons];
 
 impl Category {
     /// The name on the left.
@@ -92,7 +94,8 @@ impl Category {
 pub enum Outcome {
     /// Nothing more: the focus may have moved.
     Stay,
-    /// Back on the categories: return to the list.
+    /// Back on the categories, or on the Add-ons section's rows: the focus goes to the
+    /// sidebar.
     Close,
     /// OK, Left or Right on row `row` of `category`: the app acts on that row.
     Row {
@@ -105,22 +108,51 @@ pub enum Outcome {
     },
 }
 
-/// The focused category, and the focused row once the category is entered.
-#[derive(Debug, Default, Clone, PartialEq, Eq)]
+/// The categories shown, the focused category, and the focused row once the category is
+/// entered.
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SettingsFocus {
+    list: &'static [Category],
     category: usize,
     row: Option<usize>,
     /// How many rows [`Category::Addons`] has.
     addons: usize,
 }
 
+impl Default for SettingsFocus {
+    fn default() -> Self {
+        Self::new(0)
+    }
+}
+
 impl SettingsFocus {
-    /// The focus on the first category, with `addons` add-on rows.
+    /// The settings, the focus on the first category, with `addons` add-on rows.
     pub fn new(addons: usize) -> Self {
         Self {
+            list: &CATEGORIES,
+            category: 0,
+            row: None,
             addons,
-            ..Self::default()
         }
+    }
+
+    /// The Add-ons section, the focus on its first row of `addons`.
+    pub fn addons(addons: usize) -> Self {
+        Self {
+            list: &ADDONS,
+            row: (addons > 0).then_some(0),
+            ..Self::new(addons)
+        }
+    }
+
+    /// The categories shown, top to bottom.
+    pub fn categories(&self) -> &'static [Category] {
+        self.list
+    }
+
+    /// Whether this is the Add-ons section.
+    pub fn is_addons(&self) -> bool {
+        self.list == ADDONS
     }
 
     /// Sets how many rows [`Category::Addons`] has (a Stremio add-on was added or
@@ -144,7 +176,7 @@ impl SettingsFocus {
 
     /// The focused category.
     pub fn category(&self) -> Category {
-        CATEGORIES[self.category]
+        self.list[self.category]
     }
 
     /// The index of the focused category.
@@ -158,8 +190,8 @@ impl SettingsFocus {
     }
 
     /// Does `action` (D-269): Up/Down move, Right or OK enter the category when it has rows,
-    /// Back goes up a level and finally closes the screen; OK, Left and Right on a row are
-    /// the app's.
+    /// Back goes up a level and finally to the sidebar (the Add-ons section's rows straight
+    /// to it); OK, Left and Right on a row are the app's.
     pub fn act(&mut self, action: Action) -> Outcome {
         match self.row {
             None => self.on_categories(action),
@@ -169,7 +201,7 @@ impl SettingsFocus {
 
     /// Focuses category `index`, on the categories; past the end, nothing changes.
     pub fn hover_category(&mut self, index: usize) {
-        if index < CATEGORIES.len() {
+        if index < self.list.len() {
             self.category = index;
             self.row = None;
         }
@@ -185,7 +217,7 @@ impl SettingsFocus {
     fn on_categories(&mut self, action: Action) -> Outcome {
         match action {
             Action::Up => self.category = self.category.saturating_sub(1),
-            Action::Down => self.category = (self.category + 1).min(CATEGORIES.len() - 1),
+            Action::Down => self.category = (self.category + 1).min(self.list.len() - 1),
             Action::Right | Action::Ok if self.rows() > 0 => self.row = Some(0),
             Action::Back => return Outcome::Close,
             _ => {}
@@ -198,6 +230,7 @@ impl SettingsFocus {
         match action {
             Action::Up => self.row = Some(row.saturating_sub(1)),
             Action::Down => self.row = Some((row + 1).min(last)),
+            Action::Back if self.is_addons() => return Outcome::Close,
             Action::Back => self.row = None,
             Action::Ok | Action::Left | Action::Right => {
                 return Outcome::Row {
