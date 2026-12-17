@@ -177,3 +177,49 @@ fn a_search_shows_movies_then_series() {
     let lines: Vec<(&str, usize)> = lines.iter().map(|(t, n)| (t.as_str(), *n)).collect();
     assert_eq!(lines, [("", 6), ("", 1)]);
 }
+
+#[test]
+fn the_banner_takes_the_focus_once_then_down_and_up_move_between_it_and_the_rows() {
+    let mut home = home(&[3, 2]);
+    assert_eq!(home.banner(), (false, 0));
+    home.set_banner(true);
+    assert_eq!(home.banner(), (true, 1));
+    assert_eq!(home.ok(), Picked::Play);
+    home.side(1);
+    assert_eq!(home.ok(), Picked::MoreInfo);
+    home.side(1);
+    assert_eq!(home.banner(), (true, 2));
+    home.down(1);
+    assert_eq!(home.banner(), (false, 0));
+    assert_eq!(home.ok(), Picked::Poster { row: 0, column: 0 });
+    home.down(1);
+    home.down(-1);
+    home.down(-1);
+    assert_eq!(home.banner(), (true, 2));
+}
+
+#[test]
+fn left_from_play_reaches_the_menu_and_right_comes_back() {
+    let mut home = home(&[3]);
+    home.set_banner(true);
+    home.side(-1);
+    assert_eq!(home.ok(), Picked::Entry(Entry::Home));
+    assert_eq!(home.banner(), (true, 0));
+    home.down(1);
+    assert_eq!(home.ok(), Picked::Entry(Entry::LiveTv));
+    home.side(1);
+    assert_eq!(home.ok(), Picked::Play);
+}
+
+#[test]
+fn a_banner_coming_leaves_the_focus_in_the_menu() {
+    let mut home = home(&[3]);
+    home.set_banner(true);
+    home.set_banner(false);
+    assert_eq!(home.banner(), (false, 0));
+    home.focus_menu(Entry::Home);
+    home.set_banner(true);
+    assert_eq!(home.ok(), Picked::Entry(Entry::Home));
+    home.focus_rows();
+    assert_eq!(home.ok(), Picked::Play);
+}
