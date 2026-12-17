@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// The channel list (Chat Master D-250, D-257, D-305, D-311, D-340): the group shown and the
-// clock at the top, the visible titles in a centred column 1600 px wide with the focused row
-// highlighted, a favourite's star after its name (a long name is cut with … so the star always
-// shows) and the programme now on in grey, and the build line with the box's address at the
-// bottom. The mouse focuses the row under it, a left click is OK and a right click Back (D-251).
+// The channel list inside the frame (Chat Master D-250, D-257, D-305, D-311, D-340; M11): the
+// visible titles with the focused row ringed, a
+// favourite's star after its name (a long name is cut with … so the star always shows) and the
+// programme now on in grey; the group shown is the frame's title. The mouse focuses the row
+// under it, a left click is OK and a right click Back (D-251).
+
+import { Theme, FocusRing } from "theme.slint";
+import { Frame } from "shell.slint";
 
 export component TestList inherits Rectangle {
-    // The group shown, e.g. `All channels` (D-305).
-    in property <string> heading;
     // The titles on screen: at most 8, the rows that fit (D-257).
     in property <[string]> titles;
     // The programme now on each row's channel, or empty (D-311).
@@ -16,10 +17,6 @@ export component TestList inherits Rectangle {
     in property <[bool]> stars;
     // Index in `titles` of the focused row.
     in property <int> focused;
-    in property <string> clock;
-    in property <string> build-line;
-    // `IP <address>` or `no network` (D-258).
-    in property <string> address;
 
     // The pointer is over row `row` of `titles`.
     callback hovered(int);
@@ -32,45 +29,25 @@ export component TestList inherits Rectangle {
 
     // The row of `titles` at (`x`, `y`), or -1 outside the rows.
     pure function row-at(x: length, y: length) -> int {
-        let row = Math.floor((y - 220px) / 90px);
-        if x < (root.width - 1600px) / 2 || x > (root.width + 1600px) / 2 || y < 220px
-            || row >= root.titles.length || y - 220px - row * 90px > 80px {
+        let row = Math.floor((y - Frame.content-y) / 90px);
+        if x < Frame.content-x || x > root.width - Frame.content-x || y < Frame.content-y
+            || row >= root.titles.length || y - Frame.content-y - row * 90px > 80px {
             return -1;
         }
         return row;
     }
 
-    background: #101010;
-
-    Text {
-        x: 80px;
-        y: 60px;
-        text: root.heading;
-        color: #ffffff;
-        font-size: 72px;
-    }
-
-    Text {
-        x: 0;
-        y: 60px;
-        width: parent.width - 80px;
-        horizontal-alignment: right;
-        text: root.clock;
-        color: #ffffff;
-        font-size: 72px;
-    }
-
     for title[index] in root.titles: Rectangle {
-        x: (parent.width - self.width) / 2;
-        y: 220px + index * 90px;
-        width: 1600px;
+        x: Frame.content-x;
+        y: Frame.content-y + index * 90px;
+        width: parent.width - 2 * Frame.content-x;
         height: 80px;
-        border-radius: 12px;
-        background: index == root.focused ? #2a6ad8 : transparent;
+        border-radius: Theme.radius;
+        background: index == root.focused ? Theme.panel : transparent;
 
         HorizontalLayout {
             x: 40px;
-            width: root.nows[index] == "" ? parent.width - 80px : 880px;
+            width: root.nows[index] == "" ? parent.width - 80px : 700px;
             height: parent.height;
             spacing: 20px;
 
@@ -81,7 +58,7 @@ export component TestList inherits Rectangle {
                 vertical-alignment: center;
                 overflow: elide;
                 text: title;
-                color: #ffffff;
+                color: Theme.text;
                 font-size: 48px;
             }
 
@@ -89,7 +66,7 @@ export component TestList inherits Rectangle {
                 horizontal-stretch: 0;
                 vertical-alignment: center;
                 text: "★";
-                color: #ffffff;
+                color: Theme.text;
                 font-size: 48px;
             }
 
@@ -99,26 +76,20 @@ export component TestList inherits Rectangle {
         }
 
         Text {
-            x: 960px;
-            width: parent.width - 1000px;
+            x: 780px;
+            width: parent.width - 820px;
             height: parent.height;
             horizontal-alignment: right;
             vertical-alignment: center;
             overflow: elide;
             text: root.nows[index];
-            color: index == root.focused ? #dde6f8 : #9a9a9a;
+            color: index == root.focused ? Theme.text-high : Theme.text-mid;
             font-size: 40px;
         }
-    }
 
-    Text {
-        x: 0;
-        y: parent.height - 110px;
-        width: parent.width;
-        horizontal-alignment: center;
-        text: root.build-line + "   ·   " + root.address;
-        color: #9a9a9a;
-        font-size: 40px;
+        FocusRing {
+            shown: index == root.focused;
+        }
     }
 
     TouchArea {

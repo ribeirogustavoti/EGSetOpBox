@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! The list on the window: its keys, the mouse over its rows and what it shows: the channels
 //! with their numbers, favourites and the programme now on (Chat Master D-250, D-251, D-257,
-//! D-305, D-311); Settings opens from Home only (D-373).
+//! D-305, D-311); the group shown is the frame's title (M11); Settings opens from Home only
+//! (D-373).
 
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
@@ -14,8 +15,9 @@ use super::{State, guide_grid};
 use crate::autoplay::Screen;
 use crate::ui::Placeholder;
 
-/// The list's only row when no add-on gives a channel (D-373).
-const NO_CHANNELS: &str = "No channels: turn an add-on on in Settings";
+/// The list's only row when no add-on gives a channel (D-373); the add-ons are in their own
+/// section (M11).
+const NO_CHANNELS: &str = "No channels: turn an add-on on in Add-ons";
 
 /// The mouse over row `row` of the visible titles focuses that item, on the list (D-251).
 pub(super) fn on_hover(state: &mut State, row: i32) {
@@ -155,7 +157,6 @@ pub(super) fn show_list(window: &Placeholder, state: &mut State, screen: &Screen
     }
     let at = unix_now();
     if state.guide.rows_due(at) || state.shown_top != Some(top) {
-        window.set_list_heading(state.groups.name().into());
         let visible = state.groups.visible(&state.channels);
         let channels = visible.iter().map(|index| row(&state.channels[*index]));
         let none = (state.channels.is_empty()).then(|| NO_CHANNELS.to_owned());
