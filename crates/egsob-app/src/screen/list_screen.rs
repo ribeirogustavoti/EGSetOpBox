@@ -1,9 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! The list on the window: its keys, the mouse over its rows and what it shows: the channels
 //! with their numbers, favourites and the programme now on (Chat Master D-250, D-251, D-257,
-//! D-269, D-305, D-311).
+//! D-305, D-311); Settings opens from Home only (D-373).
 
-use std::iter;
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 use egsob_core::{Action, Channel, Store, log};
@@ -11,10 +10,12 @@ use slint::{ModelRc, SharedString, VecModel};
 
 use super::groups::Groups;
 use super::list::{ListFocus, ROWS};
-use super::settings_screen::SETTINGS_TITLE;
 use super::{State, guide_grid};
 use crate::autoplay::Screen;
 use crate::ui::Placeholder;
+
+/// The list's only row when no add-on gives a channel (D-373).
+const NO_CHANNELS: &str = "No channels: turn an add-on on in Settings";
 
 /// The mouse over row `row` of the visible titles focuses that item, on the list (D-251).
 pub(super) fn on_hover(state: &mut State, row: i32) {
@@ -29,8 +30,8 @@ pub(super) fn on_hover(state: &mut State, row: i32) {
 
 /// What an action does on the list (D-250, D-305, D-308): Up/Down move the focus by one row,
 /// channel up/down by one screen, Left/Right show the previous or next group, the favourite
-/// key marks or unmarks the focused channel, OK plays the focused channel or, on the last
-/// row, opens the settings screen (D-269), Back returns to Home (D-327).
+/// key marks or unmarks the focused channel, OK plays the focused channel, Back returns to
+/// Home (D-327).
 pub(super) fn on_list(state: &mut State, action: Action) {
     let page = ROWS.cast_signed();
     let visible = state.groups.visible(&state.channels);
@@ -49,10 +50,11 @@ pub(super) fn on_list(state: &mut State, action: Action) {
                 toggle_favourite(state, *index);
             }
         }
-        Action::Ok => match visible.get(state.list.focus()) {
-            Some(index) => state.autoplay.play(*index),
-            None => state.settings.open(),
-        },
+        Action::Ok => {
+            if let Some(index) = visible.get(state.list.focus()) {
+                state.autoplay.play(*index);
+            }
+        }
         Action::Back => state.home.open(),
         _ => {}
     }
@@ -75,7 +77,7 @@ fn toggle_favourite(state: &mut State, index: usize) {
 
 /// A new list focus on the first row of the group shown, and its titles shown again.
 pub(super) fn reset(state: &mut State) {
-    let rows = state.groups.visible(&state.channels).len() + 1;
+    let rows = state.groups.visible(&state.channels).len();
     state.list = ListFocus::new(rows);
     state.shown_top = None;
 }
@@ -135,8 +137,8 @@ pub(super) fn zap(state: &mut State, by: isize) {
     }
 }
 
-/// Shows the list's visible titles, the last one `Settings`, the programme now on each
-/// channel and the focus (D-250, D-257, D-269, D-311); the rows are set again only when the
+/// Shows the list's visible titles, or that there are no channels (D-373), the programme now
+/// on each channel and the focus (D-250, D-257, D-311); the rows are set again only when the
 /// list scrolls, a new guide is stored or a new minute begins. Writes `list shown` (D-252)
 /// each time the list appears.
 pub(super) fn show_list(window: &Placeholder, state: &mut State, screen: &Screen) {
@@ -156,7 +158,8 @@ pub(super) fn show_list(window: &Placeholder, state: &mut State, screen: &Screen
         window.set_list_heading(state.groups.name().into());
         let visible = state.groups.visible(&state.channels);
         let channels = visible.iter().map(|index| row(&state.channels[*index]));
-        let rows = channels.chain(iter::once(SETTINGS_TITLE.to_owned()));
+        let none = (state.channels.is_empty()).then(|| NO_CHANNELS.to_owned());
+        let rows = channels.chain(none);
         let titles: Vec<SharedString> = (rows.skip(top).take(ROWS))
             .map(SharedString::from)
             .collect();

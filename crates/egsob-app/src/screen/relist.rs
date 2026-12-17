@@ -5,13 +5,11 @@ use egsob_core::{Channel, TestItem};
 
 use super::{State, list_screen};
 
-/// Makes the channel list again at once and keeps the list's focus on its last row,
-/// Settings.
+/// Makes the channel list again at once, the focus on its first row.
 pub(super) fn relist(state: &mut State) {
     state.channels = state.settings.channels();
     state.autoplay.replace_after(0, items(&state.channels));
     list_screen::reset(state);
-    state.list.set(usize::MAX);
 }
 
 /// What auto-play plays for `channels`: each one's name and source.

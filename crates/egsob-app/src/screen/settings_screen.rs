@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! The settings screen on the window: opened from the list's last row, its actions and its
-//! rows (Chat Master D-269, D-274, D-289, D-332).
+//! The settings screen on the window: opened from Home (D-373), its actions and its
+//! rows (Chat Master D-269, D-274, D-289, D-332, D-372).
 
 use egsob_core::{Action, Channel, LoadedAddons, SecretStatus, Store, channel_list, log};
 use slint::{ModelRc, SharedString, VecModel};
@@ -15,9 +15,6 @@ use stremio::{STREMIO_URL, StremioRows};
 mod addon_page;
 mod addon_rows;
 mod stremio;
-
-/// The list's last row, which opens the settings screen (D-269).
-pub const SETTINGS_TITLE: &str = "Settings";
 
 /// The secret shown without its last characters (D-269).
 const PASSWORD: &str = ".password";
