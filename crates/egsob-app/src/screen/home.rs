@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! Home's focus (Chat Master D-327, D-342): the menu on the left and the poster rows on the
-//! right, two rows and six posters on screen; the Movies and Series grids' pages and a
-//! search's results. Pure state, tested without a window.
+//! Home's focus (Chat Master D-327, D-342): the menu on the left, the banner's buttons
+//! (M11) and the poster rows on the right, two rows and six posters on screen; the Movies
+//! and Series grids' pages and a search's results. Pure state, tested without a window.
 
 use egsob_core::{HomeRow, MediaKind, Poster, Query};
 
@@ -18,6 +18,10 @@ pub const ROWS: usize = 2;
 pub enum Picked {
     /// A menu entry.
     Entry(Entry),
+    /// The banner's `Play` (M11).
+    Play,
+    /// The banner's `More info` (M11).
+    MoreInfo,
     /// Poster `column` of row `row`.
     Poster {
         /// The row.
@@ -27,12 +31,16 @@ pub enum Picked {
     },
 }
 
-/// The focus on Home: in the menu, or on a poster of a row, each row keeping its own
-/// poster and scroll.
+/// The focus on Home: in the menu, on the banner's buttons, or on a poster of a row, each
+/// row keeping its own poster and scroll.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct HomeFocus {
     menu: usize,
     in_menu: bool,
+    /// The banner shows, the focus is on it, on its button `button`.
+    banner: bool,
+    in_banner: bool,
+    button: usize,
     lengths: Vec<usize>,
     row: usize,
     top: usize,
@@ -59,6 +67,17 @@ impl HomeFocus {
         self.in_menu = self.in_menu || self.lengths.is_empty();
     }
 
+    /// The banner shows or not (M11). When it comes, the focus is on its `Play`; a focus in
+    /// the menu stays there.
+    pub fn set_banner(&mut self, shown: bool) {
+        if shown && !self.banner {
+            self.in_banner = true;
+            self.button = 0;
+        }
+        self.banner = shown;
+        self.in_banner &= shown;
+    }
+
     /// The menu entry `entry` is focused, in the menu (Back to Home, D-342).
     pub fn focus_menu(&mut self, entry: Entry) {
         self.menu = entry.index();
@@ -70,6 +89,10 @@ impl HomeFocus {
     pub fn down(&mut self, by: isize) {
         if self.in_menu {
             self.menu = step(self.menu, by, MENU.len());
+        } else if self.in_banner {
+            self.in_banner = by < 0 || self.lengths.is_empty();
+        } else if self.banner && self.row == 0 && by < 0 {
+            self.in_banner = true;
         } else {
             self.row = step(self.row, by, self.lengths.len());
             self.top = self
@@ -83,7 +106,12 @@ impl HomeFocus {
     /// the rows from the menu.
     pub fn side(&mut self, by: isize) {
         if self.in_menu {
-            self.in_menu = by < 0 || self.lengths.is_empty();
+            self.in_menu = by < 0 || (self.lengths.is_empty() && !self.banner);
+            return;
+        }
+        if self.in_banner {
+            self.in_menu = by < 0 && self.button == 0;
+            self.button = step(self.button, by, 2);
             return;
         }
         let column = self.columns[self.row];
@@ -102,6 +130,8 @@ impl HomeFocus {
     pub fn ok(&self) -> Picked {
         if self.in_menu {
             Picked::Entry(MENU[self.menu])
+        } else if self.in_banner {
+            [Picked::Play, Picked::MoreInfo][self.button]
         } else {
             Picked::Poster {
                 row: self.row,
@@ -110,9 +140,20 @@ impl HomeFocus {
         }
     }
 
-    /// The focus goes to the rows (OK on `Home`), when there are some.
+    /// The focus goes to the banner's `Play` when it shows, else to the rows (OK on
+    /// `Home`), when there are some.
     pub fn focus_rows(&mut self) {
-        self.in_menu = self.lengths.is_empty();
+        self.in_banner = self.banner;
+        self.button = 0;
+        self.in_menu = self.lengths.is_empty() && !self.banner;
+    }
+
+    /// Whether the banner shows over the rows, and its focused button: 0 none, 1 `Play`,
+    /// 2 `More info`.
+    #[must_use]
+    pub fn banner(&self) -> (bool, usize) {
+        let focused = self.in_banner && !self.in_menu;
+        (self.in_banner, if focused { self.button + 1 } else { 0 })
     }
 
     /// The focused menu entry, and whether the focus is in the menu.
