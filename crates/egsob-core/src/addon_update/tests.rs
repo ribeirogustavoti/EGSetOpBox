@@ -9,6 +9,7 @@ use egsob_resolver::AddonRelease;
 use super::{AddonDirs, UPDATED_STAMP, update_addons};
 
 const SCRIPT: &str = r#"fn one() { "https://example.org/a.m3u8" }"#;
+const DOWN: &str = r#"fn one() { throw #{ reason: "down" } }"#;
 
 fn manifest(version: &str, hosts: &str) -> String {
     format!(
@@ -70,12 +71,12 @@ fn version_in(folder: &Path) -> String {
 fn a_newer_good_copy_is_put_in_place_and_the_one_before_kept() {
     let (root, dirs) = dirs("install").unwrap();
     let fetch = package("1.1.0", "\"a.example\"", SCRIPT);
-    let done = update_addons(&dirs, &[release("1.1.0")], &fetch);
+    let done = update_addons(&dirs, &[release("1.1.0")], &fetch, "device");
     assert_eq!(done.as_deref(), Ok("x.tv 1.1.0 installed"));
     assert_eq!(version_in(&dirs.updates), "1.1.0");
     assert!(dirs.updates.join(UPDATED_STAMP).exists());
     let fetch = package("1.2.0", "\"a.example\"", SCRIPT);
-    let done = update_addons(&dirs, &[release("1.2.0")], &fetch);
+    let done = update_addons(&dirs, &[release("1.2.0")], &fetch, "device");
     assert_eq!(done.as_deref(), Ok("x.tv 1.2.0 installed"));
     assert_eq!(version_in(&dirs.updates), "1.2.0");
     assert_eq!(version_in(&dirs.previous), "1.1.0");
@@ -87,7 +88,7 @@ fn an_index_without_a_newer_version_changes_nothing() {
     let (root, dirs) = dirs("same").unwrap();
     let never = |_: &AddonRelease, _: &Path| Err("fetched".to_owned());
     for index in [vec![release("1.0.0")], vec![release("0.9.0")], Vec::new()] {
-        let done = update_addons(&dirs, &index, &never);
+        let done = update_addons(&dirs, &index, &never, "device");
         assert_eq!(done.as_deref(), Ok("up to date"));
     }
     assert!(!dirs.updates.exists());
@@ -95,14 +96,37 @@ fn an_index_without_a_newer_version_changes_nothing() {
 }
 
 #[test]
-fn a_failed_download_leaves_the_copy_in_use() {
-    let (root, dirs) = dirs("failed").unwrap();
+fn a_refused_copy_or_a_failed_download_leaves_the_one_in_use() {
+    let (root, dirs) = dirs("refuse").unwrap();
+    let fetch = package("1.1.0", "\"a.example\", \"b.example\"", SCRIPT);
+    let done = update_addons(&dirs, &[release("1.1.0")], &fetch, "device");
+    assert_eq!(
+        done,
+        Err(
+            "x.tv 1.1.0: not installed: it adds the host b.example; that needs a new image"
+                .to_owned()
+        )
+    );
     let failed = |_: &AddonRelease, _: &Path| Err("SHA-256 of x.tv.zip does not match".to_owned());
-    let done = update_addons(&dirs, &[release("1.1.0")], &failed);
+    let done = update_addons(&dirs, &[release("1.1.0")], &failed, "device");
     assert_eq!(
         done,
         Err("x.tv 1.1.0: SHA-256 of x.tv.zip does not match".to_owned())
     );
     assert!(!dirs.updates.join("x.tv").exists());
+    assert_eq!(fs::read_dir(&dirs.staging).map_or(0, Iterator::count), 0);
+    fs::remove_dir_all(root).ok();
+}
+
+#[test]
+fn a_failed_test_waits_when_the_copy_in_use_fails_it_too() {
+    let (root, dirs) = dirs("wait").unwrap();
+    write(&dirs.image.join("x.tv"), "1.0.0", "\"a.example\"", DOWN).unwrap();
+    let fetch = package("1.1.0", "\"a.example\"", DOWN);
+    let done = update_addons(&dirs, &[release("1.1.0")], &fetch, "device");
+    assert_eq!(
+        done,
+        Err("x.tv 1.1.0: not installed yet, tried again tomorrow: test one: down".to_owned())
+    );
     fs::remove_dir_all(root).ok();
 }
