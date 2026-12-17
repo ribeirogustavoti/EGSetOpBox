@@ -1,0 +1,105 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// The poster card (M11): a 2:3 image with rounded corners and a thin ring, a dark gradient
+// from the bottom, a progress bar when the title was started, the focus ring, and the image
+// zooming in by 4 % while focused; its title under it. A card without an image shows its
+// title and second line inside instead.
+
+import { Theme, FocusRing } from "theme.slint";
+
+// A poster or a channel tile: its title, a second line, its image when there is one, and
+// how much of it was watched (0: not started).
+export struct HomePoster {
+    title: string,
+    subtitle: string,
+    image: image,
+    has-image: bool,
+    progress: float,
+}
+
+export component PosterCard inherits Rectangle {
+    in property <HomePoster> poster;
+    in property <bool> focused;
+    in property <length> card-width: 200px;
+    in property <length> card-height: 300px;
+
+    width: root.card-width;
+    height: root.card-height + 52px;
+
+    Rectangle {
+        x: 0;
+        y: 0;
+        width: root.card-width;
+        height: root.card-height;
+        border-radius: Theme.radius;
+        background: #ffffff0f;
+        clip: true;
+
+        if root.poster.has-image: Image {
+            property <float> zoom: root.focused ? 1.04 : 1;
+            width: parent.width * self.zoom;
+            height: parent.height * self.zoom;
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+            source: root.poster.image;
+            image-fit: cover;
+            animate width, height, x, y { duration: 500ms; easing: ease-out; }
+        }
+
+        if root.poster.has-image: Rectangle {
+            background: @linear-gradient(0deg, #000000b3 0%, #00000000 45%);
+        }
+
+        if !root.poster.has-image: Text {
+            x: 12px;
+            width: parent.width - 24px;
+            height: parent.height;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+            wrap: word-wrap;
+            text: root.poster.title + (root.poster.subtitle == "" ? "" : "\n" + root.poster.subtitle);
+            color: Theme.text;
+            font-size: 28px;
+        }
+
+        if root.poster.progress > 0: Rectangle {
+            x: 14px;
+            y: parent.height - 20px;
+            width: parent.width - 28px;
+            height: 6px;
+            border-radius: 3px;
+            background: #ffffff33;
+
+            Rectangle {
+                x: 0;
+                width: parent.width * min(1, root.poster.progress);
+                border-radius: 3px;
+                background: Theme.accent;
+            }
+        }
+
+        Rectangle {
+            border-radius: Theme.radius;
+            border-width: 1px;
+            border-color: Theme.panel-ring;
+        }
+    }
+
+    FocusRing {
+        x: 0;
+        y: 0;
+        width: root.card-width;
+        height: root.card-height;
+        shown: root.focused;
+    }
+
+    if root.poster.has-image: Text {
+        x: 0;
+        y: root.card-height + 10px;
+        width: root.card-width;
+        horizontal-alignment: center;
+        overflow: elide;
+        text: root.poster.title;
+        color: root.focused ? Theme.text : Theme.text-mid;
+        font-size: 26px;
+    }
+}

@@ -1,21 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Home's content inside the frame (Chat Master D-327; M11): the poster rows, two on screen,
-// six posters each, the focused poster ringed with its title under it. The sidebar, title,
+// six poster cards each. The sidebar, title,
 // message, clock and footer are the frame's; a title's details show over it all (D-342).
 
 import { DetailsView } from "details.slint";
-import { Theme, FocusRing } from "theme.slint";
+import { Theme } from "theme.slint";
+import { PosterCard, HomePoster } from "poster.slint";
 import { Frame } from "shell.slint";
 
-export { DetailsView }
-
-// A poster or a channel tile: its title, a second line, and its image when there is one.
-export struct HomePoster {
-    title: string,
-    subtitle: string,
-    image: image,
-    has-image: bool,
-}
+export { DetailsView, HomePoster }
 
 // A row: its title, its posters, and the first poster on screen.
 export struct HomeRow {
@@ -40,8 +33,6 @@ export struct HomeView {
 export component Home inherits Rectangle {
     in property <HomeView> view;
 
-    property <length> poster-width: 200px;
-    property <length> poster-height: 300px;
     property <length> poster-step: 224px;
     property <length> row-height: 400px;
 
@@ -61,67 +52,12 @@ export component Home inherits Rectangle {
             font-weight: 500;
         }
 
-        for poster[c] in row.posters: tile := Rectangle {
+        for poster[c] in row.posters: PosterCard {
             x: (c - row.first) * root.poster-step;
             y: 56px;
-            width: root.poster-width;
-            height: root.poster-height + 60px;
             visible: c >= row.first && c < row.first + 6;
-            property <bool> focused: !root.view.in-menu && r == root.view.row && c == root.view.column;
-
-            Rectangle {
-                x: 0;
-                y: 0;
-                width: root.poster-width;
-                height: root.poster-height;
-                border-radius: Theme.radius;
-                background: #ffffff0f;
-                clip: true;
-
-                if poster.has-image: Image {
-                    width: parent.width;
-                    height: parent.height;
-                    source: poster.image;
-                    image-fit: cover;
-                }
-
-                if !poster.has-image: Text {
-                    x: 12px;
-                    width: parent.width - 24px;
-                    height: parent.height;
-                    horizontal-alignment: center;
-                    vertical-alignment: center;
-                    wrap: word-wrap;
-                    text: poster.title + (poster.subtitle == "" ? "" : "\n" + poster.subtitle);
-                    color: Theme.text;
-                    font-size: 28px;
-                }
-
-                Rectangle {
-                    border-radius: Theme.radius;
-                    border-width: 1px;
-                    border-color: Theme.panel-ring;
-                }
-            }
-
-            FocusRing {
-                x: 0;
-                y: 0;
-                width: root.poster-width;
-                height: root.poster-height;
-                shown: tile.focused;
-            }
-
-            if tile.focused: Text {
-                x: 0;
-                y: root.poster-height + 8px;
-                width: root.poster-width;
-                horizontal-alignment: center;
-                overflow: elide;
-                text: poster.title;
-                color: Theme.text-high;
-                font-size: 28px;
-            }
+            poster: poster;
+            focused: !root.view.in-menu && r == root.view.row && c == root.view.column;
         }
     }
 }

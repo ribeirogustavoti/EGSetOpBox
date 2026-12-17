@@ -43,6 +43,7 @@ pub(super) fn poster_row(title: &str, posters: &[Poster], images: &mut Images) -
                 subtitle: SharedString::new(),
                 has_image: image.is_some(),
                 image: image.unwrap_or_default(),
+                progress: 0.0,
             }
         })
         .collect();
@@ -65,6 +66,7 @@ pub(super) fn favourites_row(
                 subtitle: now_on(store, channel, now).into(),
                 image: Image::default(),
                 has_image: false,
+                progress: 0.0,
             }
         })
         .collect();
