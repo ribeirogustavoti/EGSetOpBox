@@ -20,9 +20,11 @@ pub const FINDING: &str = "Finding streams…";
 /// Season or episode lines on screen.
 pub const LINES: usize = 6;
 
+mod find;
 mod lines;
 mod resume;
 
+use find::Find;
 pub use lines::{episode_line, facts, stream_line};
 use resume::Resume;
 
@@ -73,6 +75,8 @@ pub struct DetailsState {
     /// The choice to resume the stream picked, over the streams.
     resume: Option<Resume>,
     message: &'static str,
+    /// The streams to find by themselves, of a series' episode in progress (M11).
+    find: Find,
 }
 
 impl DetailsState {
@@ -92,6 +96,7 @@ impl DetailsState {
             media_id: String::new(),
             resume: None,
             message: "",
+            find: Find::Nothing,
         };
         let query = match poster.stremio {
             Some(_) => Query::Meta(poster.clone()),
@@ -104,22 +109,31 @@ impl DetailsState {
     }
 
     /// Takes the details when they are this title's; the query for the first season's
-    /// episodes of a TMDB series (a Stremio series' come with its details).
+    /// episodes of a TMDB series (a Stremio series' come with its details), or for the
+    /// streams to find (M11).
     pub fn take_details(&mut self, info: TitleDetails) -> Option<Query> {
         let poster = &info.poster;
         if (poster.tmdb_id, poster.kind) != (self.id, self.kind) || poster.stremio != self.stremio {
             return None;
         }
         self.info = Some(info);
-        self.season_query()
+        self.focus_found_season();
+        self.season_query().or_else(|| self.found_query())
     }
 
     /// Takes the episodes of season `number` of series `id` when they are the focused
-    /// season's.
-    pub fn take_season(&mut self, id: u64, number: u32, episodes: Vec<EpisodeInfo>) {
+    /// season's; the query for the streams to find (M11).
+    pub fn take_season(
+        &mut self,
+        id: u64,
+        number: u32,
+        episodes: Vec<EpisodeInfo>,
+    ) -> Option<Query> {
         if id == self.id && Some(number) == self.season_number() {
             self.episodes = Some((number, episodes));
+            return self.found_query();
         }
+        None
     }
 
     /// Takes the streams found for `id` when they are the ones asked; with none, says

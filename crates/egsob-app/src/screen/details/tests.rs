@@ -9,7 +9,7 @@ use egsob_core::{
 use super::resume::START_OVER;
 use super::{DetailsState, FINDING, NO_STREAMS, Outcome, Play, episode_line, facts};
 
-fn poster(kind: MediaKind, id: u64) -> Poster {
+pub(super) fn poster(kind: MediaKind, id: u64) -> Poster {
     Poster {
         kind,
         tmdb_id: id,
@@ -20,7 +20,7 @@ fn poster(kind: MediaKind, id: u64) -> Poster {
     }
 }
 
-fn info(kind: MediaKind, id: u64, seasons: &[u32]) -> TitleDetails {
+pub(super) fn info(kind: MediaKind, id: u64, seasons: &[u32]) -> TitleDetails {
     TitleDetails {
         poster: poster(kind, id),
         year: Some(2011),
@@ -40,7 +40,7 @@ fn info(kind: MediaKind, id: u64, seasons: &[u32]) -> TitleDetails {
     }
 }
 
-fn episodes(count: u32) -> Vec<EpisodeInfo> {
+pub(super) fn episodes(count: u32) -> Vec<EpisodeInfo> {
     (1..=count)
         .map(|number| EpisodeInfo {
             number,

@@ -145,7 +145,7 @@ impl HomeScreen {
 
 /// What an action does on Home (D-327, D-342): the arrows move the focus (a grid asks its
 /// next page on its last line), OK picks the focused entry or poster (the banner's buttons
-/// open its title's details, M11), Back on a grid returns
+/// open its title's details, `Play` finding its streams, M11), Back on a grid returns
 /// to Home; the other keys do nothing. On the details, a stream picked plays on its own,
 /// after offering to resume it where it was left, its position saved (D-335), and Home
 /// with the details comes back after it (D-345).
@@ -203,9 +203,12 @@ fn ok(state: &mut State) {
     let home = &mut state.home;
     match home.focus.ok() {
         Picked::Entry(entry) => sections::open(state, entry),
-        Picked::Play | Picked::MoreInfo => {
+        picked @ (Picked::Play | Picked::MoreInfo) => {
             if let Some(banner) = &home.banner {
-                let (details, query) = DetailsState::new(banner.poster());
+                let (mut details, query) = DetailsState::new(banner.poster());
+                if picked == Picked::Play {
+                    details.find_streams(None);
+                }
                 home.queries.ask(query);
                 home.details = Some(details);
             }
