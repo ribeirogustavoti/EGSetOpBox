@@ -9,6 +9,7 @@ use std::path::PathBuf;
 mod load;
 mod manifest;
 mod script;
+mod update_check;
 
 pub use load::{Loaded, MANIFEST, load_dir};
 pub use manifest::{
@@ -17,6 +18,7 @@ pub use manifest::{
 pub use script::{
     Account, Context, Resolved, ScriptCall, ScriptStream, check_script, run_resolve, run_script,
 };
+pub use update_check::{AddonCopy, Verdict, check_copy};
 
 /// Why an add-on cannot be used.
 #[derive(Debug)]
