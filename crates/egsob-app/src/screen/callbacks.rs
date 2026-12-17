@@ -10,7 +10,7 @@ use std::time::Instant;
 use egsob_core::{Action, Playback, Remote};
 use slint::ComponentHandle;
 
-use super::{State, home_screen, keys, licence, list_screen, on_key, on_remote, refresh};
+use super::{State, home_screen, keys, licence, list_screen, on_key, on_remote, refresh, sections};
 use crate::ui::{LicenceButtons, Placeholder};
 
 /// Connects the window's callbacks to `state`, `playback` and the TV `remote`.
@@ -53,6 +53,13 @@ pub(super) fn connect(
         list_screen::on_hover(state, row);
         refresh(&hover_window, state);
     });
+    let sidebar_state = Rc::clone(state);
+    let sidebar_window = window.as_weak();
+    window.on_sidebar_hover(move |index| {
+        let state = &mut sidebar_state.borrow_mut();
+        sections::hover(state, index);
+        refresh(&sidebar_window, state);
+    });
     on_settings_hover(window, state);
     on_entry_input(window, state);
     let button_state = Rc::clone(state);
@@ -79,6 +86,7 @@ fn on_settings_hover(window: &Placeholder, state: &Rc<RefCell<State>>) {
     let category_window = window.as_weak();
     window.on_settings_category_hover(move |index| {
         let state = &mut category_state.borrow_mut();
+        state.sidebar.clear();
         state.settings.hover_category(index);
         refresh(&category_window, state);
     });
@@ -86,6 +94,7 @@ fn on_settings_hover(window: &Placeholder, state: &Rc<RefCell<State>>) {
     let row_window = window.as_weak();
     window.on_settings_row_hover(move |row| {
         let state = &mut row_state.borrow_mut();
+        state.sidebar.clear();
         state.settings.hover_row(row);
         refresh(&row_window, state);
     });

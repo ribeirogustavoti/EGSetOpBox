@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! The sections the sidebar opens (M11) and the keys on them: the sidebar's keys off Home
-//! (OK opens an entry's section, Right gives the focus back to the section shown, Back goes
-//! to Home), then those of Add-ons and Settings, or Home's.
+//! The sections the sidebar opens (M11), the mouse on the sidebar, and the keys on them:
+//! the sidebar's keys off Home (OK opens an entry's section, Right gives the focus back to
+//! the section shown, Back goes to Home), then those of Add-ons and Settings, or Home's.
 
 use egsob_core::Action;
 
-use super::sidebar::{Entry, Outcome};
+use super::sidebar::{Entry, MENU, Outcome};
 use super::{State, home_screen, relist};
 
 /// Opens `entry`'s section: Live TV, Add-ons or Settings, or one of Home's (D-327, D-342).
@@ -75,4 +75,16 @@ pub(super) fn focus_sidebar(state: &mut State) {
         Entry::LiveTv
     };
     state.sidebar.focus_on(entry);
+}
+
+/// The mouse is over entry `index` of the sidebar (D-251): it takes the focus there.
+pub(super) fn hover(state: &mut State, index: i32) {
+    let Some(entry) = usize::try_from(index).ok().and_then(|at| MENU.get(at)) else {
+        return;
+    };
+    if state.home.is_open() && !state.settings.is_open() {
+        state.home.focus_sidebar(*entry);
+    } else {
+        state.sidebar.focus_on(*entry);
+    }
 }
