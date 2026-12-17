@@ -1,0 +1,49 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// The keyboard and the TV remote's keys as actions (Chat Master D-190, D-248, D-270, D-307,
+// D-308, D-311): on the text-entry screen every key but the arrows is typed text; a number key
+// is a digit; every other key is an action.
+
+// What a key asks for; `other` is any other key.
+export enum KeyAction { up, down, left, right, ok, back, play-pause, channel-up, channel-down, favourite, guide, other }
+
+export component KeyInput inherits FocusScope {
+    // true: the text-entry screen shows, so keys type.
+    in property <bool> typing;
+
+    // Called for every key press, with the key's action.
+    callback action(KeyAction);
+    // A number key 0–9 on a USB keyboard, outside the text-entry screen (D-307).
+    callback digit(int);
+    // A USB keyboard typed `text` on the text-entry screen (D-270): every key but the arrows.
+    callback typed(string);
+
+    init => {
+        self.focus();
+    }
+
+    key-pressed(event) => {
+        if root.typing && event.text != Key.UpArrow && event.text != Key.DownArrow
+            && event.text != Key.LeftArrow && event.text != Key.RightArrow {
+            root.typed(event.text);
+            return accept;
+        }
+        if event.text.character-count == 1 && event.text.is-float() {
+            root.digit(event.text.to-float());
+            return accept;
+        }
+        root.action(
+            event.text == Key.UpArrow ? KeyAction.up
+            : event.text == Key.DownArrow ? KeyAction.down
+            : event.text == Key.LeftArrow ? KeyAction.left
+            : event.text == Key.RightArrow ? KeyAction.right
+            : event.text == Key.Return ? KeyAction.ok
+            : (event.text == Key.Escape || event.text == Key.Backspace) ? KeyAction.back
+            : event.text == Key.Space ? KeyAction.play-pause
+            : (event.text == "n" || event.text == "N") ? KeyAction.channel-up
+            : (event.text == "p" || event.text == "P") ? KeyAction.channel-down
+            : (event.text == "f" || event.text == "F") ? KeyAction.favourite
+            : (event.text == "g" || event.text == "G") ? KeyAction.guide
+            : KeyAction.other);
+        accept
+    }
+}

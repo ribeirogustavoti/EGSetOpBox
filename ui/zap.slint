@@ -1,0 +1,24 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// The channel number being typed, or `No channel <n>` (Chat Master D-307), at the top right.
+
+import { Theme } from "theme.slint";
+
+export component ZapBox inherits Rectangle {
+    in property <string> text;
+
+    width: zap.preferred-width + 80px;
+    height: 120px;
+    border-radius: Theme.radius;
+    background: #000000c0;
+    border-width: 1px;
+    border-color: Theme.panel-ring;
+
+    zap := Text {
+        x: 40px;
+        height: parent.height;
+        vertical-alignment: center;
+        text: root.text;
+        color: Theme.text;
+        font-size: 72px;
+    }
+}

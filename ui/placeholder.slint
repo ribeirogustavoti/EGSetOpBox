@@ -11,11 +11,10 @@ import { GuideGrid, GuideBlock } from "guide.slint";
 import { Home, HomeView, HomeRow, HomePoster, DetailsView } from "home.slint";
 import { Licence, LicenceView, LicenceButtons } from "licence.slint";
 import { Theme } from "theme.slint";
+import { KeyInput, KeyAction } from "keys.slint";
+import { ZapBox } from "zap.slint";
 
-export { SettingsRow, EntryKey, GuideBlock, HomeView, HomeRow, HomePoster, DetailsView, LicenceView, LicenceButtons }
-
-// What a key asks for (Chat Master D-190, D-248, D-308, D-311); `other` is any other key.
-export enum KeyAction { up, down, left, right, ok, back, play-pause, channel-up, channel-down, favourite, guide, other }
+export { SettingsRow, EntryKey, GuideBlock, HomeView, HomeRow, HomePoster, DetailsView, LicenceView, LicenceButtons, KeyAction }
 
 export component Placeholder inherits Window {
     in property <string> build-line;
@@ -104,34 +103,16 @@ export component Placeholder inherits Window {
     default-font-family: Theme.font;
     forward-focus: keys;
 
-    keys := FocusScope {
-        init => {
-            self.focus();
+    keys := KeyInput {
+        typing: root.entry-visible;
+        action(action) => {
+            root.action(action);
         }
-        key-pressed(event) => {
-            if root.entry-visible && event.text != Key.UpArrow && event.text != Key.DownArrow
-                && event.text != Key.LeftArrow && event.text != Key.RightArrow {
-                root.typed(event.text);
-                return accept;
-            }
-            if event.text.character-count == 1 && event.text.is-float() {
-                root.digit(event.text.to-float());
-                return accept;
-            }
-            root.action(
-                event.text == Key.UpArrow ? KeyAction.up
-                : event.text == Key.DownArrow ? KeyAction.down
-                : event.text == Key.LeftArrow ? KeyAction.left
-                : event.text == Key.RightArrow ? KeyAction.right
-                : event.text == Key.Return ? KeyAction.ok
-                : (event.text == Key.Escape || event.text == Key.Backspace) ? KeyAction.back
-                : event.text == Key.Space ? KeyAction.play-pause
-                : (event.text == "n" || event.text == "N") ? KeyAction.channel-up
-                : (event.text == "p" || event.text == "P") ? KeyAction.channel-down
-                : (event.text == "f" || event.text == "F") ? KeyAction.favourite
-                : (event.text == "g" || event.text == "G") ? KeyAction.guide
-                : KeyAction.other);
-            accept
+        digit(digit) => {
+            root.digit(digit);
+        }
+        typed(text) => {
+            root.typed(text);
         }
     }
 
@@ -293,21 +274,9 @@ export component Placeholder inherits Window {
         y: (parent.height - self.height) / 2;
     }
 
-    if root.zap-text != "": Rectangle {
+    if root.zap-text != "": ZapBox {
         x: parent.width - self.width - 80px;
         y: 180px;
-        width: zap.preferred-width + 80px;
-        height: 120px;
-        border-radius: 12px;
-        background: #000000c0;
-
-        zap := Text {
-            x: 40px;
-            height: parent.height;
-            vertical-alignment: center;
-            text: root.zap-text;
-            color: #ffffff;
-            font-size: 72px;
-        }
+        text: root.zap-text;
     }
 }
