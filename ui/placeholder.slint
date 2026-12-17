@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// The TV screen: splash (name, build line and clock), test list, settings, text entry,
+// The TV screen: splash (name, build line and clock), Home inside the frame (sidebar,
+// header, footer; M11) with a title's details over it, test list, settings, text entry,
 // video, or error (Chat Master D-126, D-188, D-250, D-269, D-270).
 
 import { Splash, ErrorScreen } from "splash.slint";
@@ -9,17 +10,20 @@ import { SettingsScreen, SettingsRow } from "settings.slint";
 import { TextEntry, EntryKey } from "entry.slint";
 import { GuideGrid, GuideBlock } from "guide.slint";
 import { Home, HomeView, HomeRow, HomePoster, DetailsView } from "home.slint";
+import { Details } from "details.slint";
 import { Licence, LicenceView, LicenceButtons } from "licence.slint";
 import { Theme } from "theme.slint";
 import { KeyInput, KeyAction } from "keys.slint";
 import { ZapBox } from "zap.slint";
-import { Shell, FrameView } from "shell.slint";
+import { Shell, FrameView, Frame } from "shell.slint";
 
 export { SettingsRow, EntryKey, GuideBlock, HomeView, HomeRow, HomePoster, DetailsView, LicenceView, LicenceButtons, KeyAction, FrameView }
 
 export component Placeholder inherits Window {
     in property <string> build-line;
     in property <string> clock;
+    // The sidebar, the header's title and message (M11).
+    in property <FrameView> frame;
     // true: the window is transparent, so the video drawn under the scene shows (D-182).
     in property <bool> video-visible: false;
     // Not empty: the error screen with this title and reason (it wins over the video).
@@ -99,6 +103,11 @@ export component Placeholder inherits Window {
     property <bool> settings-screen-visible: !root.error-visible && !root.video-visible && root.settings-visible && !root.entry-visible;
     property <bool> entry-screen-visible: !root.error-visible && !root.video-visible && root.entry-visible;
     property <bool> playing-visible: !root.error-visible && root.video-visible;
+    property <bool> home-visible: !root.error-visible && !root.video-visible && root.home.visible;
+    property <bool> details-visible: root.home-visible && root.home.details.visible;
+    property <bool> licence-visible: !root.error-visible && !root.video-visible && root.licence.visible;
+    // The frame shows around Home unless a screen covers it.
+    property <bool> frame-visible: root.home-visible && !root.details-visible && !root.licence-visible && !root.entry-visible;
 
     background: root.error-visible ? #000000 : (root.video-visible ? transparent : Theme.background);
     default-font-family: Theme.font;
@@ -144,16 +153,39 @@ export component Placeholder inherits Window {
         }
     }
 
-    if !root.error-visible && !root.video-visible && root.home.visible: Home {
-        width: parent.width;
+    if root.home-visible: Home {
+        x: Frame.sidebar-width;
+        y: 0;
+        width: parent.width - Frame.sidebar-width;
         height: parent.height;
         view: root.home;
+    }
+
+    if root.frame-visible: Shell {
+        width: parent.width;
+        height: parent.height;
+        view: root.frame;
         clock: root.clock;
         build-line: root.build-line;
         address: root.address;
+        moved => {
+            root.pointer-moved();
+        }
+        ok => {
+            root.action(KeyAction.ok);
+        }
+        back => {
+            root.action(KeyAction.back);
+        }
     }
 
-    if !root.error-visible && !root.video-visible && root.licence.visible: Licence {
+    if root.details-visible: Details {
+        width: parent.width;
+        height: parent.height;
+        view: root.home.details;
+    }
+
+    if root.licence-visible: Licence {
         width: parent.width;
         height: parent.height;
         view: root.licence;

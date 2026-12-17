@@ -1,0 +1,63 @@
+// SPDX-License-Identifier: GPL-3.0-only
+//! The frame around Home, Live TV and Settings on the window (M11): the section shown and
+//! the sidebar's focus, and the header's title and message.
+
+use slint::ModelRc;
+
+use super::State;
+use super::sidebar::Entry;
+use crate::autoplay::Screen;
+use crate::ui::{FrameView, Placeholder};
+
+/// What the frame shows, kept to set the window only when it changes.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub(super) struct Shown {
+    current: usize,
+    title: String,
+    message: &'static str,
+    focus: Option<usize>,
+}
+
+/// Shows the frame of the section on screen, when the list screen shows.
+pub(super) fn show(window: &Placeholder, state: &mut State, screen: &Screen) {
+    if *screen != Screen::List {
+        state.frame_shown = None;
+        return;
+    }
+    let (entry, title, message, focus) = if state.settings.is_open() {
+        (Entry::Settings, Entry::Settings.name().to_owned(), "", None)
+    } else if state.home.is_open() {
+        let (entry, message, focus) = state.home.frame();
+        (entry, entry.name().to_owned(), message, focus)
+    } else {
+        let title = state.groups.name().to_owned();
+        (Entry::LiveTv, title, "", None)
+    };
+    let shown = Shown {
+        current: entry.index(),
+        title,
+        message,
+        focus,
+    };
+    if state.frame_shown.as_ref() != Some(&shown) {
+        window.set_frame(view(&shown));
+        state.frame_shown = Some(shown);
+    }
+}
+
+/// The window's view of `shown`.
+fn view(shown: &Shown) -> FrameView {
+    FrameView {
+        title: shown.title.as_str().into(),
+        message: shown.message.into(),
+        current: index(shown.current),
+        focused: shown.focus.is_some(),
+        focus: index(shown.focus.unwrap_or_default()),
+        sources: ModelRc::default(),
+    }
+}
+
+/// `value` as a Slint index.
+fn index(value: usize) -> i32 {
+    i32::try_from(value).unwrap_or_default()
+}
