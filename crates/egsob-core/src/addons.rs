@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! The add-ons the image ships, loaded at start, their names for Settings, the channels
-//! of the enabled ones as list items and the channels with a guide id (Chat Master D-284,
-//! D-286 … D-289, D-311).
+//! The add-ons the image ships, loaded at start, each from its downloaded update when that is
+//! newer (D-369), their names for Settings, the channels of the enabled ones as list items and
+//! the channels with a guide id (Chat Master D-284, D-286 … D-289, D-311).
 
 use std::path::{Path, PathBuf};
 
-use egsob_addons::{ChannelSource, Manifest, ScriptCall, load_dir};
+use egsob_addons::{ChannelSource, Loaded, Manifest, ScriptCall, is_newer, load_dir};
 use egsob_data::AddonEntry;
 
 use crate::guide::GuideChannel;
@@ -18,19 +18,37 @@ use crate::widevine::WidevineStream;
 /// Where the image installs the add-ons, one folder each.
 pub const ADDONS_DIR: &str = "/usr/share/egsob/addons";
 
-/// The add-ons loaded from one folder, in folder order.
+/// Where the daily update puts the add-ons it downloads, one folder each (D-369).
+pub const UPDATES_DIR: &str = "/var/lib/egsob/addons";
+
+/// The add-ons loaded at start, in the order of the image's folders.
 #[derive(Debug, Clone, Default)]
 pub struct LoadedAddons {
-    dir: PathBuf,
-    addons: Vec<Manifest>,
+    addons: Vec<LoadedAddon>,
+}
+
+/// One loaded add-on and the folder it was read from.
+#[derive(Debug, Clone)]
+struct LoadedAddon {
+    manifest: Manifest,
+    folder: PathBuf,
+    updated: bool,
 }
 
 impl LoadedAddons {
-    /// Loads the add-ons in `dir`. Writes `add-on <id> <version> loaded` for each good
-    /// add-on, `error: add-on <folder>: <reason>` for each bad one, then `add-ons ready
-    /// (<count>)`. With `store`, its add-ons table follows the loaded add-ons.
+    /// Loads the add-ons in `dir`, as [`LoadedAddons::load_updated`] does without updates.
     #[must_use]
     pub fn load(dir: &Path, store: Option<&Store>) -> Self {
+        Self::load_updated(dir, None, store)
+    }
+
+    /// Loads the add-ons in `dir`; an add-on whose copy in `updates` is newer is read from
+    /// there (D-369), and other folders of `updates` are ignored. Writes `add-on <id>
+    /// <version> loaded` (with ` (updated)` for an update) for each good add-on, `error:
+    /// add-on <folder>: <reason>` for each bad one of `dir`, then `add-ons ready (<count>)`.
+    /// With `store`, its add-ons table follows the loaded add-ons.
+    #[must_use]
+    pub fn load_updated(dir: &Path, updates: Option<&Path>, store: Option<&Store>) -> Self {
         let loaded = match load_dir(dir) {
             Ok(loaded) => loaded,
             Err(error) => {
@@ -41,24 +59,28 @@ impl LoadedAddons {
         for (folder, error) in &loaded.failures {
             log::error(&format!("add-on {folder}: {error}"));
         }
-        for manifest in &loaded.addons {
-            let addon = &manifest.addon;
-            log::info(&format!("add-on {} {} loaded", addon.id, addon.version));
+        let newer = updates.map_or_else(Vec::new, read_updates);
+        let addons: Vec<LoadedAddon> = (loaded.addons.into_iter())
+            .map(|manifest| pick(dir, manifest, updates, &newer))
+            .collect();
+        for addon in &addons {
+            let info = &addon.manifest.addon;
+            let from = if addon.updated { " (updated)" } else { "" };
+            log::info(&format!("add-on {} {} loaded{from}", info.id, info.version));
         }
-        log::info(&format!("add-ons ready ({})", loaded.addons.len()));
+        log::info(&format!("add-ons ready ({})", addons.len()));
         if let Some(store) = store {
-            sync(store, &loaded.addons);
+            sync(store, &addons);
         }
-        Self {
-            dir: dir.to_owned(),
-            addons: loaded.addons,
-        }
+        Self { addons }
     }
 
     /// The id and the name of each loaded add-on, in order (D-289).
     pub fn names(&self) -> impl Iterator<Item = (&str, &str)> {
-        (self.addons.iter())
-            .map(|manifest| (manifest.addon.id.as_str(), manifest.addon.name.as_str()))
+        (self.addons.iter()).map(|addon| {
+            let info = &addon.manifest.addon;
+            (info.id.as_str(), info.name.as_str())
+        })
     }
 
     /// The channels of every loaded add-on, enabled or not, whose manifest gives an `epg_id`
@@ -66,7 +88,7 @@ impl LoadedAddons {
     #[must_use]
     pub fn guide_channels(&self) -> Vec<GuideChannel> {
         let mut channels = Vec::new();
-        for manifest in &self.addons {
+        for manifest in self.addons.iter().map(|addon| &addon.manifest) {
             for channel in &manifest.channels {
                 if let Some(epg_id) = &channel.epg_id {
                     channels.push(GuideChannel {
@@ -94,8 +116,8 @@ impl LoadedAddons {
     /// group (D-305).
     pub(crate) fn addon_channels(&self, store: Option<&Store>) -> Vec<AddonChannel> {
         (self.addons.iter())
-            .filter(|manifest| enabled(store, &manifest.addon.id))
-            .flat_map(|manifest| items(&self.dir, manifest))
+            .filter(|addon| enabled(store, &addon.manifest.addon.id))
+            .flat_map(|addon| items(&addon.folder, &addon.manifest))
             .collect()
     }
 }
@@ -112,10 +134,52 @@ pub(crate) struct AddonChannel {
     pub(crate) item: TestItem,
 }
 
+/// The good add-ons of `updates`; a missing or unreadable folder has none.
+fn read_updates(updates: &Path) -> Vec<Manifest> {
+    match load_dir(updates) {
+        Ok(Loaded { addons, failures }) => {
+            for (folder, error) in failures {
+                log::warn(&format!("add-on update {folder}: {error}"));
+            }
+            addons
+        }
+        Err(error) => {
+            log::warn(&format!("add-on updates: {error}"));
+            Vec::new()
+        }
+    }
+}
+
+/// The image's add-on `manifest`, or its copy in `updates` when that one is newer.
+fn pick(
+    dir: &Path,
+    manifest: Manifest,
+    updates: Option<&Path>,
+    downloaded: &[Manifest],
+) -> LoadedAddon {
+    let id = &manifest.addon.id;
+    let newer = (downloaded.iter()).find(|update| {
+        update.addon.id == *id && is_newer(&update.addon.version, &manifest.addon.version)
+    });
+    match (newer, updates) {
+        (Some(update), Some(updates)) => LoadedAddon {
+            folder: updates.join(id),
+            manifest: update.clone(),
+            updated: true,
+        },
+        _ => LoadedAddon {
+            folder: dir.join(id),
+            manifest,
+            updated: false,
+        },
+    }
+}
+
 /// Records the loaded add-ons in the store's add-ons table.
-fn sync(store: &Store, addons: &[Manifest]) {
+fn sync(store: &Store, addons: &[LoadedAddon]) {
     let shipped: Vec<AddonEntry<'_>> = addons
         .iter()
+        .map(|addon| &addon.manifest)
         .map(|manifest| AddonEntry {
             id: &manifest.addon.id,
             name: &manifest.addon.name,
@@ -133,8 +197,8 @@ fn enabled(store: Option<&Store>, id: &str) -> bool {
     store.is_none_or(|store| !matches!(store.addon_enabled(id), Ok(Some(false))))
 }
 
-/// The channels of the add-on in `dir`'s folder of its id.
-fn items(dir: &Path, manifest: &Manifest) -> Vec<AddonChannel> {
+/// The channels of the add-on read from `folder`.
+fn items(folder: &Path, manifest: &Manifest) -> Vec<AddonChannel> {
     let mut items = Vec::new();
     for channel in &manifest.channels {
         let source = match (&channel.source, &manifest.script) {
@@ -149,7 +213,7 @@ fn items(dir: &Path, manifest: &Manifest) -> Vec<AddonChannel> {
             (ChannelSource::Resolve(function), Some(script)) => TestSource::Script(AddonScript {
                 call: ScriptCall {
                     id: manifest.addon.id.clone(),
-                    folder: dir.join(&manifest.addon.id),
+                    folder: folder.to_owned(),
                     entry: script.entry.clone(),
                     net_allow: script.net_allow.clone(),
                     function: function.clone(),
