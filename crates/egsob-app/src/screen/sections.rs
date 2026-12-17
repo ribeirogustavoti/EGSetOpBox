@@ -26,8 +26,8 @@ pub(super) fn open(state: &mut State, entry: Entry) {
 }
 
 /// Does `action` on the sidebar, Add-ons or Settings (an add-on turned on or off lists the
-/// channels again), or Home; false when the list's section shows and the sidebar does not
-/// have the focus.
+/// channels again; Back on the categories gives the sidebar the focus), or Home; false when
+/// the list's section shows and the sidebar does not have the focus.
 pub(super) fn on_sections(state: &mut State, action: Action) -> bool {
     if act(state, action) {
         return true;
@@ -35,6 +35,9 @@ pub(super) fn on_sections(state: &mut State, action: Action) -> bool {
     if state.settings.is_open() {
         if state.settings.act(action) {
             relist::relist(state);
+        }
+        if state.settings.take_leaving() {
+            focus_sidebar(state);
         }
         return true;
     }

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! The settings screen on the window, and the Add-ons section on the same screen (M11):
-//! opened from Home's menu (D-373), its actions and its rows (Chat Master D-269, D-274,
-//! D-289, D-332, D-372).
+//! opened from the sidebar, its actions and its rows (Chat Master D-269, D-274, D-289,
+//! D-332, D-372).
 
 use egsob_core::{Action, Channel, LoadedAddons, Store, channel_list, log};
 use slint::{ModelRc, SharedString, VecModel};
@@ -25,6 +25,8 @@ const PASSWORD: &str = ".password";
 /// its rows show.
 pub struct SettingsScreen {
     focus: Option<SettingsFocus>,
+    /// Back left the categories: the sidebar takes the focus.
+    leaving: bool,
     /// An add-on's page, over the Add-ons category (D-372).
     page: Option<AddonPage>,
     entry: Option<EntryScreen>,
@@ -41,6 +43,7 @@ impl SettingsScreen {
         let stremio = StremioRows::load(store.as_ref().ok());
         Self {
             focus: None,
+            leaving: false,
             page: None,
             entry: None,
             store,
@@ -83,6 +86,11 @@ impl SettingsScreen {
         self.focus.as_ref().is_some_and(SettingsFocus::is_addons)
     }
 
+    /// Whether Back just left the categories, for the sidebar to take the focus (once).
+    pub fn take_leaving(&mut self) -> bool {
+        std::mem::take(&mut self.leaving)
+    }
+
     /// Closes the screen, its add-on page and its text-entry screen.
     pub fn close(&mut self) {
         self.focus = None;
@@ -105,7 +113,7 @@ impl SettingsScreen {
             return false;
         };
         match focus.act(action) {
-            Outcome::Close => self.close(),
+            Outcome::Close => self.leaving = true,
             Outcome::Row {
                 category: Category::Logging,
                 action,
