@@ -10,6 +10,7 @@ import { TextEntry, EntryKey } from "entry.slint";
 import { GuideGrid, GuideBlock } from "guide.slint";
 import { Home, HomeView, HomeRow, HomePoster, DetailsView } from "home.slint";
 import { Licence, LicenceView, LicenceButtons } from "licence.slint";
+import { Theme } from "theme.slint";
 
 export { SettingsRow, EntryKey, GuideBlock, HomeView, HomeRow, HomePoster, DetailsView, LicenceView, LicenceButtons }
 
@@ -99,8 +100,8 @@ export component Placeholder inherits Window {
     property <bool> entry-screen-visible: !root.error-visible && !root.video-visible && root.entry-visible;
     property <bool> playing-visible: !root.error-visible && root.video-visible;
 
-    background: root.error-visible ? #000000 : (root.video-visible ? transparent : #101010);
-    default-font-family: "DejaVu Sans";
+    background: root.error-visible ? #000000 : (root.video-visible ? transparent : Theme.background);
+    default-font-family: Theme.font;
     forward-focus: keys;
 
     keys := FocusScope {

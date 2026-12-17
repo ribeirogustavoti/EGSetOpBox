@@ -1,0 +1,41 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// The look shared by every screen (M11): colours, corners, the font and the focus ring, after
+// the engineer's prototype, at 10-foot sizes.
+
+export global Theme {
+    // The background of every screen but the video.
+    out property <color> background: #000000;
+    // The accent: focus rings, active icons, progress bars, switches.
+    out property <color> accent: #3b82f6;
+    out property <color> accent-light: #60a5fa;
+    // The section shown, in the sidebar, while the focus is elsewhere.
+    out property <color> selected: #333333;
+    // Panels and their 1 px ring.
+    out property <color> panel: #ffffff08;
+    out property <color> panel-ring: #ffffff1a;
+    out property <color> hairline: #ffffff0d;
+    // Text, from the brightest to the dimmest.
+    out property <color> text: #ffffff;
+    out property <color> text-high: #ffffffe6;
+    out property <color> text-mid: #ffffffa6;
+    out property <color> text-low: #ffffff73;
+    out property <color> text-faint: #ffffff59;
+    // A green dot (Sources) and the red of LIVE.
+    out property <color> ok: #34d399;
+    out property <color> live: #ef4444;
+    // Corners: panels and rows, small tags.
+    out property <length> radius: 18px;
+    out property <length> radius-small: 8px;
+    out property <string> font: "Inter";
+}
+
+// The focus ring: a blue line with a soft glow around `width` × `height`, drawn over the
+// focused element without moving it.
+export component FocusRing inherits Rectangle {
+    in property <bool> shown;
+    border-radius: Theme.radius;
+    border-width: root.shown ? 4px : 0;
+    border-color: Theme.accent;
+    drop-shadow-blur: root.shown ? 40px : 0;
+    drop-shadow-color: root.shown ? #3b82f6b3 : transparent;
+}
