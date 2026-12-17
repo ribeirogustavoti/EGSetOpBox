@@ -40,6 +40,7 @@ mod relist;
 mod reload;
 mod settings;
 mod settings_screen;
+mod sidebar;
 mod tick;
 mod watching;
 

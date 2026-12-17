@@ -5,52 +5,13 @@
 
 use egsob_core::{HomeRow, MediaKind, Poster, Query};
 
+use super::sidebar::{Entry, MENU};
+
 /// Posters on screen in a row.
 pub const POSTERS: usize = 6;
 
 /// Rows on screen.
 pub const ROWS: usize = 2;
-
-/// An entry of the menu.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Entry {
-    /// Home's rows.
-    Home,
-    /// The channel list.
-    LiveTv,
-    /// The movies grid (wave 2).
-    Movies,
-    /// The series grid (wave 2).
-    Series,
-    /// Search (wave 2).
-    Search,
-    /// The settings screen.
-    Settings,
-}
-
-/// The menu, top to bottom.
-pub const MENU: [Entry; 6] = [
-    Entry::Home,
-    Entry::LiveTv,
-    Entry::Movies,
-    Entry::Series,
-    Entry::Search,
-    Entry::Settings,
-];
-
-impl Entry {
-    /// The entry's name on screen.
-    pub fn name(self) -> &'static str {
-        match self {
-            Self::Home => "Home",
-            Self::LiveTv => "Live TV",
-            Self::Movies => "Movies",
-            Self::Series => "Series",
-            Self::Search => "Search",
-            Self::Settings => "Settings",
-        }
-    }
-}
 
 /// What OK picked.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -100,7 +61,7 @@ impl HomeFocus {
 
     /// The menu entry `entry` is focused, in the menu (Back to Home, D-342).
     pub fn focus_menu(&mut self, entry: Entry) {
-        self.menu = MENU.iter().position(|shown| *shown == entry).unwrap_or(0);
+        self.menu = entry.index();
         self.in_menu = true;
     }
 
