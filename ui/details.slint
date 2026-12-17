@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// A title's details (Chat Master D-330, D-342): the backdrop behind, darkened; the poster on
-// the left; the title, the year with the runtime or the seasons, the genres and the overview
-// on the right; then `Play` for a movie, or the seasons and the focused season's episodes
-// for a series; or, after OK on `Play` or an episode, the streams found (D-345); a message
-// (e.g. `No streams found`) at the bottom.
+// A title's details (Chat Master D-330, D-342; M11): a hero on top, the backdrop behind
+// gradients with the poster, the title, the year with the runtime or the seasons and the
+// genres, the overview, and `Play` for a movie; below it the seasons and the focused
+// season's episodes for a series, or, after OK on `Play` or an episode, the streams found
+// (D-345) or the choice to resume; a message (e.g. `No streams found`) at the bottom.
+
+import { Theme, FocusRing } from "theme.slint";
 
 export struct DetailsView {
     visible: bool,
@@ -34,35 +36,71 @@ export struct DetailsView {
     message: string,
 }
 
+// A line of a list: ringed when focused, lit when chosen (the season whose episodes have
+// the focus).
+component DetailsLine inherits Rectangle {
+    in property <string> text;
+    in property <bool> focused;
+    in property <bool> chosen;
+
+    border-radius: Theme.radius-small * 1.5;
+    background: root.focused ? #ffffff1a : (root.chosen ? Theme.selected : transparent);
+
+    Text {
+        x: 24px;
+        width: parent.width - 48px;
+        vertical-alignment: center;
+        overflow: elide;
+        text: root.text;
+        color: root.focused || root.chosen ? Theme.text : Theme.text-mid;
+        font-size: 32px;
+    }
+
+    FocusRing {
+        border-radius: parent.border-radius;
+        shown: root.focused;
+    }
+}
+
 export component Details inherits Rectangle {
     in property <DetailsView> view;
 
-    property <length> right-x: 540px;
-    property <length> list-y: 560px;
-    property <length> line: 70px;
+    property <length> side: 96px;
+    property <length> hero-x: 400px;
+    property <length> list-y: 600px;
+    property <length> line: 64px;
     property <int> lines: 6;
+    property <bool> lists: root.view.series || root.view.in-streams;
 
-    background: #101010;
+    background: Theme.background;
 
     if root.view.has-backdrop: Image {
+        y: 0;
         width: parent.width;
-        height: parent.height;
+        height: 680px;
         source: root.view.backdrop;
         image-fit: cover;
     }
 
     Rectangle {
-        background: #101010;
-        opacity: 0.8;
+        height: 680px;
+        y: 0;
+        background: @linear-gradient(90deg, #000000f2 0%, #000000b3 45%, #00000066 100%);
     }
 
     Rectangle {
-        x: 80px;
-        y: 160px;
-        width: 400px;
-        height: 600px;
-        border-radius: 8px;
-        background: #262626;
+        height: 680px;
+        y: 0;
+        background: @linear-gradient(0deg, #000000 0%, #00000000 40%);
+    }
+
+    Rectangle {
+        x: root.side;
+        y: 120px;
+        width: 260px;
+        height: 390px;
+        border-radius: Theme.radius;
+        background: #ffffff0f;
         clip: true;
 
         if root.view.has-poster: Image {
@@ -71,126 +109,111 @@ export component Details inherits Rectangle {
             source: root.view.poster;
             image-fit: cover;
         }
+
+        Rectangle {
+            border-radius: parent.border-radius;
+            border-width: 1px;
+            border-color: Theme.panel-ring;
+        }
     }
 
     Text {
-        x: root.right-x;
-        y: 150px;
-        width: parent.width - root.right-x - 80px;
+        x: root.hero-x;
+        y: 120px;
+        width: parent.width - root.hero-x - root.side;
         overflow: elide;
         text: root.view.title;
-        color: #ffffff;
+        color: Theme.text;
         font-size: 64px;
+        font-weight: 700;
     }
 
     Text {
-        x: root.right-x;
-        y: 240px;
-        width: parent.width - root.right-x - 80px;
+        x: root.hero-x;
+        y: 210px;
+        width: parent.width - root.hero-x - root.side;
         overflow: elide;
         text: root.view.facts;
-        color: #9a9a9a;
-        font-size: 36px;
+        color: Theme.text-mid;
+        font-size: 28px;
     }
 
     Text {
-        x: root.right-x;
-        y: 310px;
-        width: parent.width - root.right-x - 80px;
-        height: root.view.series || root.view.in-streams ? 220px : 420px;
+        x: root.hero-x;
+        y: 260px;
+        width: (parent.width - root.hero-x) * 0.7;
+        height: 140px;
         wrap: word-wrap;
         overflow: elide;
         text: root.view.overview;
-        color: #dddddd;
-        font-size: 32px;
+        color: Theme.text-high;
+        font-size: 28px;
     }
 
-    if !root.view.series && !root.view.in-streams: Rectangle {
-        x: root.right-x;
-        y: 760px;
-        width: 260px;
-        height: 80px;
-        border-radius: 12px;
-        background: #2a6ad8;
+    if !root.lists: Rectangle {
+        x: root.hero-x;
+        y: 430px;
+        width: 220px;
+        height: 72px;
+        border-radius: self.height / 2;
+        background: Theme.text;
 
         Text {
             horizontal-alignment: center;
             vertical-alignment: center;
-            text: "Play";
-            color: #ffffff;
-            font-size: 44px;
+            text: "▶  Play";
+            color: #000000;
+            font-size: 32px;
+            font-weight: 600;
+        }
+
+        FocusRing {
+            border-radius: parent.border-radius;
+            shown: true;
         }
     }
 
-    for season[index] in root.view.seasons: Rectangle {
-        x: root.right-x;
+    for season[index] in root.view.seasons: DetailsLine {
+        x: root.side;
         y: root.list-y + (index - root.view.seasons-top) * root.line;
         width: 400px;
         height: root.line - 8px;
-        border-radius: 10px;
         visible: root.view.series && !root.view.in-streams && index >= root.view.seasons-top
             && index < root.view.seasons-top + root.lines;
-        background: index != root.view.season ? transparent
-            : (root.view.in-episodes ? #333333 : #2a6ad8);
-
-        Text {
-            x: 24px;
-            width: parent.width - 48px;
-            vertical-alignment: center;
-            overflow: elide;
-            text: season;
-            color: #ffffff;
-            font-size: 36px;
-        }
+        text: season;
+        focused: !root.view.in-episodes && index == root.view.season;
+        chosen: root.view.in-episodes && index == root.view.season;
     }
 
-    for episode[index] in root.view.episodes: Rectangle {
-        x: root.right-x + 440px;
+    for episode[index] in root.view.episodes: DetailsLine {
+        x: root.side + 440px;
         y: root.list-y + (index - root.view.episodes-top) * root.line;
-        width: parent.width - root.right-x - 520px;
+        width: parent.width - 2 * root.side - 440px;
         height: root.line - 8px;
-        border-radius: 10px;
         visible: root.view.series && !root.view.in-streams && index >= root.view.episodes-top
             && index < root.view.episodes-top + root.lines;
-        background: root.view.in-episodes && index == root.view.episode ? #2a6ad8 : transparent;
-
-        Text {
-            x: 24px;
-            width: parent.width - 48px;
-            vertical-alignment: center;
-            overflow: elide;
-            text: episode;
-            color: #ffffff;
-            font-size: 36px;
-        }
+        text: episode;
+        focused: root.view.in-episodes && index == root.view.episode;
+        chosen: false;
     }
 
-    for stream[index] in root.view.streams: Rectangle {
-        x: root.right-x;
+    for stream[index] in root.view.streams: DetailsLine {
+        x: root.side;
         y: root.list-y + (index - root.view.streams-top) * root.line;
-        width: parent.width - root.right-x - 80px;
+        width: parent.width - 2 * root.side;
         height: root.line - 8px;
-        border-radius: 10px;
         visible: root.view.in-streams && index >= root.view.streams-top
             && index < root.view.streams-top + root.lines;
-        background: index == root.view.stream ? #2a6ad8 : transparent;
-
-        Text {
-            x: 24px;
-            width: parent.width - 48px;
-            vertical-alignment: center;
-            overflow: elide;
-            text: stream;
-            color: #ffffff;
-            font-size: 36px;
-        }
+        text: stream;
+        focused: index == root.view.stream;
+        chosen: false;
     }
 
     Text {
-        x: root.right-x;
-        y: root.view.series || root.view.in-streams ? 990px : 870px;
+        x: root.lists ? root.side : root.hero-x;
+        y: root.lists ? 1000px : 530px;
         text: root.view.message;
-        color: #9a9a9a;
-        font-size: 36px;
+        color: Theme.text-mid;
+        font-size: 30px;
     }
 }
