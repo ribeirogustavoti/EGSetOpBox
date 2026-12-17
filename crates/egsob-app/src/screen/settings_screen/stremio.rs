@@ -143,12 +143,13 @@ impl SettingsScreen {
         self.addons.names().count() + self.stremio.len()
     }
 
-    /// OK, Left or Right on row `row` of the Add-ons category: a loaded add-on is enabled or
-    /// disabled (true when it changed); OK on a Stremio row acts on it (D-332).
+    /// OK, Left or Right on row `row` of the Add-ons category: on a loaded add-on OK opens its
+    /// page and Left and Right enable or disable it (true when it changed, D-372); OK on a
+    /// Stremio row acts on it (D-332).
     pub(super) fn on_addon_row(&mut self, row: usize, action: Action) -> bool {
         let loaded = self.addons.names().count();
         let (Some(row), Ok(store)) = (row.checked_sub(loaded), &self.store) else {
-            return self.toggle_addon(row);
+            return self.on_loaded_row(row, action);
         };
         if action != Action::Ok {
             return false;

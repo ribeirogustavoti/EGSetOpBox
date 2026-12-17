@@ -9,8 +9,10 @@ use super::entry_screen::{EntryOutcome, EntryScreen};
 use super::settings::{CATEGORIES, Category, Outcome, SettingsFocus};
 use crate::logging::{LOG_LEVEL_SETTING, Logging};
 use crate::ui::{Placeholder, SettingsRow};
+use addon_page::AddonPage;
 use stremio::{STREMIO_URL, StremioRows};
 
+mod addon_page;
 mod addon_rows;
 mod stremio;
 
@@ -24,6 +26,8 @@ const PASSWORD: &str = ".password";
 /// its rows show.
 pub struct SettingsScreen {
     focus: Option<SettingsFocus>,
+    /// An add-on's page, over the Add-ons category (D-372).
+    page: Option<AddonPage>,
     entry: Option<EntryScreen>,
     store: Result<Store, String>,
     logging: Logging,
@@ -38,6 +42,7 @@ impl SettingsScreen {
         let stremio = StremioRows::load(store.as_ref().ok());
         Self {
             focus: None,
+            page: None,
             entry: None,
             store,
             logging,
@@ -54,6 +59,7 @@ impl SettingsScreen {
     /// Shows the add-ons loaded again after an update (D-371).
     pub fn set_addons(&mut self, addons: LoadedAddons) {
         self.addons = addons;
+        self.page = None;
     }
 
     /// Whether the screen is open.
@@ -73,6 +79,9 @@ impl SettingsScreen {
             let outcome = entry.act(action);
             self.finish_entry(outcome);
             return false;
+        }
+        if self.page.is_some() {
+            return self.on_page(action);
         }
         let Some(focus) = &mut self.focus else {
             return false;
@@ -212,6 +221,9 @@ impl SettingsScreen {
 
     /// The mouse is over category `index` (D-251).
     pub fn hover_category(&mut self, index: i32) {
+        if self.page.is_some() {
+            return;
+        }
         if let (Some(focus), Ok(index)) = (&mut self.focus, usize::try_from(index)) {
             focus.hover_category(index);
         }
@@ -219,7 +231,13 @@ impl SettingsScreen {
 
     /// The mouse is over row `row` of the focused category (D-251).
     pub fn hover_row(&mut self, row: i32) {
-        if let (Some(focus), Ok(row)) = (&mut self.focus, usize::try_from(row)) {
+        if let Some(page) = &mut self.page {
+            let rows = self
+                .addons
+                .facts(page.index())
+                .map_or(0, |facts| addon_page::page_rows(&facts).len());
+            page.hover(usize::try_from(row).unwrap_or(usize::MAX), rows);
+        } else if let (Some(focus), Ok(row)) = (&mut self.focus, usize::try_from(row)) {
             focus.hover_row(row);
         }
     }
@@ -237,6 +255,12 @@ impl SettingsScreen {
         if let Some(entry) = &self.entry {
             entry.show(window);
         }
+        if let Some(page) = self.page
+            && let Some((name, rows)) = self.page_view(page)
+        {
+            show_rows(window, vec![name.into()], 0, rows, Some(page.row()));
+            return;
+        }
         let names: Vec<SharedString> = CATEGORIES
             .iter()
             .map(|category| category.name().into())
@@ -253,17 +277,10 @@ impl SettingsScreen {
                 .map(|&label| label.to_owned())
                 .collect(),
         };
-        let rows: Vec<SettingsRow> = (labels.into_iter().enumerate())
-            .map(|(row, label)| SettingsRow {
-                label: label.into(),
-                value: self.value(window, category, row).into(),
-            })
+        let rows = (labels.into_iter().enumerate())
+            .map(|(row, label)| (label, self.value(window, category, row)))
             .collect();
-        window.set_settings_categories(ModelRc::new(VecModel::from(names)));
-        window.set_settings_category(index(focus.category_index()));
-        window.set_settings_rows(ModelRc::new(VecModel::from(rows)));
-        window.set_settings_in_rows(focus.row().is_some());
-        window.set_settings_row(index(focus.row().unwrap_or_default()));
+        show_rows(window, names, focus.category_index(), rows, focus.row());
     }
 
     /// The value of row `row` of `category` (D-274).
@@ -306,6 +323,28 @@ impl SettingsScreen {
             }
         }
     }
+}
+
+/// Shows `names` on the left with `category` focused, and `rows` (label and value) on the
+/// right with `row` focused, if any.
+fn show_rows(
+    window: &Placeholder,
+    names: Vec<SharedString>,
+    category: usize,
+    rows: Vec<(String, String)>,
+    row: Option<usize>,
+) {
+    let rows: Vec<SettingsRow> = (rows.into_iter())
+        .map(|(label, value)| SettingsRow {
+            label: label.into(),
+            value: value.into(),
+        })
+        .collect();
+    window.set_settings_categories(ModelRc::new(VecModel::from(names)));
+    window.set_settings_category(index(category));
+    window.set_settings_rows(ModelRc::new(VecModel::from(rows)));
+    window.set_settings_in_rows(row.is_some());
+    window.set_settings_row(index(row.unwrap_or_default()));
 }
 
 /// `value` as a Slint index.
