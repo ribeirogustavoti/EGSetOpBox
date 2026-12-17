@@ -107,7 +107,7 @@ pub fn start(
     let settings = SettingsScreen::new(store, logging, addons);
     let channels = settings.channels();
     let autoplay = AutoPlay::new(relist::items(&channels), Instant::now());
-    let list = ListFocus::new(autoplay.titles().count() + 1);
+    let list = ListFocus::new(autoplay.titles().count());
     let state = Rc::new(RefCell::new(State {
         autoplay,
         channels,
