@@ -9,7 +9,7 @@ use std::time::{Duration, Instant};
 
 use egsob_core::{
     ADDONS_DIR, Action, CatalogQueries, Channel, HomeFeed, LoadedAddons, Playback, PlaybackEvent,
-    Remote, RemoteEvent, Store, log,
+    Remote, RemoteEvent, Store, UPDATES_DIR, log,
 };
 use slint::{ComponentHandle, Timer, TimerMode, Weak};
 
@@ -37,6 +37,7 @@ mod list;
 mod list_screen;
 mod pointer;
 mod relist;
+mod reload;
 mod settings;
 mod settings_screen;
 mod tick;
@@ -48,6 +49,7 @@ use guide::GuideView;
 use home_screen::HomeScreen;
 use list::ListFocus;
 use pointer::Pointer;
+use reload::Reload;
 use settings_screen::SettingsScreen;
 use watching::Watching;
 
@@ -76,6 +78,8 @@ struct State {
     /// Google's licence, asked before a protected channel plays (D-356).
     licence: Option<licence::Licence>,
     loader: Loader,
+    /// The add-ons loaded again after an update (D-371).
+    reload: Reload,
     osd: Osd,
     frames: FrameLog,
 }
@@ -93,7 +97,8 @@ pub fn start(
     logging: Logging,
 ) -> Timer {
     let timer = Timer::default();
-    let addons = LoadedAddons::load(Path::new(ADDONS_DIR), store.as_ref().ok());
+    let updates = Some(Path::new(UPDATES_DIR));
+    let addons = LoadedAddons::load_updated(Path::new(ADDONS_DIR), updates, store.as_ref().ok());
     let guide = GuideView::start(&addons, store.is_ok());
     let home = HomeScreen::new(
         HomeFeed::start(store.as_ref().ok()),
@@ -118,6 +123,7 @@ pub fn start(
         watching: None,
         licence: None,
         loader: Loader::default(),
+        reload: Reload::default(),
         osd: Osd::default(),
         frames: FrameLog::default(),
     }));
@@ -236,6 +242,8 @@ fn step(state: &mut State, playback: Playback, window: &Placeholder) {
         state.settings.show(window, screen == Screen::List);
     }
     watching::tick(state, playback, screen == Screen::Video, now);
+    let idle = screen != Screen::Video && state.watching.is_none() && !state.settings.is_open();
+    reload::tick(state, idle, now);
     tick::hide_pointer(window, state, now);
     tick::show_osd(window, state, playback, now);
     tick::log_frames(state, playback, &screen, now);

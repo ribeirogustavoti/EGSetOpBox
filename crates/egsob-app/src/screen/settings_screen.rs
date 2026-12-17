@@ -50,6 +50,11 @@ impl SettingsScreen {
         self.store.as_ref().ok()
     }
 
+    /// Shows the add-ons loaded again after an update (D-371).
+    pub fn set_addons(&mut self, addons: LoadedAddons) {
+        self.addons = addons;
+    }
+
     /// Whether the screen is open.
     pub fn is_open(&self) -> bool {
         self.focus.is_some()
