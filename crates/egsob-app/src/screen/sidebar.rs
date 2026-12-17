@@ -85,6 +85,12 @@ impl Sidebar {
         self.focus = None;
     }
 
+    /// The focused entry, when the sidebar has the focus.
+    #[must_use]
+    pub fn focus(&self) -> Option<usize> {
+        self.focus
+    }
+
     /// Does `action` when the sidebar has the focus: Up/Down move it, OK opens the entry,
     /// Right leaves the sidebar, Back goes to Home, the number keys are the section's;
     /// `None` when the sidebar does not take the action.

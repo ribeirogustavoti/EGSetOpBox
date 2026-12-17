@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // The channel list inside the frame (Chat Master D-250, D-257, D-305, D-311, D-340; M11): the
-// visible titles with the focused row ringed, a
+// visible titles with the focused row ringed (on grey while the sidebar has the focus), a
 // favourite's star after its name (a long name is cut with … so the star always shows) and the
 // programme now on in grey; the group shown is the frame's title. The mouse focuses the row
 // under it, a left click is OK and a right click Back (D-251).
@@ -17,6 +17,8 @@ export component TestList inherits Rectangle {
     in property <[bool]> stars;
     // Index in `titles` of the focused row.
     in property <int> focused;
+    // true: the sidebar has the focus.
+    in property <bool> away;
 
     // The pointer is over row `row` of `titles`.
     callback hovered(int);
@@ -43,7 +45,7 @@ export component TestList inherits Rectangle {
         width: parent.width - 2 * Frame.content-x;
         height: 80px;
         border-radius: Theme.radius;
-        background: index == root.focused ? Theme.panel : transparent;
+        background: index == root.focused ? (root.away ? Theme.selected : Theme.panel) : transparent;
 
         HorizontalLayout {
             x: 40px;
@@ -88,7 +90,7 @@ export component TestList inherits Rectangle {
         }
 
         FocusRing {
-            shown: index == root.focused;
+            shown: index == root.focused && !root.away;
         }
     }
 
