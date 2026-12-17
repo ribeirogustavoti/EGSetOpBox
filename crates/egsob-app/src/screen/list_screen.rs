@@ -11,6 +11,7 @@ use slint::{ModelRc, SharedString, VecModel};
 
 use super::groups::Groups;
 use super::list::{ListFocus, ROWS};
+use super::sidebar::Entry;
 use super::{State, guide_grid};
 use crate::autoplay::Screen;
 use crate::ui::Placeholder;
@@ -57,7 +58,7 @@ pub(super) fn on_list(state: &mut State, action: Action) {
                 state.autoplay.play(*index);
             }
         }
-        Action::Back => state.home.open(),
+        Action::Back => state.home.focus_sidebar(Entry::LiveTv),
         _ => {}
     }
 }

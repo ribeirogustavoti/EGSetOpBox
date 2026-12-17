@@ -39,6 +39,7 @@ mod list_screen;
 mod pointer;
 mod relist;
 mod reload;
+mod sections;
 mod settings;
 mod settings_screen;
 mod sidebar;
@@ -161,14 +162,7 @@ fn on_key(state: &mut State, playback: Playback, action: Option<Action>) {
     let Some(action) = action.and_then(|action| licence::act(&mut state.licence, action)) else {
         return;
     };
-    if screen == Screen::List && state.settings.is_open() {
-        if state.settings.act(action) {
-            relist::relist(state);
-        }
-        return;
-    }
-    if screen == Screen::List && state.home.is_open() {
-        home_screen::act(state, action);
+    if screen == Screen::List && sections::on_sections(state, action) {
         return;
     }
     if screen == Screen::List && guide_grid::act(state, action, list_screen::unix_now()) {
