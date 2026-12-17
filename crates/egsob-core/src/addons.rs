@@ -3,11 +3,14 @@
 //! newer (D-369), their names for Settings, the channels of the enabled ones as list items and
 //! the channels with a guide id (Chat Master D-284, D-286 … D-289, D-311).
 
+use std::fs;
 use std::path::{Path, PathBuf};
+use std::time::SystemTime;
 
 use egsob_addons::{ChannelSource, Loaded, Manifest, ScriptCall, is_newer, load_dir};
 use egsob_data::AddonEntry;
 
+use crate::addon_update::UPDATED_STAMP;
 use crate::guide::GuideChannel;
 use crate::live::AddonScript;
 use crate::log;
@@ -120,6 +123,37 @@ impl LoadedAddons {
             .flat_map(|addon| items(&addon.folder, &addon.manifest))
             .collect()
     }
+}
+
+/// Tells when the daily update has put an add-on update in place (D-371): the stamp in the
+/// updates folder changed.
+#[derive(Debug, Clone)]
+pub struct AddonUpdates {
+    stamp: PathBuf,
+    seen: Option<SystemTime>,
+}
+
+impl AddonUpdates {
+    /// Watches the stamp in `updates`; an update put in place before now does not count.
+    #[must_use]
+    pub fn watch(updates: &Path) -> Self {
+        let stamp = updates.join(UPDATED_STAMP);
+        let seen = modified(&stamp);
+        Self { stamp, seen }
+    }
+
+    /// Whether an update was put in place since the last call, or since [`Self::watch`].
+    pub fn changed(&mut self) -> bool {
+        let now = modified(&self.stamp);
+        let changed = now != self.seen;
+        self.seen = now;
+        changed
+    }
+}
+
+/// When the file at `path` last changed, if it exists.
+fn modified(path: &Path) -> Option<SystemTime> {
+    fs::metadata(path).and_then(|meta| meta.modified()).ok()
 }
 
 /// One channel of an add-on, before it gets its number on the list.
