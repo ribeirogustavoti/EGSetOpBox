@@ -2,22 +2,29 @@
 //! Home's banner (M11): the latest title of Continue watching, else TMDB's first popular
 //! movie, with its details once they come. Pure state, tested without a window.
 
-use egsob_core::{CONTINUE_WATCHING, HomeRow, MediaKind, Poster, Query, TitleDetails};
+use egsob_core::{CONTINUE_WATCHING, HomeRow, Left, MediaKind, Poster, Query, TitleDetails};
 
-/// The banner's title and its details.
+/// The banner's title, the episode in progress of a series, and its details.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Banner {
     poster: Poster,
+    episode: Option<(u32, u32)>,
     info: Option<TitleDetails>,
 }
 
 impl Banner {
-    /// The banner of `rows` (the feed's, Continue watching first), and the query for its
-    /// details; `None` without a title for it.
-    pub fn choose(rows: &[HomeRow]) -> Option<(Self, Query)> {
-        let poster = match rows.first() {
-            Some(row) if row.title == CONTINUE_WATCHING => row.posters.first()?.clone(),
-            _ => popular_movie(rows)?.clone(),
+    /// The banner of `rows` (the feed's, Continue watching first, with `left` its titles'
+    /// positions), and the query for its details; `None` without a title for it.
+    pub fn choose(rows: &[HomeRow], left: &[Option<Left>]) -> Option<(Self, Query)> {
+        let (poster, episode) = match rows.first() {
+            Some(row) if row.title == CONTINUE_WATCHING => {
+                let left = left.first().copied().flatten();
+                (
+                    row.posters.first()?.clone(),
+                    left.and_then(|left| left.episode),
+                )
+            }
+            _ => (popular_movie(rows)?.clone(), None),
         };
         let query = match poster.stremio {
             Some(_) => Query::Meta(poster.clone()),
@@ -26,7 +33,11 @@ impl Banner {
                 id: poster.tmdb_id,
             },
         };
-        let banner = Self { poster, info: None };
+        let banner = Self {
+            poster,
+            episode,
+            info: None,
+        };
         Some((banner, query))
     }
 
@@ -45,6 +56,11 @@ impl Banner {
     /// The title.
     pub fn poster(&self) -> &Poster {
         &self.poster
+    }
+
+    /// A series' episode in progress: its season and its number.
+    pub fn episode(&self) -> Option<(u32, u32)> {
+        self.episode
     }
 
     /// The details, once they came.

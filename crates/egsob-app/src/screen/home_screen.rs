@@ -207,7 +207,7 @@ fn ok(state: &mut State) {
             if let Some(banner) = &home.banner {
                 let (mut details, query) = DetailsState::new(banner.poster());
                 if picked == Picked::Play {
-                    details.find_streams(None);
+                    details.find_streams(banner.episode());
                 }
                 home.queries.ask(query);
                 home.details = Some(details);

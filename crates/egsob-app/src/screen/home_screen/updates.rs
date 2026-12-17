@@ -32,17 +32,17 @@ pub(super) fn take_feed(state: &mut State) {
         .filter(|row| !row.posters.is_empty())
         .map(|row| row.posters.clone())
         .collect();
-    let store = state.settings.store();
-    home.feed_rows = (rows.iter())
-        .filter_map(|row| {
-            let left = match (row.title == CONTINUE_WATCHING, store) {
-                (true, Some(store)) => store.left_at(&row.posters),
-                _ => Vec::new(),
-            };
-            poster_row(&row.title, &row.posters, &left, &mut home.images)
+    let left = match (rows.first(), state.settings.store()) {
+        (Some(row), Some(store)) if row.title == CONTINUE_WATCHING => store.left_at(&row.posters),
+        _ => Vec::new(),
+    };
+    home.feed_rows = (rows.iter().enumerate())
+        .filter_map(|(at, row)| {
+            let left = if at == 0 { &left[..] } else { &[] };
+            poster_row(&row.title, &row.posters, left, &mut home.images)
         })
         .collect();
-    let banner = Banner::choose(&rows);
+    let banner = Banner::choose(&rows, &left);
     match banner {
         Some((banner, _)) if home.banner.as_ref().is_some_and(|old| old.shows(&banner)) => {}
         Some((banner, query)) => {
@@ -74,7 +74,9 @@ pub(super) fn take_answers(home: &mut HomeScreen) {
                     number,
                     episodes,
                 } => {
-                    details.take_season(*id, *number, episodes.clone());
+                    if let Some(query) = details.take_season(*id, *number, episodes.clone()) {
+                        home.queries.ask(query);
+                    }
                 }
                 Answer::Streams { id, streams } => details.take_streams(id, streams.clone()),
                 Answer::NoKey => details.set_message(NO_KEY),

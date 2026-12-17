@@ -2,7 +2,7 @@
 //! Home's banner.
 
 use egsob_core::{
-    CONTINUE_WATCHING, HomeRow, MediaKind, Poster, Query, StremioTitle, TitleDetails,
+    CONTINUE_WATCHING, HomeRow, Left, MediaKind, Poster, Query, StremioTitle, TitleDetails,
 };
 
 use super::Banner;
@@ -29,7 +29,7 @@ fn row(title: &str, posters: Vec<Poster>) -> HomeRow {
 }
 
 #[test]
-fn the_latest_continue_watching_title_comes_first() {
+fn the_latest_continue_watching_title_comes_first_with_its_episode() {
     let rows = [
         row(
             CONTINUE_WATCHING,
@@ -40,8 +40,13 @@ fn the_latest_continue_watching_title_comes_first() {
             vec![poster(MediaKind::Movie, 27205, "Inception")],
         ),
     ];
-    let (banner, query) = Banner::choose(&rows).unwrap();
+    let left = [Some(Left {
+        share: 0.5,
+        episode: Some((2, 3)),
+    })];
+    let (banner, query) = Banner::choose(&rows, &left).unwrap();
     assert_eq!(banner.poster().title, "Thrones");
+    assert_eq!(banner.episode(), Some((2, 3)));
     assert!(matches!(query, Query::Meta(_)));
 }
 
@@ -61,8 +66,9 @@ fn without_continue_watching_the_first_popular_movie_is_shown() {
             vec![poster(MediaKind::Movie, 27205, "Inception")],
         ),
     ];
-    let (banner, query) = Banner::choose(&rows).unwrap();
+    let (banner, query) = Banner::choose(&rows, &[]).unwrap();
     assert_eq!(banner.poster().title, "Inception");
+    assert_eq!(banner.episode(), None);
     assert_eq!(
         query,
         Query::Details {
@@ -70,7 +76,7 @@ fn without_continue_watching_the_first_popular_movie_is_shown() {
             id: 27205
         }
     );
-    assert!(Banner::choose(&rows[..2]).is_none());
+    assert!(Banner::choose(&rows[..2], &[]).is_none());
 }
 
 #[test]
@@ -79,8 +85,8 @@ fn the_banner_takes_only_its_own_titles_details() {
         "Popular movies",
         vec![poster(MediaKind::Movie, 27205, "Inception")],
     )];
-    let (mut banner, _) = Banner::choose(&rows).unwrap();
-    let (same, _) = Banner::choose(&rows).unwrap();
+    let (mut banner, _) = Banner::choose(&rows, &[]).unwrap();
+    let (same, _) = Banner::choose(&rows, &[]).unwrap();
     assert!(banner.shows(&same));
     let details = |id| TitleDetails {
         poster: poster(MediaKind::Movie, id, "Inception"),
