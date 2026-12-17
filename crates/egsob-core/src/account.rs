@@ -84,7 +84,7 @@ fn session(id: &str, account: &Account) -> String {
 }
 
 /// The box's id, made at the first use.
-fn device(store: &Store) -> Result<String, CoreError> {
+pub(crate) fn device(store: &Store) -> Result<String, CoreError> {
     if let Some(id) = store.setting(DEVICE)? {
         return Ok(id);
     }
