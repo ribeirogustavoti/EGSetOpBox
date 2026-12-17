@@ -67,7 +67,25 @@ impl SettingsScreen {
 
     /// Opens the screen on the first category.
     pub fn open(&mut self) {
+        self.close();
         self.focus = Some(SettingsFocus::new(self.addon_rows()));
+    }
+
+    /// Opens the screen on the Add-ons category (Home's menu, M11).
+    pub fn open_addons(&mut self) {
+        self.open();
+        if let Some(focus) = self.focus.as_mut()
+            && let Some(index) = CATEGORIES.iter().position(|c| *c == Category::Addons)
+        {
+            focus.hover_category(index);
+        }
+    }
+
+    /// Closes the screen, its add-on page and its text-entry screen.
+    pub fn close(&mut self) {
+        self.focus = None;
+        self.page = None;
+        self.entry = None;
     }
 
     /// Does `action` on the open screen, or on the text-entry screen over it; Back on the
@@ -85,7 +103,7 @@ impl SettingsScreen {
             return false;
         };
         match focus.act(action) {
-            Outcome::Close => self.focus = None,
+            Outcome::Close => self.close(),
             Outcome::Row {
                 category: Category::Logging,
                 action,
