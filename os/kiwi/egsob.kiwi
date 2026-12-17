@@ -100,6 +100,7 @@
 		<package name="libxkbcommon"/>
 		<package name="fontconfig"/>
 		<package name="dejavu-sans-fonts"/>
+		<package name="rsms-inter-fonts"/>
 		<package name="mpv-libs"/>
 		<package name="sqlite-libs"/>
 		<package name="alsa-utils"/>
