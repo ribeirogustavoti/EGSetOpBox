@@ -80,6 +80,12 @@ pub struct Script {
     /// Whether its streams are protected by Widevine; only with an `account`.
     #[serde(default)]
     pub widevine: bool,
+    /// The name of the account's user name row in Settings, e.g. `E-mail`; only with an
+    /// `account` (D-372).
+    pub account_label: Option<String>,
+    /// A function that must give a stream, run without the account, before an update of the
+    /// add-on is used (D-370).
+    pub test: Option<String>,
 }
 
 /// The file as written. Tables of the capability kinds of later milestones are accepted
@@ -114,6 +120,19 @@ struct ChannelTable {
     number: Option<u32>,
     group: Option<String>,
     epg_id: Option<String>,
+}
+
+/// Whether the semantic version `version` comes after `than` (D-369); a version that is not
+/// semantic never does.
+#[must_use]
+pub fn is_newer(version: &str, than: &str) -> bool {
+    match (
+        semver::Version::parse(version),
+        semver::Version::parse(than),
+    ) {
+        (Ok(version), Ok(than)) => version > than,
+        _ => false,
+    }
 }
 
 /// Parses and checks a manifest.
@@ -179,6 +198,11 @@ fn check_script(script: &Script, api: u32) -> Result<(), AddonError> {
     }
     if script.widevine && script.account.is_none() {
         return Err(invalid("[script] widevine needs an account".to_owned()));
+    }
+    if script.account_label.is_some() && script.account.is_none() {
+        return Err(invalid(
+            "[script] account_label needs an account".to_owned(),
+        ));
     }
     Ok(())
 }
