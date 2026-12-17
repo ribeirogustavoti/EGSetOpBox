@@ -11,6 +11,7 @@ use crate::logging::{LOG_LEVEL_SETTING, Logging};
 use crate::ui::{Placeholder, SettingsRow};
 use stremio::{STREMIO_URL, StremioRows};
 
+mod addon_rows;
 mod stremio;
 
 /// The list's last row, which opens the settings screen (D-269).
@@ -209,27 +210,6 @@ impl SettingsScreen {
         log::warn(&format!("log level {}", level.name()));
     }
 
-    /// Enables add-on `row` when it is disabled, else disables it, and writes `add-on <id>
-    /// enabled|disabled` (D-289); with a database only. True when it changed.
-    fn toggle_addon(&self, row: usize) -> bool {
-        let (Some((id, _)), Ok(store)) = (self.addons.names().nth(row), &self.store) else {
-            return false;
-        };
-        // Enabled unless the table says disabled, as for the list (D-288).
-        let enabled = matches!(store.addon_enabled(id), Ok(Some(false)));
-        match store.set_addon_enabled(id, enabled) {
-            Ok(()) => {
-                let state = if enabled { "enabled" } else { "disabled" };
-                log::info(&format!("add-on {id} {state}"));
-                true
-            }
-            Err(error) => {
-                log::warn(&format!("add-on {id}: {error}"));
-                false
-            }
-        }
-    }
-
     /// The mouse is over category `index` (D-251).
     pub fn hover_category(&mut self, index: i32) {
         if let (Some(focus), Ok(index)) = (&mut self.focus, usize::try_from(index)) {
@@ -307,25 +287,6 @@ impl SettingsScreen {
             (category, row) => category
                 .secret(row)
                 .map_or_else(String::new, |name| self.secret_value(name)),
-        }
-    }
-
-    /// An add-on's row value (D-289): `enabled` or `disabled`; `unavailable` without a
-    /// database, where every add-on is enabled; a Stremio row's value (D-332).
-    fn addon_value(&self, row: usize) -> String {
-        if let Some(row) = row.checked_sub(self.addons.names().count()) {
-            return self.stremio.value(row);
-        }
-        let (Some((id, _)), Ok(store)) = (self.addons.names().nth(row), &self.store) else {
-            return "unavailable".to_owned();
-        };
-        match store.addon_enabled(id) {
-            Ok(Some(false)) => "disabled".to_owned(),
-            Ok(_) => "enabled".to_owned(),
-            Err(error) => {
-                log::warn(&format!("add-on {id}: {error}"));
-                "unreadable".to_owned()
-            }
         }
     }
 
