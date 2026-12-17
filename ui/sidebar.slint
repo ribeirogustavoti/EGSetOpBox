@@ -1,0 +1,201 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// The sidebar on every section (M11): the logo tile and the box's name, the sections with
+// their icons (Lucide 1.94.0, ISC, `icons/LICENSE-lucide`), the section shown on grey with a
+// blue icon, the focus as the ring, and the Sources box at the bottom. The mouse focuses the
+// entry under it, a left click is OK and a right click Back (D-251).
+
+import { Theme, FocusRing } from "theme.slint";
+
+// What the frame shows.
+export struct FrameView {
+    // The header's title (the section, or the group of channels shown) and its message,
+    // e.g. `Add a TMDB API key in Settings`.
+    title: string,
+    message: string,
+    // The section shown (index in the sidebar's entries).
+    current: int,
+    // true: the focus is on the sidebar's entry `focus`.
+    focused: bool,
+    focus: int,
+    // e.g. `4 add-ons on`, `6 channels`.
+    sources: [string],
+}
+
+// The sidebar's width.
+export global Frame {
+    out property <length> sidebar-width: 420px;
+    // The content's left edge and top, past the sidebar and the header.
+    out property <length> content-x: 80px;
+    out property <length> content-y: 170px;
+}
+
+export component Sidebar inherits Rectangle {
+    in property <FrameView> view;
+
+    // The pointer is over entry `index`; it moved; a left click; a right click (D-251).
+    callback hovered(int);
+    callback moved();
+    callback ok();
+    callback back();
+
+    property <length> entry-y: 200px;
+    property <length> entry-step: 88px;
+    property <[string]> names: ["Home", "Live TV", "Movies", "Series", "Search", "Add-ons", "Settings"];
+    property <[image]> icons: [
+        @image-url("icons/house.svg"),
+        @image-url("icons/tv.svg"),
+        @image-url("icons/film.svg"),
+        @image-url("icons/clapperboard.svg"),
+        @image-url("icons/search.svg"),
+        @image-url("icons/puzzle.svg"),
+        @image-url("icons/settings.svg"),
+    ];
+
+    width: Frame.sidebar-width;
+    background: #ffffff05;
+
+    Rectangle {
+        x: parent.width - 1px;
+        y: 0;
+        width: 1px;
+        background: Theme.hairline;
+    }
+
+    // The logo tile and the box's name.
+    Rectangle {
+        x: 48px;
+        y: 64px;
+        width: 80px;
+        height: 80px;
+        border-radius: Theme.radius;
+        background: Theme.accent;
+        drop-shadow-blur: 48px;
+        drop-shadow-color: #3b82f6e6;
+
+        Text {
+            horizontal-alignment: center;
+            vertical-alignment: center;
+            text: "EG";
+            color: Theme.text;
+            font-size: 34px;
+            font-weight: 700;
+        }
+    }
+
+    Text {
+        x: 156px;
+        y: 64px;
+        height: 80px;
+        vertical-alignment: center;
+        text: "EGSetOpBox";
+        color: Theme.text;
+        font-size: 36px;
+        font-weight: 600;
+    }
+
+    for name[index] in root.names: Rectangle {
+        property <bool> current: index == root.view.current;
+        x: 32px;
+        y: root.entry-y + index * root.entry-step;
+        width: parent.width - 64px;
+        height: 80px;
+        border-radius: Theme.radius;
+        background: self.current ? Theme.selected : transparent;
+
+        Image {
+            x: 32px;
+            y: (parent.height - self.height) / 2;
+            width: 36px;
+            height: 36px;
+            source: root.icons[index];
+            colorize: parent.current ? Theme.accent-light : Theme.text-low;
+        }
+
+        Text {
+            x: 92px;
+            width: parent.width - 108px;
+            height: parent.height;
+            vertical-alignment: center;
+            overflow: elide;
+            text: name;
+            color: parent.current ? Theme.text : Theme.text-mid;
+            font-size: 36px;
+            font-weight: parent.current ? 500 : 400;
+        }
+
+        FocusRing {
+            shown: root.view.focused && index == root.view.focus;
+        }
+    }
+
+    TouchArea {
+        width: parent.width;
+        height: parent.height;
+        changed mouse-x => {
+            root.pointer-at(self.mouse-y);
+        }
+        changed mouse-y => {
+            root.pointer-at(self.mouse-y);
+        }
+        clicked => {
+            root.ok();
+        }
+        pointer-event(event) => {
+            if event.button == PointerEventButton.right && event.kind == PointerEventKind.up {
+                root.back();
+            }
+        }
+    }
+
+    function pointer-at(y: length) {
+        root.moved();
+        let row = Math.floor((y - root.entry-y) / root.entry-step);
+        if y >= root.entry-y && row < root.names.length && y - root.entry-y - row * root.entry-step <= 80px {
+            root.hovered(row);
+        }
+    }
+
+    // The Sources box at the bottom.
+    Rectangle {
+        x: 32px;
+        y: parent.height - self.height - 64px;
+        width: parent.width - 64px;
+        height: 72px + root.view.sources.length * 44px;
+        border-radius: Theme.radius;
+        background: #ffffff0a;
+
+        Text {
+            x: 32px;
+            y: 24px;
+            text: "SOURCES";
+            color: Theme.text-faint;
+            font-size: 22px;
+            letter-spacing: 4px;
+        }
+
+        for line[index] in root.view.sources: Rectangle {
+            x: 32px;
+            y: 64px + index * 44px;
+            width: parent.width - 64px;
+            height: 40px;
+
+            Rectangle {
+                x: 0;
+                y: (parent.height - self.height) / 2;
+                width: 12px;
+                height: 12px;
+                border-radius: 6px;
+                background: Theme.ok;
+            }
+
+            Text {
+                x: 28px;
+                height: parent.height;
+                vertical-alignment: center;
+                text: line;
+                color: Theme.text-mid;
+                font-size: 28px;
+            }
+        }
+    }
+}
