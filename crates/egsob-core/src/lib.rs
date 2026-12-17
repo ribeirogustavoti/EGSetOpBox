@@ -24,7 +24,7 @@ mod tools;
 mod widevine;
 
 pub use action::Action;
-pub use addons::{ADDONS_DIR, LoadedAddons};
+pub use addons::{ADDONS_DIR, LoadedAddons, UPDATES_DIR};
 pub use catalog::{Answer, CatalogQueries, EpisodeInfo, Query, SeasonInfo, TitleDetails};
 pub use catalog_stremio::StreamChoice;
 pub use channels::{Channel, channel_list};
