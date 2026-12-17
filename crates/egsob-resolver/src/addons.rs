@@ -1,14 +1,18 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! The index of the shipped add-ons' updates on the release `addons` (Chat Master D-368,
-//! D-369): which version of each add-on is there, in which file, with its SHA-256.
+//! D-369): which version of each add-on is there, in which file, with its SHA-256; and the
+//! download of one add-on's package.
 
-use std::path::Path;
+use std::ffi::OsString;
+use std::fs;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use serde_json::Value;
 
 use crate::error::ResolverError;
-use crate::fetch::fetch_text;
+use crate::fetch::{download_verified, fetch_text};
+use crate::unpack::extract_all;
 
 /// The index's file name on the release.
 pub const ADDON_INDEX: &str = "index.json";
@@ -38,6 +42,38 @@ pub fn fetch_addon_index(
     let url = format!("{base}{ADDON_INDEX}");
     let text = fetch_text(&url, timeout)?;
     parse_addon_index(&text).map_err(|message| ResolverError::Http { url, message })
+}
+
+/// Downloads the package of `release` from `<base><file>`, checks its SHA-256 and unpacks it
+/// into the new folder `dest`; the zip itself is removed, and so is `dest` when it fails.
+/// The download may take `timeout`.
+///
+/// # Errors
+///
+/// [`ResolverError::Http`], [`ResolverError::ChecksumMismatch`], [`ResolverError::Unzip`] or
+/// [`ResolverError::Io`].
+pub fn fetch_addon(
+    base: &str,
+    release: &AddonRelease,
+    dest: &Path,
+    timeout: Duration,
+) -> Result<(), ResolverError> {
+    let zip = zip_path(dest);
+    let url = format!("{base}{}", release.file);
+    let result = download_verified(&url, &zip, &release.sha256, timeout)
+        .and_then(|()| extract_all(&zip, dest));
+    fs::remove_file(&zip).ok();
+    if result.is_err() {
+        fs::remove_dir_all(dest).ok();
+    }
+    result
+}
+
+/// `<dest>.zip`, next to `dest`.
+fn zip_path(dest: &Path) -> PathBuf {
+    let mut name = OsString::from(dest.as_os_str());
+    name.push(".zip");
+    PathBuf::from(name)
 }
 
 /// The add-ons that `text` lists, as `{"addons": [{"id", "version", "file", "sha256"}]}`.
