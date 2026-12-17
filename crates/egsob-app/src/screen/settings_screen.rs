@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! The settings screen on the window: opened from Home (D-373), its actions and its
-//! rows (Chat Master D-269, D-274, D-289, D-332, D-372).
+//! The settings screen on the window, and the Add-ons section on the same screen (M11):
+//! opened from Home's menu (D-373), its actions and its rows (Chat Master D-269, D-274,
+//! D-289, D-332, D-372).
 
 use egsob_core::{Action, Channel, LoadedAddons, Store, channel_list, log};
 use slint::{ModelRc, SharedString, VecModel};
 
 use super::entry_screen::{EntryOutcome, EntryScreen};
-use super::settings::{CATEGORIES, Category, Outcome, SettingsFocus};
+use super::settings::{Category, Outcome, SettingsFocus};
 use crate::logging::Logging;
 use crate::ui::{Placeholder, SettingsRow};
 use addon_page::AddonPage;
@@ -65,20 +66,16 @@ impl SettingsScreen {
         self.focus.is_some()
     }
 
-    /// Opens the screen on the first category.
+    /// Opens the settings on the first category.
     pub fn open(&mut self) {
         self.close();
         self.focus = Some(SettingsFocus::new(self.addon_rows()));
     }
 
-    /// Opens the screen on the Add-ons category (Home's menu, M11).
+    /// Opens the Add-ons section on its first row (M11).
     pub fn open_addons(&mut self) {
-        self.open();
-        if let Some(focus) = self.focus.as_mut()
-            && let Some(index) = CATEGORIES.iter().position(|c| *c == Category::Addons)
-        {
-            focus.hover_category(index);
-        }
+        self.close();
+        self.focus = Some(SettingsFocus::addons(self.addon_rows()));
     }
 
     /// Closes the screen, its add-on page and its text-entry screen.
@@ -227,7 +224,8 @@ impl SettingsScreen {
             show_rows(window, vec![name.into()], 0, rows, Some(page.row()));
             return;
         }
-        let names: Vec<SharedString> = CATEGORIES
+        let names: Vec<SharedString> = focus
+            .categories()
             .iter()
             .map(|category| category.name().into())
             .collect();
