@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! The sidebar's entries (M11): the sections of the box, top to bottom. Pure, tested without
-//! a window.
+//! The sidebar on every section (M11): its entries, and its focus on Live TV, Add-ons and
+//! Settings, where Back puts the focus on it; on Home the menu's focus is Home's own
+//! ([`super::home::HomeFocus`]). Pure state, tested without a window.
+
+use egsob_core::Action;
 
 /// An entry of the sidebar: a section of the box.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -49,6 +52,64 @@ impl Entry {
     /// The entry's place in [`MENU`].
     pub fn index(self) -> usize {
         MENU.iter().position(|entry| *entry == self).unwrap_or(0)
+    }
+}
+
+/// What a key on the focused sidebar asks of the app.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Outcome {
+    /// Nothing more: the focus may have moved.
+    Stay,
+    /// OK: open the section of this entry.
+    Open(Entry),
+    /// Right: the focus goes back to the section shown.
+    Leave,
+    /// Back: go to Home, the focus on Home's entry.
+    Home,
+}
+
+/// The sidebar's focus off Home: on an entry, or not on the sidebar.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Sidebar {
+    focus: Option<usize>,
+}
+
+impl Sidebar {
+    /// The focus goes to `entry` (Back on Live TV, Add-ons or Settings).
+    pub fn focus_on(&mut self, entry: Entry) {
+        self.focus = Some(entry.index());
+    }
+
+    /// The focus leaves the sidebar.
+    pub fn clear(&mut self) {
+        self.focus = None;
+    }
+
+    /// Does `action` when the sidebar has the focus: Up/Down move it, OK opens the entry,
+    /// Right leaves the sidebar, Back goes to Home, the number keys are the section's;
+    /// `None` when the sidebar does not take the action.
+    pub fn act(&mut self, action: Action) -> Option<Outcome> {
+        let focus = self.focus?;
+        let last = MENU.len() - 1;
+        let outcome = match action {
+            Action::Digit(_) => return None,
+            Action::Up => {
+                self.focus = Some(focus.saturating_sub(1));
+                Outcome::Stay
+            }
+            Action::Down => {
+                self.focus = Some((focus + 1).min(last));
+                Outcome::Stay
+            }
+            Action::Ok => Outcome::Open(MENU[focus]),
+            Action::Right => Outcome::Leave,
+            Action::Back => Outcome::Home,
+            _ => return Some(Outcome::Stay),
+        };
+        if outcome != Outcome::Stay {
+            self.focus = None;
+        }
+        Some(outcome)
     }
 }
 

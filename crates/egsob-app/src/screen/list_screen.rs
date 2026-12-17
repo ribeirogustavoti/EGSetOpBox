@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! The list on the window: its keys, the mouse over its rows and what it shows: the channels
 //! with their numbers, favourites and the programme now on (Chat Master D-250, D-251, D-257,
-//! D-305, D-311); the group shown is the frame's title (M11); Settings opens from Home only
-//! (D-373).
+//! D-305, D-311); the group shown is the frame's title and Back puts the focus on the
+//! sidebar (M11).
 
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
@@ -11,8 +11,7 @@ use slint::{ModelRc, SharedString, VecModel};
 
 use super::groups::Groups;
 use super::list::{ListFocus, ROWS};
-use super::sidebar::Entry;
-use super::{State, guide_grid};
+use super::{State, guide_grid, sections};
 use crate::autoplay::Screen;
 use crate::ui::Placeholder;
 
@@ -33,8 +32,8 @@ pub(super) fn on_hover(state: &mut State, row: i32) {
 
 /// What an action does on the list (D-250, D-305, D-308): Up/Down move the focus by one row,
 /// channel up/down by one screen, Left/Right show the previous or next group, the favourite
-/// key marks or unmarks the focused channel, OK plays the focused channel, Back returns to
-/// Home (D-327).
+/// key marks or unmarks the focused channel, OK plays the focused channel, Back puts the
+/// focus on the sidebar (M11).
 pub(super) fn on_list(state: &mut State, action: Action) {
     let page = ROWS.cast_signed();
     let visible = state.groups.visible(&state.channels);
@@ -58,7 +57,7 @@ pub(super) fn on_list(state: &mut State, action: Action) {
                 state.autoplay.play(*index);
             }
         }
-        Action::Back => state.home.focus_sidebar(Entry::LiveTv),
+        Action::Back => sections::focus_sidebar(state),
         _ => {}
     }
 }

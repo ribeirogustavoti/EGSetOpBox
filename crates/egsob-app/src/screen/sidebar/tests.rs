@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! The sidebar's entries.
+//! The sidebar's entries and its focus off Home.
 
-use super::{Entry, MENU};
+use egsob_core::Action;
+
+use super::{Entry, MENU, Outcome, Sidebar};
 
 #[test]
 fn the_entries_are_in_screen_order_with_add_ons_before_settings() {
@@ -15,4 +17,52 @@ fn the_entries_are_in_screen_order_with_add_ons_before_settings() {
     assert_eq!(Entry::Home.index(), 0);
     assert_eq!(Entry::Addons.index(), 5);
     assert_eq!(Entry::Settings.index(), 6);
+}
+
+#[test]
+fn without_the_focus_the_sidebar_takes_no_key() {
+    let mut sidebar = Sidebar::default();
+    assert_eq!(sidebar.act(Action::Ok), None);
+    assert_eq!(sidebar.act(Action::Back), None);
+}
+
+#[test]
+fn up_and_down_move_and_stop_at_the_ends() {
+    let mut sidebar = Sidebar::default();
+    sidebar.focus_on(Entry::LiveTv);
+    assert_eq!(sidebar.act(Action::Up), Some(Outcome::Stay));
+    assert_eq!(sidebar.act(Action::Up), Some(Outcome::Stay));
+    assert_eq!(sidebar.act(Action::Ok), Some(Outcome::Open(Entry::Home)));
+    sidebar.focus_on(Entry::Search);
+    for _ in 0..9 {
+        assert_eq!(sidebar.act(Action::Down), Some(Outcome::Stay));
+    }
+    assert_eq!(
+        sidebar.act(Action::Ok),
+        Some(Outcome::Open(Entry::Settings))
+    );
+}
+
+#[test]
+fn an_outcome_other_than_stay_takes_the_focus_away() {
+    let mut sidebar = Sidebar::default();
+    sidebar.focus_on(Entry::Movies);
+    assert_eq!(sidebar.act(Action::Ok), Some(Outcome::Open(Entry::Movies)));
+    assert_eq!(sidebar.act(Action::Down), None);
+    sidebar.focus_on(Entry::LiveTv);
+    sidebar.clear();
+    assert_eq!(sidebar.act(Action::Ok), None);
+}
+
+#[test]
+fn right_leaves_back_goes_home_and_digits_pass() {
+    let mut sidebar = Sidebar::default();
+    sidebar.focus_on(Entry::Settings);
+    assert_eq!(sidebar.act(Action::Digit(4)), None);
+    assert_eq!(sidebar.act(Action::Left), Some(Outcome::Stay));
+    assert_eq!(sidebar.act(Action::Right), Some(Outcome::Leave));
+    assert_eq!(sidebar.act(Action::Ok), None);
+    sidebar.focus_on(Entry::Addons);
+    assert_eq!(sidebar.act(Action::Back), Some(Outcome::Home));
+    assert_eq!(sidebar.act(Action::Ok), None);
 }
