@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-only
-# Updates deno, yt-dlp and an installed Widevine module in /var/lib/egsob (D-195, D-196,
-# D-356); started by egsob-tools-update.timer.
+# Updates deno, yt-dlp, an installed Widevine module and the shipped add-ons in /var/lib/egsob
+# (D-195, D-196, D-356, D-369); started by egsob-tools-update.timer.
 [Unit]
-Description=Update the EGSetOpBox tools (deno, yt-dlp, Widevine)
+Description=Update the EGSetOpBox tools (deno, yt-dlp, Widevine) and add-ons
 Wants=network-online.target
 After=network-online.target
 

@@ -4,7 +4,7 @@
 # VM smoke test against the libvirt VM "egsob" (Chat Master D-51, D-134).
 # Run on the laptop (image host), as a member of the libvirt group, from the
 # copied repository files (M1 checks: Chat Master D-169, D-212, D-237; M2: D-252;
-# M3: D-271; M4: D-291; M5: D-313; M6: D-336, D-337):
+# M3: D-271; M4: D-291; M5: D-313; M6: D-336, D-337; M10: D-369):
 #   vm/smoke.sh
 # Needs the VM from docs/vm-libvirt.md with initial-setup done. Starts the VM
 # if it is off, runs the checks (no screenshot: QEMU cannot capture the 3D
@@ -152,6 +152,19 @@ check_tools() {
 	fi
 }
 
+# The daily update, 2 min after boot, reads the release of the add-ons and finds the image's
+# up to date, or installs a newer one (D-369): its line is `add-ons: up to date` or
+# `add-ons: <id> <version> installed`.
+check_addon_update() {
+	local unit="journalctl -b -u egsob-tools-update.service --no-pager"
+	if vm_wait 300 "${unit} | grep -qE 'add-ons: (up to date|.* installed)'"; then
+		result addon-update yes
+	else
+		vm_ssh "${unit} | grep -F 'add-ons: '" || echo "no add-ons line yet"
+		result addon-update no
+	fi
+}
+
 # Passes when egsob's journal lines (tag egsob) have the line $2 within 180 s: those of this
 # boot from ${since} on.
 check_journal() {
@@ -191,6 +204,7 @@ main() {
 	check_select
 	check_mpv
 	check_tools
+	check_addon_update
 	check_journal playing "egsob: playing: ${first_item}"
 	collect
 	echo "Failures: ${failures}"
