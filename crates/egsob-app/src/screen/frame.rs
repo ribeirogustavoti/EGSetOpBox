@@ -14,7 +14,7 @@ use crate::ui::{FrameView, Placeholder};
 pub(super) struct Shown {
     current: usize,
     title: String,
-    message: &'static str,
+    message: String,
     focus: Option<usize>,
     sources: [String; 2],
 }
@@ -31,13 +31,18 @@ pub(super) fn show(window: &Placeholder, state: &mut State, screen: &Screen) {
         } else {
             Entry::Settings
         };
-        (entry, entry.name().to_owned(), "", state.sidebar.focus())
+        (
+            entry,
+            entry.name().to_owned(),
+            String::new(),
+            state.sidebar.focus(),
+        )
     } else if state.home.is_open() {
         let (entry, message, focus) = state.home.frame();
         (entry, entry.name().to_owned(), message, focus)
     } else {
         let title = state.groups.name().to_owned();
-        (Entry::LiveTv, title, "", state.sidebar.focus())
+        (Entry::LiveTv, title, String::new(), state.sidebar.focus())
     };
     let addons = state.settings.addons_on();
     let shown = Shown {
@@ -61,7 +66,7 @@ fn view(shown: &Shown) -> FrameView {
     let sources: Vec<SharedString> = shown.sources.iter().map(SharedString::from).collect();
     FrameView {
         title: shown.title.as_str().into(),
-        message: shown.message.into(),
+        message: shown.message.as_str().into(),
         current: index(shown.current),
         focused: shown.focus.is_some(),
         focus: index(shown.focus.unwrap_or_default()),
