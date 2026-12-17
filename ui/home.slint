@@ -10,9 +10,11 @@ import { Frame } from "shell.slint";
 
 export { DetailsView, HomePoster }
 
-// A row: its title, its posters, and the first poster on screen.
+// A row: its title, its caption (e.g. `20 titles`), its posters, and the first poster on
+// screen.
 export struct HomeRow {
     title: string,
+    caption: string,
     posters: [HomePoster],
     first: int,
 }
@@ -50,6 +52,17 @@ export component Home inherits Rectangle {
             color: Theme.text-high;
             font-size: 40px;
             font-weight: 500;
+        }
+
+        Text {
+            x: 0;
+            y: 12px;
+            width: parent.width;
+            horizontal-alignment: right;
+            text: row.caption;
+            color: Theme.text-low;
+            font-size: 24px;
+            letter-spacing: 2px;
         }
 
         for poster[c] in row.posters: PosterCard {
