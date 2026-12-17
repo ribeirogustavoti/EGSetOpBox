@@ -3,6 +3,7 @@
 
 mod account;
 mod action;
+mod addon_update;
 mod addons;
 mod catalog;
 mod catalog_stremio;
