@@ -16,6 +16,7 @@ import { Theme } from "theme.slint";
 import { KeyInput, KeyAction } from "keys.slint";
 import { ZapBox } from "zap.slint";
 import { Shell, FrameView, Frame } from "shell.slint";
+import { Reveal } from "reveal.slint";
 
 export { SettingsRow, EntryKey, GuideBlock, HomeView, HomeRow, HomePoster, DetailsView, LicenceView, LicenceButtons, KeyAction, FrameView }
 
@@ -158,63 +159,72 @@ export component Placeholder inherits Window {
         }
     }
 
-    if root.home-visible: Home {
+    // The section's content, past the sidebar; it fades and rises in when the section
+    // changes (M11).
+    for section in [root.frame.current]: Reveal {
         x: Frame.sidebar-width;
         y: 0;
         width: parent.width - Frame.sidebar-width;
         height: parent.height;
-        view: root.home;
-    }
 
-    if root.test-list-visible: TestList {
-        x: Frame.sidebar-width;
-        y: 0;
-        width: parent.width - Frame.sidebar-width;
-        height: parent.height;
-        titles: root.list-titles;
-        nows: root.list-nows;
-        stars: root.list-stars;
-        focused: root.list-focus;
-        away: root.frame.focused;
-        hovered(row) => {
-            root.list-hover(row);
+        if root.home-visible: Home {
+            x: 0;
+            y: 0;
+            width: parent.width;
+            height: parent.height;
+            view: root.home;
         }
-        moved => {
-            root.pointer-moved();
-        }
-        ok => {
-            root.action(KeyAction.ok);
-        }
-        back => {
-            root.action(KeyAction.back);
-        }
-    }
 
-    if root.settings-screen-visible: SettingsScreen {
-        x: Frame.sidebar-width;
-        y: 0;
-        width: parent.width - Frame.sidebar-width;
-        height: parent.height;
-        categories: root.settings-categories;
-        focused-category: root.settings-category;
-        rows: root.settings-rows;
-        in-rows: root.settings-in-rows;
-        focused-row: root.settings-row;
-        away: root.frame.focused;
-        category-hovered(index) => {
-            root.settings-category-hover(index);
+        if root.test-list-visible: TestList {
+            x: 0;
+            y: 0;
+            width: parent.width;
+            height: parent.height;
+            titles: root.list-titles;
+            nows: root.list-nows;
+            stars: root.list-stars;
+            focused: root.list-focus;
+            away: root.frame.focused;
+            hovered(row) => {
+                root.list-hover(row);
+            }
+            moved => {
+                root.pointer-moved();
+            }
+            ok => {
+                root.action(KeyAction.ok);
+            }
+            back => {
+                root.action(KeyAction.back);
+            }
         }
-        row-hovered(index) => {
-            root.settings-row-hover(index);
-        }
-        moved => {
-            root.pointer-moved();
-        }
-        ok => {
-            root.action(KeyAction.ok);
-        }
-        back => {
-            root.action(KeyAction.back);
+
+        if root.settings-screen-visible: SettingsScreen {
+            x: 0;
+            y: 0;
+            width: parent.width;
+            height: parent.height;
+            categories: root.settings-categories;
+            focused-category: root.settings-category;
+            rows: root.settings-rows;
+            in-rows: root.settings-in-rows;
+            focused-row: root.settings-row;
+            away: root.frame.focused;
+            category-hovered(index) => {
+                root.settings-category-hover(index);
+            }
+            row-hovered(index) => {
+                root.settings-row-hover(index);
+            }
+            moved => {
+                root.pointer-moved();
+            }
+            ok => {
+                root.action(KeyAction.ok);
+            }
+            back => {
+                root.action(KeyAction.back);
+            }
         }
     }
 
