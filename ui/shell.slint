@@ -1,0 +1,153 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// The frame around every section (M11): the sidebar on the left (`sidebar.slint`), the
+// header (section title and message, clock and date) and the footer (build line, address and
+// the key hint).
+
+import { Theme } from "theme.slint";
+import { Sidebar, FrameView, Frame } from "sidebar.slint";
+
+export { FrameView, Frame }
+
+// The section's title and its message on the left; the clock and the date under it on the
+// right.
+export component Header inherits Rectangle {
+    in property <string> title;
+    in property <string> message;
+    in property <string> clock;
+    // e.g. `WED 17 DEC`.
+    in property <string> date;
+
+    height: 150px;
+
+    Text {
+        x: 80px;
+        y: 48px;
+        width: parent.width - 520px;
+        overflow: elide;
+        text: root.title;
+        color: Theme.text;
+        font-size: 56px;
+        font-weight: 600;
+    }
+
+    if root.message != "": Text {
+        x: 80px;
+        y: 120px;
+        width: parent.width - 520px;
+        overflow: elide;
+        text: root.message;
+        color: Theme.text-mid;
+        font-size: 32px;
+    }
+
+    Text {
+        x: parent.width - 80px - self.width;
+        y: 40px;
+        width: 400px;
+        horizontal-alignment: right;
+        text: root.clock;
+        color: Theme.text;
+        font-size: 56px;
+    }
+
+    Text {
+        x: parent.width - 80px - self.width;
+        y: 112px;
+        width: 400px;
+        horizontal-alignment: right;
+        text: root.date;
+        color: Theme.text-faint;
+        font-size: 24px;
+        letter-spacing: 5px;
+    }
+}
+
+// The build line and the address on the left, the key hint on the right, over a hairline.
+export component Footer inherits Rectangle {
+    in property <string> build-line;
+    in property <string> address;
+    in property <string> hint: "↑↓ NAVIGATE · OK SELECT · BACK RETURN";
+
+    height: 88px;
+
+    Rectangle {
+        x: 0;
+        y: 0;
+        height: 1px;
+        background: Theme.hairline;
+    }
+
+    Text {
+        x: 80px;
+        width: max(0px, hint.x - 100px);
+        height: parent.height;
+        vertical-alignment: center;
+        overflow: elide;
+        text: root.build-line + "  ·  " + root.address;
+        color: Theme.text-faint;
+        font-size: 24px;
+    }
+
+    hint := Text {
+        x: parent.width - 80px - self.width;
+        width: self.preferred-width;
+        height: parent.height;
+        horizontal-alignment: right;
+        vertical-alignment: center;
+        text: root.hint;
+        color: Theme.text-faint;
+        font-size: 24px;
+        letter-spacing: 2px;
+    }
+}
+
+// The sidebar, the header and the footer, around the section's content.
+export component Shell inherits Rectangle {
+    in property <FrameView> view;
+    in property <string> clock;
+    in property <string> date;
+    in property <string> build-line;
+    in property <string> address;
+
+    callback hovered(int);
+    callback moved();
+    callback ok();
+    callback back();
+
+    Sidebar {
+        x: 0;
+        y: 0;
+        height: parent.height;
+        view: root.view;
+        hovered(index) => {
+            root.hovered(index);
+        }
+        moved => {
+            root.moved();
+        }
+        ok => {
+            root.ok();
+        }
+        back => {
+            root.back();
+        }
+    }
+
+    Header {
+        x: Frame.sidebar-width;
+        y: 0;
+        width: parent.width - Frame.sidebar-width;
+        title: root.view.title;
+        message: root.view.message;
+        clock: root.clock;
+        date: root.date;
+    }
+
+    Footer {
+        x: Frame.sidebar-width;
+        y: parent.height - self.height;
+        width: parent.width - Frame.sidebar-width;
+        build-line: root.build-line;
+        address: root.address;
+    }
+}
