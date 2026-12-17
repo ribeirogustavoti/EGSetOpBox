@@ -7,10 +7,10 @@ use egsob_core::log;
 use super::SettingsScreen;
 
 impl SettingsScreen {
-    /// Enables add-on `row` when it is disabled, else disables it, and writes `add-on <id>
-    /// enabled|disabled` (D-289); with a database only. True when it changed.
-    pub(super) fn toggle_addon(&self, row: usize) -> bool {
-        let (Some((id, _)), Ok(store)) = (self.addons.names().nth(row), &self.store) else {
+    /// Enables loaded add-on `index` when it is disabled, else disables it, and writes `add-on
+    /// <id> enabled|disabled` (D-289); with a database only. True when it changed.
+    pub(super) fn toggle_addon(&self, index: usize) -> bool {
+        let (Some((id, _)), Ok(store)) = (self.addons.names().nth(index), &self.store) else {
             return false;
         };
         // Enabled unless the table says disabled, as for the list (D-288).
@@ -28,13 +28,19 @@ impl SettingsScreen {
         }
     }
 
-    /// An add-on's row value (D-289): `enabled` or `disabled`; `unavailable` without a
-    /// database, where every add-on is enabled; a Stremio row's value (D-332).
+    /// The Add-ons category's row value (D-289, D-332): a loaded add-on's, else a Stremio
+    /// row's.
     pub(super) fn addon_value(&self, row: usize) -> String {
-        if let Some(row) = row.checked_sub(self.addons.names().count()) {
-            return self.stremio.value(row);
+        match row.checked_sub(self.addons.names().count()) {
+            Some(row) => self.stremio.value(row),
+            None => self.enabled_value(row),
         }
-        let (Some((id, _)), Ok(store)) = (self.addons.names().nth(row), &self.store) else {
+    }
+
+    /// Loaded add-on `index`'s state: `enabled` or `disabled`; `unavailable` without a
+    /// database, where every add-on is enabled.
+    pub(super) fn enabled_value(&self, index: usize) -> String {
+        let (Some((id, _)), Ok(store)) = (self.addons.names().nth(index), &self.store) else {
             return "unavailable".to_owned();
         };
         match store.addon_enabled(id) {
