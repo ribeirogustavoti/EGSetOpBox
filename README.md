@@ -6,7 +6,7 @@ It plays live channels delivered as add-ons, browses movie and series catalogs, 
 
 ## Status
 
-Milestone M6 (VOD catalog) is complete: release `v0.7.0` starts on Home with rows of TMDB's popular movies and series and of Stremio add-ons' catalogs, shows a title's details with its seasons and episodes, searches with the on-screen keyboard, plays a title's HTTP or YouTube streams from the Stremio add-ons, and offers to resume it where it was left from Continue watching. Next: M7 (Torrent streaming).
+Milestone M6 (VOD catalog) is complete: release `v0.7.0` starts on Home with rows of TMDB's popular movies and series and of Stremio add-ons' catalogs, shows a title's details with its seasons and episodes, searches with the on-screen keyboard, plays a title's HTTP or YouTube streams from the Stremio add-ons, and offers to resume it where it was left from Continue watching. Now: M10 (RTBF Auvio live), where La Une, Tipik and La Trois play with the viewer's Auvio account and the image's add-ons update themselves daily without a new image. Then M7 (Torrent streaming).
 
 ## Project documents
 
