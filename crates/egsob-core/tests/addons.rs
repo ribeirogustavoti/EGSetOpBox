@@ -92,10 +92,13 @@ fn with_a_store_the_addons_are_recorded_and_can_be_disabled() {
     let store = Store::open_in(&dir).unwrap();
     let addons = LoadedAddons::load(&dir.join("addons"), Some(&store));
     assert_eq!(store.addon_enabled("test.multi").unwrap(), Some(true));
+    assert_eq!(addons.enabled_count(Some(&store)), 1);
     let first = addons.channels(Some(&store));
     assert_eq!(titles(&first), ["HLS", "Scripted", "YouTube"]);
     store.set_addon_enabled("test.multi", false).unwrap();
     assert_eq!(addons.channels(Some(&store)), Vec::new());
+    assert_eq!(addons.enabled_count(Some(&store)), 0);
+    assert_eq!(addons.enabled_count(None), 1);
     let again = LoadedAddons::load(&dir.join("addons"), Some(&store));
     assert_eq!(store.addon_enabled("test.multi").unwrap(), Some(false));
     assert_eq!(again.channels(Some(&store)), Vec::new());
@@ -157,5 +160,21 @@ fn a_script_channel_resolves_when_it_plays() {
     assert!(
         matches!(&failed, Some(Err(reason)) if reason.starts_with("add-on test.multi: live: "))
     );
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn with_one_of_two_addons_disabled_one_is_counted() {
+    let dir = temp_dir("count").unwrap();
+    fs::create_dir_all(dir.join("addons/test.other")).unwrap();
+    let other = MANIFEST.replace("test.multi", "test.other");
+    fs::write(dir.join("addons/test.other/manifest.toml"), other).unwrap();
+    fs::write(dir.join("addons/test.other/main.rhai"), SCRIPT).unwrap();
+    let store = Store::open_in(&dir).unwrap();
+    let addons = LoadedAddons::load(&dir.join("addons"), Some(&store));
+    assert_eq!(addons.enabled_count(Some(&store)), 2);
+    store.set_addon_enabled("test.other", false).unwrap();
+    assert_eq!(addons.enabled_count(Some(&store)), 1);
+    assert_eq!(addons.enabled_count(None), 2);
     fs::remove_dir_all(dir).unwrap();
 }
