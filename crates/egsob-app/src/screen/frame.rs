@@ -31,13 +31,13 @@ pub(super) fn show(window: &Placeholder, state: &mut State, screen: &Screen) {
         } else {
             Entry::Settings
         };
-        (entry, entry.name().to_owned(), "", None)
+        (entry, entry.name().to_owned(), "", state.sidebar.focus())
     } else if state.home.is_open() {
         let (entry, message, focus) = state.home.frame();
         (entry, entry.name().to_owned(), message, focus)
     } else {
         let title = state.groups.name().to_owned();
-        (Entry::LiveTv, title, "", None)
+        (Entry::LiveTv, title, "", state.sidebar.focus())
     };
     let addons = state.settings.addons_on();
     let shown = Shown {

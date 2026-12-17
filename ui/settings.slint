@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // The settings screen inside the frame (Chat Master D-269, D-274, D-291; M11), also the
 // Add-ons section's: the categories on the left, the focused category's rows on the right
-// (label and value), the focus ringed. The mouse focuses the
+// (label and value), the focus ringed (on grey while the sidebar has it). The mouse focuses the
 // row under it, a left click is OK and a right click Back (D-251).
 
 import { Theme, FocusRing } from "theme.slint";
@@ -21,6 +21,8 @@ export component SettingsScreen inherits Rectangle {
     // true: the focus is on row `focused-row` of `rows`; false: on the categories.
     in property <bool> in-rows;
     in property <int> focused-row;
+    // true: the sidebar has the focus.
+    in property <bool> away;
 
     // The pointer is over category `index` or over row `index` of the rows.
     callback category-hovered(int);
@@ -52,7 +54,7 @@ export component SettingsScreen inherits Rectangle {
         width: root.categories-width;
         height: 80px;
         border-radius: Theme.radius;
-        background: index != root.focused-category ? transparent : (root.in-rows ? Theme.selected : Theme.panel);
+        background: index != root.focused-category ? transparent : (root.in-rows || root.away ? Theme.selected : Theme.panel);
 
         Text {
             x: 40px;
@@ -66,7 +68,7 @@ export component SettingsScreen inherits Rectangle {
         }
 
         FocusRing {
-            shown: index == root.focused-category && !root.in-rows;
+            shown: index == root.focused-category && !root.in-rows && !root.away;
         }
     }
 
@@ -76,7 +78,7 @@ export component SettingsScreen inherits Rectangle {
         width: parent.width - root.rows-x - Frame.content-x;
         height: 80px;
         border-radius: Theme.radius;
-        background: root.in-rows && index == root.focused-row ? Theme.panel : transparent;
+        background: root.in-rows && index == root.focused-row ? (root.away ? Theme.selected : Theme.panel) : transparent;
 
         label := Text {
             x: 40px;
@@ -103,7 +105,7 @@ export component SettingsScreen inherits Rectangle {
         }
 
         FocusRing {
-            shown: root.in-rows && index == root.focused-row;
+            shown: root.in-rows && index == root.focused-row && !root.away;
         }
     }
 

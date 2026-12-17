@@ -173,6 +173,7 @@ export component Placeholder inherits Window {
         nows: root.list-nows;
         stars: root.list-stars;
         focused: root.list-focus;
+        away: root.frame.focused;
         hovered(row) => {
             root.list-hover(row);
         }
@@ -197,6 +198,7 @@ export component Placeholder inherits Window {
         rows: root.settings-rows;
         in-rows: root.settings-in-rows;
         focused-row: root.settings-row;
+        away: root.frame.focused;
         category-hovered(index) => {
             root.settings-category-hover(index);
         }
