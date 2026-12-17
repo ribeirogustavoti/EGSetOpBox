@@ -142,7 +142,7 @@ fn a_grid_asks_the_next_page_on_its_last_line() {
 }
 
 #[test]
-fn a_search_shows_movies_then_series() {
+fn a_search_shows_movies_then_series_then_catalogs_as_one_grid() {
     let (mut search, query) = Search::new("in".to_owned());
     assert_eq!(query, Query::Search("in".to_owned()));
     let mut found = posters(2);
@@ -150,25 +150,29 @@ fn a_search_shows_movies_then_series() {
     let catalogs = vec![
         HomeRow {
             title: "Top · Example".to_owned(),
-            posters: posters(3),
+            posters: posters(5),
         },
         HomeRow {
             title: "Empty · Example".to_owned(),
             posters: Vec::new(),
         },
     ];
+    assert_eq!(search.summary(), "");
     assert_eq!(search.take("other", found.clone(), Vec::new()), None);
-    assert_eq!(search.take("in", found.clone(), catalogs.clone()), Some(5));
+    assert_eq!(search.take("in", found.clone(), catalogs.clone()), Some(7));
+    assert_eq!(search.summary(), "7 results for “in”");
     assert_eq!(
         search.take("in", found, catalogs),
         None,
         "the second answer has the images"
     );
-    let rows: Vec<(String, usize)> = (Page::Search(search).rows().into_iter())
-        .map(|(title, posters)| (title, posters.len()))
+    let rows = Page::Search(search).rows();
+    let sizes: Vec<(&str, usize)> = (rows.iter())
+        .map(|(title, posters)| (title.as_str(), posters.len()))
         .collect();
-    let rows: Vec<(&str, usize)> = rows.iter().map(|(t, n)| (t.as_str(), *n)).collect();
-    assert_eq!(rows, [("Movies", 1), ("Series", 1), ("Top · Example", 3)]);
+    assert_eq!(sizes, [("", 6), ("", 1)]);
+    assert_eq!(rows[0].1[0].kind, MediaKind::Movie, "movies first");
+    assert_eq!(rows[0].1[1].kind, MediaKind::Series);
     let (mut grid, _) = Grid::new(MediaKind::Movie);
     grid.take(1, 1, posters(7));
     let lines: Vec<(String, usize)> = (Page::Grid(grid).rows().into_iter())

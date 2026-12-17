@@ -126,17 +126,19 @@ impl HomeScreen {
         self.focus.focus_menu(entry);
     }
 
-    /// The section Home shows, its message for the header (D-327, D-342), and the sidebar's
-    /// focus: the focused entry when the focus is in the menu (M11).
-    pub(super) fn frame(&self) -> (Entry, &'static str, Option<usize>) {
+    /// The section Home shows, its message for the header (D-327, D-342; a search's
+    /// results, M11), and the sidebar's focus: the focused entry when the focus is in the
+    /// menu (M11).
+    pub(super) fn frame(&self) -> (Entry, String, Option<usize>) {
         let (entry, message) = match &self.page {
             Some((Page::Grid(grid), message)) if grid.kind() == MediaKind::Series => {
-                (Entry::Series, *message)
+                (Entry::Series, (*message).to_owned())
             }
-            Some((Page::Grid(_), message)) => (Entry::Movies, *message),
-            Some((Page::Search(_), message)) => (Entry::Search, *message),
-            None if self.no_key => (Entry::Home, NO_KEY),
-            None => (Entry::Home, ""),
+            Some((Page::Grid(_), message)) => (Entry::Movies, (*message).to_owned()),
+            Some((Page::Search(search), "")) => (Entry::Search, search.summary()),
+            Some((Page::Search(_), message)) => (Entry::Search, (*message).to_owned()),
+            None if self.no_key => (Entry::Home, NO_KEY.to_owned()),
+            None => (Entry::Home, String::new()),
         };
         let (menu, in_menu) = self.focus.menu();
         (entry, message, in_menu.then_some(menu))

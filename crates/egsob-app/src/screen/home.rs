@@ -276,6 +276,16 @@ impl Search {
         self.found = Some((posters, catalogs));
         first.then_some(count)
     }
+
+    /// The header's message once the titles came, e.g. `5 results for “in”` (M11).
+    pub fn summary(&self) -> String {
+        let Some((found, catalogs)) = &self.found else {
+            return String::new();
+        };
+        let count = found.len() + catalogs.iter().map(|row| row.posters.len()).sum::<usize>();
+        let plural = if count == 1 { "" } else { "s" };
+        format!("{count} result{plural} for “{}”", self.text)
+    }
 }
 
 /// What Home shows in place of its own rows (D-342).
@@ -288,8 +298,8 @@ pub enum Page {
 }
 
 impl Page {
-    /// The rows: a grid's lines (untitled), or a search's `Movies` then `Series`, then a
-    /// row per Stremio catalog (D-331), each only when it has titles.
+    /// The rows: a grid's lines (untitled), or a search's titles as one grid, the movies
+    /// then the series, then each Stremio catalog's (D-331, M11).
     pub fn rows(&self) -> Vec<(String, Vec<Poster>)> {
         match self {
             Self::Grid(grid) => (grid.lines().into_iter())
@@ -297,14 +307,13 @@ impl Page {
                 .collect(),
             Self::Search(search) => {
                 let (found, catalogs) = search.found.clone().unwrap_or_default();
-                [("Movies", MediaKind::Movie), ("Series", MediaKind::Series)]
+                let all: Vec<Poster> = [MediaKind::Movie, MediaKind::Series]
                     .into_iter()
-                    .map(|(title, kind)| {
-                        let posters = found.iter().filter(|p| p.kind == kind).cloned().collect();
-                        (title.to_owned(), posters)
-                    })
-                    .chain(catalogs.into_iter().map(|row| (row.title, row.posters)))
-                    .filter(|(_, posters): &(_, Vec<Poster>)| !posters.is_empty())
+                    .flat_map(|kind| found.iter().filter(move |p| p.kind == kind).cloned())
+                    .chain(catalogs.into_iter().flat_map(|row| row.posters))
+                    .collect();
+                (all.chunks(POSTERS))
+                    .map(|line| (String::new(), line.to_vec()))
                     .collect()
             }
         }
