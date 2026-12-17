@@ -55,6 +55,11 @@ impl StremioRows {
         rows
     }
 
+    /// How many add-ons are turned on.
+    pub fn enabled_count(&self) -> usize {
+        self.addons.iter().filter(|addon| addon.enabled).count()
+    }
+
     /// How many rows there are.
     pub fn len(&self) -> usize {
         1 + 2 * self.addons.len()

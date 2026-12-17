@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! The frame around Home, Live TV, Add-ons and Settings on the window (M11): the section
-//! shown and the sidebar's focus, and the header's title and message.
+//! shown and the sidebar's focus, the header's title and message, and the Sources box.
 
-use slint::ModelRc;
+use slint::{ModelRc, SharedString, VecModel};
 
 use super::State;
 use super::sidebar::Entry;
@@ -16,6 +16,7 @@ pub(super) struct Shown {
     title: String,
     message: &'static str,
     focus: Option<usize>,
+    sources: [String; 2],
 }
 
 /// Shows the frame of the section on screen, when the list screen shows.
@@ -38,11 +39,16 @@ pub(super) fn show(window: &Placeholder, state: &mut State, screen: &Screen) {
         let title = state.groups.name().to_owned();
         (Entry::LiveTv, title, "", None)
     };
+    let addons = state.settings.addons_on();
     let shown = Shown {
         current: entry.index(),
         title,
         message,
         focus,
+        sources: [
+            count(addons, "add-on", " on"),
+            count(state.channels.len(), "channel", ""),
+        ],
     };
     if state.frame_shown.as_ref() != Some(&shown) {
         window.set_frame(view(&shown));
@@ -52,17 +58,27 @@ pub(super) fn show(window: &Placeholder, state: &mut State, screen: &Screen) {
 
 /// The window's view of `shown`.
 fn view(shown: &Shown) -> FrameView {
+    let sources: Vec<SharedString> = shown.sources.iter().map(SharedString::from).collect();
     FrameView {
         title: shown.title.as_str().into(),
         message: shown.message.into(),
         current: index(shown.current),
         focused: shown.focus.is_some(),
         focus: index(shown.focus.unwrap_or_default()),
-        sources: ModelRc::default(),
+        sources: ModelRc::new(VecModel::from(sources)),
     }
+}
+
+/// `n` and `noun`, plural but for one, then `after`: `1 add-on on`, `6 channels`.
+fn count(n: usize, noun: &str, after: &str) -> String {
+    let plural = if n == 1 { "" } else { "s" };
+    format!("{n} {noun}{plural}{after}")
 }
 
 /// `value` as a Slint index.
 fn index(value: usize) -> i32 {
     i32::try_from(value).unwrap_or_default()
 }
+
+#[cfg(test)]
+mod tests;
