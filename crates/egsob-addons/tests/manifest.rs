@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! Add-on manifests (Chat Master D-285, D-310).
 
-use egsob_addons::{AddonError, ChannelSource, Script, parse_manifest};
+use egsob_addons::{AddonError, ChannelSource, Script, is_newer, parse_manifest};
 
 const HEADER: &str = r#"
 [addon]
@@ -74,6 +74,8 @@ net_allow = ["example.org"]
             net_allow: vec!["example.org".to_owned()],
             account: None,
             widevine: false,
+            account_label: None,
+            test: None,
         })
     );
 }
@@ -156,4 +158,35 @@ fn an_account_needs_api_2_and_protected_streams_an_account() {
     );
     let alone = manifest(&format!("{script}widevine = true\n"));
     assert_eq!(invalid_reason(&alone), "[script] widevine needs an account");
+}
+
+#[test]
+fn a_script_may_name_its_test_and_its_account_label() {
+    let script = "[[channel]]\nname = \"A\"\nresolve = \"a\"\n[script]\nentry = \"m.rhai\"\n";
+    let full = manifest(&format!(
+        "{script}account = \"auvio\"\naccount_label = \"E-mail\"\ntest = \"a\"\n"
+    ))
+    .replace("api = 1", "api = 2");
+    let read = parse_manifest(&full).unwrap().script.unwrap();
+    assert_eq!(
+        (read.account_label.as_deref(), read.test.as_deref()),
+        (Some("E-mail"), Some("a"))
+    );
+    let tested = parse_manifest(&manifest(&format!("{script}test = \"a\"\n"))).unwrap();
+    assert_eq!(tested.script.unwrap().test.as_deref(), Some("a"));
+    let label = manifest(&format!("{script}account_label = \"E-mail\"\n"));
+    assert_eq!(
+        invalid_reason(&label),
+        "[script] account_label needs an account"
+    );
+}
+
+#[test]
+fn versions_are_ordered_as_semantic_versions() {
+    assert!(is_newer("1.1.0", "1.0.0"));
+    assert!(is_newer("1.10.0", "1.9.3"));
+    assert!(!is_newer("1.0.0", "1.0.0"));
+    assert!(!is_newer("1.0.0", "1.0.1"));
+    assert!(!is_newer("2.0", "1.0.0"));
+    assert!(!is_newer("2.0.0", "x"));
 }
