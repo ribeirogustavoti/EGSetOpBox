@@ -25,8 +25,9 @@ keys=(down up left right)
 first_item="Euronews em Português"
 failures=0
 ip=""
-# Journal lines from before this time do not count: the VM's time when the keys start.
-since="1970-01-01"
+# Journal lines from before this time do not count: the VM's time, in seconds since 1970,
+# when the keys start.
+since="@0"
 
 mkdir -p "${out}"
 exec > >(tee "${out}/smoke.log") 2>&1
@@ -100,7 +101,7 @@ check_cec() {
 # D-337); once the list shows, a CEC Select plays the focused first channel (D-252).
 check_select() {
 	check_journal home "egsob: home shown ("
-	since="$(vm_ssh date '+%Y-%m-%d %H:%M:%S')"
+	since="@$(vm_ssh date +%s)"
 	vivid send left down select
 	check_journal list "egsob: list shown"
 	vivid send select

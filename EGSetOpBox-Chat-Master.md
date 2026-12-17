@@ -1055,10 +1055,11 @@ No due date; done before M7, M8 and M9 (D-353). Decisions: D-350…D-366. Items 
 | M10-53 | `Core — remove the test list` (D-363) | E10.3 | 52 |
 | M10-54 | `VM — drop the test files and read only new journal lines` (D-363) | E10.3 | 53 |
 | M10-55 | `CI — take the Fedora container from Fedora's registry` (D-366) | E10.3 | 52 |
+| M10-56 | `VM — smoke journal checks count from a time in seconds` (D-363) | E10.3 | 55 |
 
 Epics: E10.0 Setup · E10.1 Helper · E10.2 Module on the box · E10.3 RTBF Auvio · E10.4 Finish.
 
-Wave 1: M10-01…M10-20 (D-355). Wave 2: M10-21…M10-32 (D-357). Wave 3: M10-33…M10-54 (D-365), and M10-55 (D-366). Waves 4 and 5: titles drafted after the wave before (D-359).
+Wave 1: M10-01…M10-20 (D-355). Wave 2: M10-21…M10-32 (D-357). Wave 3: M10-33…M10-54 (D-365), M10-55 (D-366) and M10-56. Waves 4 and 5: titles drafted after the wave before (D-359).
 
 ---
  
@@ -1153,3 +1154,4 @@ when the session ends.
 - **v57 (2026-12-16):** M10 wave 2 planning after wave 1 merged. Added D-356 (wave 2 details: the licence screen, installing and updating Google's module, the helper's start) and D-357 (wave 2 order). D-354 points to D-356. §8 M10: M10-21…M10-32.
 - **v58 (2026-12-16):** M10 wave 3 planning after the La Une test. Added D-358 (test result), D-359 (waves 3 to 5), D-360 (live streams in the helper), D-361 (add-on API 2), D-362 (the `rtbf.auvio` add-on), D-363 (real channels only), D-364 (guide sources), D-365 (wave 3 order) and O-32 (Arte). D-355 points to D-359. §4.3: API 2. §8 M10: M10-33…M10-54; cap waiver for M10-52.
 - **v59 (2026-12-16):** Docker Hub refused GitHub's runners. Added D-366 (CI container from Fedora's registry); D-60 points to it. §8 M10: M10-55.
+- **v60 (2026-12-17):** §8 M10: M10-56, after the first VM run of wave 3.
