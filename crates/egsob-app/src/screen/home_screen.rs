@@ -14,18 +14,20 @@ use slint::{Model, ModelRc, VecModel};
 use super::details::{DetailsState, Outcome, Play};
 use super::entry_screen::EntryScreen;
 use super::home::{Grid, HomeFocus, Page, Picked};
-use super::home_rows::{Images, details_view, index};
+use super::home_rows::{Images, banner_view, details_view, index};
 use super::sidebar::Entry;
 use super::watching::Watching;
 use super::{State, sections};
 use crate::autoplay::Screen;
 use crate::ui::{BannerView, DetailsView, HomeRow, HomeView, Placeholder};
 
+mod banner;
 mod entry;
 mod updates;
 
 pub(super) use entry::{hover_key, typed};
 
+use banner::Banner;
 use updates::{rows, take_answers, take_feed};
 
 /// Shown on Home without a TMDB API key (D-327).
@@ -47,6 +49,8 @@ pub(super) struct HomeScreen {
     /// The rows from the feed, with their posters loaded, and their titles.
     feed_rows: Vec<HomeRow>,
     feed_posters: Vec<Vec<Poster>>,
+    /// The banner over the rows (M11).
+    banner: Option<Banner>,
     /// The title's details shown over Home.
     details: Option<DetailsState>,
     /// The text-entry screen over Home (Search).
@@ -73,6 +77,7 @@ impl HomeScreen {
             no_key: false,
             feed_rows: Vec::new(),
             feed_posters: Vec::new(),
+            banner: None,
             details: None,
             entry: None,
             favourites: (Vec::new(), -1),
@@ -277,7 +282,9 @@ pub(super) fn show(window: &Placeholder, state: &mut State, screen: &Screen) {
         visible: true,
         in_menu,
         rows: ModelRc::from(Rc::clone(&home.model)),
-        banner: BannerView::default(),
+        banner: (home.banner.as_ref()).map_or_else(BannerView::default, |banner| {
+            banner_view(banner.poster().kind, &banner.poster().title)
+        }),
         in_banner: false,
         top: index(top),
         row: index(row),
