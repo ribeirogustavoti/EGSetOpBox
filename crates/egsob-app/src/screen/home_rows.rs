@@ -5,7 +5,7 @@
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
-use egsob_core::{Channel, Left, MediaKind, Poster, Store};
+use egsob_core::{Channel, Left, MediaKind, Poster, Store, TitleDetails};
 use slint::{Image, ModelRc, SharedString, VecModel};
 
 use super::details::{DetailsState, episode_line, facts};
@@ -153,8 +153,16 @@ pub(super) fn details_view(details: &DetailsState, images: &mut Images) -> Detai
     }
 }
 
-/// The banner as the window shows it (M11): the title of `kind`.
-pub(super) fn banner_view(kind: MediaKind, title: &str) -> BannerView {
+/// The banner as the window shows them (M11): the title of `kind`, its details once they
+/// came, and the focused button (0 none, 1 `Play`, 2 `More info`).
+pub(super) fn banner_view(
+    kind: MediaKind,
+    title: &str,
+    info: Option<&TitleDetails>,
+    focus: i32,
+    images: &mut Images,
+) -> BannerView {
+    let backdrop = info.and_then(|info| images.load(info.backdrop.as_deref()));
     BannerView {
         visible: true,
         kind: match kind {
@@ -163,7 +171,11 @@ pub(super) fn banner_view(kind: MediaKind, title: &str) -> BannerView {
         }
         .into(),
         title: title.into(),
-        ..BannerView::default()
+        facts: info.map_or_default(|info| facts(kind, info)).into(),
+        overview: info.map_or_default(|info| info.overview.as_str()).into(),
+        has_backdrop: backdrop.is_some(),
+        backdrop: backdrop.unwrap_or_default(),
+        focus,
     }
 }
 
