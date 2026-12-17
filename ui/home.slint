@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// Home (Chat Master D-327): the menu on the left, the poster rows on the right (two on
-// screen, six posters each, the focused poster outlined with its title under it), the clock
-// and a message at the top, and the build line with the box's address at the bottom; a
-// title's details over it all when they show (D-342).
+// Home's content inside the frame (Chat Master D-327; M11): the poster rows, two on screen,
+// six posters each, the focused poster ringed with its title under it. The sidebar, title,
+// message, clock and footer are the frame's; a title's details show over it all (D-342).
 
-import { Details, DetailsView } from "details.slint";
+import { DetailsView } from "details.slint";
+import { Theme, FocusRing } from "theme.slint";
+import { Frame } from "shell.slint";
 
 export { DetailsView }
 
@@ -26,94 +27,38 @@ export struct HomeRow {
 // What Home shows.
 export struct HomeView {
     visible: bool,
-    // The menu's entries; `menu-focus` is the focused one.
-    menu: [string],
-    menu-focus: int,
-    // true: the focus is in the menu; false: on poster `column` of row `row`.
+    // true: the focus is on the sidebar; false: on poster `column` of row `row`.
     in-menu: bool,
     rows: [HomeRow],
     // The first row on screen.
     top: int,
     row: int,
     column: int,
-    // Shown on the top line when not empty, e.g. `Add a TMDB API key in Settings`.
-    message: string,
     details: DetailsView,
 }
 
 export component Home inherits Rectangle {
     in property <HomeView> view;
-    in property <string> clock;
-    in property <string> build-line;
-    // `IP <address>` or `no network` (D-258).
-    in property <string> address;
 
-    property <length> rows-x: 500px;
     property <length> poster-width: 200px;
     property <length> poster-height: 300px;
     property <length> poster-step: 224px;
     property <length> row-height: 400px;
 
-    background: #101010;
-
-    Text {
-        x: 80px;
-        y: 60px;
-        text: root.view.menu[root.view.menu-focus];
-        color: #ffffff;
-        font-size: 72px;
-    }
-
-    Text {
-        x: 0;
-        y: 60px;
-        width: parent.width - 80px;
-        horizontal-alignment: right;
-        text: root.clock;
-        color: #ffffff;
-        font-size: 72px;
-    }
-
-    for entry[index] in root.view.menu: Rectangle {
-        x: 80px;
-        y: 220px + index * 90px;
-        width: 380px;
-        height: 80px;
-        border-radius: 12px;
-        background: index != root.view.menu-focus ? transparent : (root.view.in-menu ? #2a6ad8 : #333333);
-
-        Text {
-            x: 40px;
-            width: parent.width - 80px;
-            height: parent.height;
-            vertical-alignment: center;
-            overflow: elide;
-            text: entry;
-            color: #ffffff;
-            font-size: 48px;
-        }
-    }
-
-    if root.view.message != "": Text {
-        x: root.rows-x;
-        y: 76px;
-        text: root.view.message;
-        color: #9a9a9a;
-        font-size: 40px;
-    }
-
     for row[r] in root.view.rows: Rectangle {
-        x: root.rows-x;
-        y: 180px + (r - root.view.top) * root.row-height;
-        width: parent.width - root.rows-x - 80px;
+        x: Frame.content-x;
+        y: Frame.content-y + (r - root.view.top) * root.row-height;
+        width: parent.width - 2 * Frame.content-x;
         height: root.row-height;
         visible: r >= root.view.top && r < root.view.top + 2;
 
         Text {
+            x: 0;
             y: 0;
             text: row.title;
-            color: #ffffff;
+            color: Theme.text-high;
             font-size: 40px;
+            font-weight: 500;
         }
 
         for poster[c] in row.posters: tile := Rectangle {
@@ -125,12 +70,12 @@ export component Home inherits Rectangle {
             property <bool> focused: !root.view.in-menu && r == root.view.row && c == root.view.column;
 
             Rectangle {
+                x: 0;
+                y: 0;
                 width: root.poster-width;
                 height: root.poster-height;
-                border-radius: 8px;
-                border-width: tile.focused ? 4px : 0;
-                border-color: #2a6ad8;
-                background: #262626;
+                border-radius: Theme.radius;
+                background: #ffffff0f;
                 clip: true;
 
                 if poster.has-image: Image {
@@ -148,36 +93,35 @@ export component Home inherits Rectangle {
                     vertical-alignment: center;
                     wrap: word-wrap;
                     text: poster.title + (poster.subtitle == "" ? "" : "\n" + poster.subtitle);
-                    color: #ffffff;
+                    color: Theme.text;
                     font-size: 28px;
+                }
+
+                Rectangle {
+                    border-radius: Theme.radius;
+                    border-width: 1px;
+                    border-color: Theme.panel-ring;
                 }
             }
 
+            FocusRing {
+                x: 0;
+                y: 0;
+                width: root.poster-width;
+                height: root.poster-height;
+                shown: tile.focused;
+            }
+
             if tile.focused: Text {
+                x: 0;
                 y: root.poster-height + 8px;
                 width: root.poster-width;
                 horizontal-alignment: center;
                 overflow: elide;
                 text: poster.title;
-                color: #ffffff;
+                color: Theme.text-high;
                 font-size: 28px;
             }
         }
-    }
-
-    Text {
-        x: 0;
-        y: parent.height - 110px;
-        width: parent.width;
-        horizontal-alignment: center;
-        text: root.build-line + "   ·   " + root.address;
-        color: #9a9a9a;
-        font-size: 40px;
-    }
-
-    if root.view.details.visible: Details {
-        width: parent.width;
-        height: parent.height;
-        view: root.view.details;
     }
 }

@@ -24,6 +24,7 @@ mod callbacks;
 mod details;
 mod digits;
 mod entry_screen;
+mod frame;
 mod groups;
 mod guide;
 mod guide_grid;
@@ -71,6 +72,8 @@ struct State {
     home: HomeScreen,
     list: ListFocus,
     settings: SettingsScreen,
+    /// What the frame shows (M11).
+    frame_shown: Option<frame::Shown>,
     /// The first row the list shows, while it shows.
     shown_top: Option<usize>,
     pointer: Pointer,
@@ -119,6 +122,7 @@ pub fn start(
         home,
         list,
         settings,
+        frame_shown: None,
         shown_top: None,
         pointer: Pointer::default(),
         watching: None,
@@ -239,6 +243,7 @@ fn step(state: &mut State, playback: Playback, window: &Placeholder) {
     licence::show(window, state);
     home_screen::show(window, state, &screen);
     list_screen::show_list(window, state, &screen);
+    frame::show(window, state, &screen);
     if state.settings.poll_stremio() {
         state.settings.show(window, screen == Screen::List);
     }
@@ -259,6 +264,7 @@ fn refresh(window: &Weak<Placeholder>, state: &mut State) {
         licence::show(&window, state);
         home_screen::show(&window, state, &screen);
         list_screen::show_list(&window, state, &screen);
+        frame::show(&window, state, &screen);
         state.settings.show(&window, screen == Screen::List);
     }
 }

@@ -9,14 +9,14 @@ use std::rc::Rc;
 use std::time::Instant;
 
 use egsob_core::{Action, CatalogQueries, HomeFeed, MediaKind, Poster, Query, log};
-use slint::{Model, ModelRc, SharedString, VecModel};
+use slint::{Model, ModelRc, VecModel};
 
 use super::State;
 use super::details::{DetailsState, Outcome, Play};
 use super::entry_screen::EntryScreen;
 use super::home::{Grid, HomeFocus, Page, Picked};
 use super::home_rows::{Images, details_view, index};
-use super::sidebar::{Entry, MENU};
+use super::sidebar::Entry;
 use super::watching::Watching;
 use crate::autoplay::Screen;
 use crate::ui::{DetailsView, HomeRow, HomeView, Placeholder};
@@ -91,6 +91,22 @@ impl HomeScreen {
     /// Opens Home (Back on the list, D-327).
     pub(super) fn open(&mut self) {
         self.open = true;
+    }
+
+    /// The section Home shows, its message for the header (D-327, D-342), and the sidebar's
+    /// focus: the focused entry when the focus is in the menu (M11).
+    pub(super) fn frame(&self) -> (Entry, &'static str, Option<usize>) {
+        let (entry, message) = match &self.page {
+            Some((Page::Grid(grid), message)) if grid.kind() == MediaKind::Series => {
+                (Entry::Series, *message)
+            }
+            Some((Page::Grid(_), message)) => (Entry::Movies, *message),
+            Some((Page::Search(_), message)) => (Entry::Search, *message),
+            None if self.no_key => (Entry::Home, NO_KEY),
+            None => (Entry::Home, ""),
+        };
+        let (menu, in_menu) = self.focus.menu();
+        (entry, message, in_menu.then_some(menu))
     }
 }
 
@@ -240,24 +256,15 @@ pub(super) fn show(window: &Placeholder, state: &mut State, screen: &Screen) {
             home.model.set_row_data(row, data);
         }
     }
-    let (menu_focus, in_menu) = home.focus.menu();
+    let (_, in_menu) = home.focus.menu();
     let (row, column, top) = home.focus.position();
-    let menu: Vec<SharedString> = MENU.iter().map(|entry| entry.name().into()).collect();
     window.set_home(HomeView {
         visible: true,
-        menu: ModelRc::new(VecModel::from(menu)),
-        menu_focus: index(menu_focus),
         in_menu,
         rows: ModelRc::from(Rc::clone(&home.model)),
         top: index(top),
         row: index(row),
         column: index(column),
-        message: match &home.page {
-            Some((_, message)) => message,
-            None if home.no_key => NO_KEY,
-            None => "",
-        }
-        .into(),
         details: (home.details.as_ref()).map_or_else(DetailsView::default, |details| {
             details_view(details, &mut home.images)
         }),
