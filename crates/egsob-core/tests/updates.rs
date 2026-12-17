@@ -6,7 +6,9 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
-use egsob_core::LoadedAddons;
+use std::time::{Duration, SystemTime};
+
+use egsob_core::{AddonUpdates, LoadedAddons};
 
 fn manifest(id: &str, version: &str, channel: &str) -> String {
     format!(
@@ -66,5 +68,27 @@ fn without_updates_or_with_a_missing_folder_the_image_is_used() {
         names(&LoadedAddons::load_updated(&image, Some(&missing), None)),
         old
     );
+    fs::remove_dir_all(dir).ok();
+}
+
+#[test]
+fn a_new_stamp_tells_that_an_update_was_put_in_place() {
+    let dir = temp_dir("stamp").unwrap();
+    let updates = dir.join("updates");
+    let stamp = updates.join("updated");
+    fs::write(&stamp, "a.newer").unwrap();
+    let mut watch = AddonUpdates::watch(&updates);
+    assert!(!watch.changed(), "a stamp from before does not count");
+    let later = SystemTime::now() + Duration::from_secs(5);
+    fs::File::options()
+        .write(true)
+        .open(&stamp)
+        .unwrap()
+        .set_modified(later)
+        .unwrap();
+    assert!(watch.changed());
+    assert!(!watch.changed());
+    let mut empty = AddonUpdates::watch(&dir.join("missing"));
+    assert!(!empty.changed());
     fs::remove_dir_all(dir).ok();
 }
