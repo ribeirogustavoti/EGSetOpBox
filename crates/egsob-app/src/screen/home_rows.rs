@@ -5,7 +5,7 @@
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
-use egsob_core::{Channel, MediaKind, Poster, Store};
+use egsob_core::{Channel, Left, MediaKind, Poster, Store};
 use slint::{Image, ModelRc, SharedString, VecModel};
 
 use super::details::{DetailsState, episode_line, facts};
@@ -33,17 +33,24 @@ impl Images {
     }
 }
 
-/// The row `title` of `posters`; `None` when there is no poster.
-pub(super) fn poster_row(title: &str, posters: &[Poster], images: &mut Images) -> Option<HomeRow> {
-    let posters: Vec<HomePoster> = (posters.iter())
-        .map(|poster| {
+/// The row `title` of `posters`, each with how much of it was watched when `left` says
+/// (Continue watching, M11); `None` when there is no poster.
+pub(super) fn poster_row(
+    title: &str,
+    posters: &[Poster],
+    left: &[Option<Left>],
+    images: &mut Images,
+) -> Option<HomeRow> {
+    let posters: Vec<HomePoster> = (posters.iter().enumerate())
+        .map(|(at, poster)| {
             let image = images.load(poster.image.as_deref());
+            let left = left.get(at).copied().flatten();
             HomePoster {
                 title: poster.title.as_str().into(),
                 subtitle: SharedString::new(),
                 has_image: image.is_some(),
                 image: image.unwrap_or_default(),
-                progress: 0.0,
+                progress: left.map_or(0.0, |left| share(left.share)),
             }
         })
         .collect();
@@ -71,6 +78,15 @@ pub(super) fn favourites_row(
         })
         .collect();
     (!tiles.is_empty()).then(|| row(FAVOURITES, tiles))
+}
+
+/// `share` (0 to 1) for the window.
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "a share from 0 to 1 fits in f32"
+)]
+fn share(share: f64) -> f32 {
+    share as f32
 }
 
 /// A row titled `title` with `posters`.

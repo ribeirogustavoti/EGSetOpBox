@@ -3,7 +3,7 @@
 //! Stremio catalogs', D-333), the catalog's answers (the grid's pages, the details and their
 //! episodes) and the favourite channels.
 
-use egsob_core::{Answer, HomeRows, log};
+use egsob_core::{Answer, CONTINUE_WATCHING, HomeRows, log};
 use slint::Model;
 
 use super::super::State;
@@ -16,7 +16,8 @@ use super::{FAILED, HomeScreen, NO_KEY};
 const NOTHING_FOUND: &str = "Nothing found";
 use crate::ui::HomeRow;
 
-/// Takes the rows the feed sent, loading their posters.
+/// Takes the rows the feed sent, loading their posters; Continue watching's show how much
+/// of each was watched (M11).
 pub(super) fn take_feed(state: &mut State) {
     let Some(rows) = state.home.feed.take() else {
         return;
@@ -31,8 +32,15 @@ pub(super) fn take_feed(state: &mut State) {
         .filter(|row| !row.posters.is_empty())
         .map(|row| row.posters.clone())
         .collect();
+    let store = state.settings.store();
     home.feed_rows = (rows.iter())
-        .filter_map(|row| poster_row(&row.title, &row.posters, &mut home.images))
+        .filter_map(|row| {
+            let left = match (row.title == CONTINUE_WATCHING, store) {
+                (true, Some(store)) => store.left_at(&row.posters),
+                _ => Vec::new(),
+            };
+            poster_row(&row.title, &row.posters, &left, &mut home.images)
+        })
         .collect();
     home.favourites.1 = -1;
 }
@@ -118,7 +126,7 @@ pub(super) fn rows(state: &mut State) {
     let home = &mut state.home;
     let rows: Vec<HomeRow> = match &home.page {
         Some((page, _)) => (page.rows().iter())
-            .filter_map(|(title, posters)| poster_row(title, posters, &mut home.images))
+            .filter_map(|(title, posters)| poster_row(title, posters, &[], &mut home.images))
             .collect(),
         None => home.feed_rows.iter().cloned().chain(tiles).collect(),
     };
