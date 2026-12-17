@@ -23,7 +23,7 @@ export component PosterCard inherits Rectangle {
     in property <length> card-height: 300px;
 
     width: root.card-width;
-    height: root.card-height + 52px;
+    height: root.card-height + 44px;
 
     Rectangle {
         x: 0;
@@ -94,12 +94,12 @@ export component PosterCard inherits Rectangle {
 
     if root.poster.has-image: Text {
         x: 0;
-        y: root.card-height + 10px;
+        y: root.card-height + 8px;
         width: root.card-width;
         horizontal-alignment: center;
         overflow: elide;
         text: root.poster.title;
         color: root.focused ? Theme.text : Theme.text-mid;
-        font-size: 26px;
+        font-size: 24px;
     }
 }
