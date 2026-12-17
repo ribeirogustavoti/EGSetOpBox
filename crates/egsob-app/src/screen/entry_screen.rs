@@ -17,9 +17,9 @@ use field::Field;
 #[derive(Debug)]
 pub struct EntryScreen {
     /// The secret's name in the store.
-    name: &'static str,
+    name: String,
     /// The row's name, shown at the top.
-    title: &'static str,
+    title: String,
     field: Field,
     keyboard: KeyboardFocus,
 }
@@ -27,18 +27,18 @@ pub struct EntryScreen {
 impl EntryScreen {
     /// Opens the screen for the secret `name` of the row `title`, with an empty field;
     /// `hidden` shows the text as dots.
-    pub fn new(name: &'static str, title: &'static str, hidden: bool) -> Self {
+    pub fn new(name: impl Into<String>, title: impl Into<String>, hidden: bool) -> Self {
         Self {
-            name,
-            title,
+            name: name.into(),
+            title: title.into(),
             field: Field::new(hidden),
             keyboard: KeyboardFocus::default(),
         }
     }
 
     /// The secret being edited.
-    pub fn name(&self) -> &'static str {
-        self.name
+    pub fn name(&self) -> &str {
+        &self.name
     }
 
     /// Does `action` (D-270): the arrows move on the keyboard, OK presses the focused key,
@@ -93,7 +93,7 @@ impl EntryScreen {
                 active: placed.key == Key::Shift && self.field.shift(),
             })
             .collect();
-        window.set_entry_title(self.title.into());
+        window.set_entry_title(self.title.as_str().into());
         window.set_entry_text(self.field.shown().into());
         window.set_entry_keys(ModelRc::new(VecModel::from(keys)));
         window.set_entry_key(i32::try_from(self.keyboard.index()).unwrap_or_default());

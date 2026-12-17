@@ -176,7 +176,7 @@ impl SettingsScreen {
             category.labels().get(row),
             &self.store,
         ) {
-            self.entry = Some(EntryScreen::new(name, title, name.ends_with(PASSWORD)));
+            self.entry = Some(EntryScreen::new(name, *title, name.ends_with(PASSWORD)));
         }
     }
 
