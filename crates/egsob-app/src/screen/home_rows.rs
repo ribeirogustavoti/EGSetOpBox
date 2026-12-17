@@ -10,7 +10,7 @@ use slint::{Image, ModelRc, SharedString, VecModel};
 
 use super::details::{DetailsState, episode_line, facts};
 use super::list_screen::now_on;
-use crate::ui::{DetailsView, HomePoster, HomeRow};
+use crate::ui::{BannerView, DetailsView, HomePoster, HomeRow};
 
 /// The title of the row of favourite channels (D-327).
 const FAVOURITES: &str = "Favourite channels";
@@ -150,6 +150,20 @@ pub(super) fn details_view(details: &DetailsState, images: &mut Images) -> Detai
         stream: index(stream),
         streams_top: index(streams_top),
         message: details.message().into(),
+    }
+}
+
+/// The banner as the window shows it (M11): the title of `kind`.
+pub(super) fn banner_view(kind: MediaKind, title: &str) -> BannerView {
+    BannerView {
+        visible: true,
+        kind: match kind {
+            MediaKind::Movie => "MOVIE",
+            MediaKind::Series => "SERIES",
+        }
+        .into(),
+        title: title.into(),
+        ..BannerView::default()
     }
 }
 

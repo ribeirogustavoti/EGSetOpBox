@@ -10,14 +10,14 @@ use super::super::State;
 use super::super::home::Page;
 use super::super::home_rows::{favourites_row, poster_row};
 use super::super::list_screen::unix_now;
-use super::{FAILED, HomeScreen, NO_KEY};
+use super::{Banner, FAILED, HomeScreen, NO_KEY};
 
 /// Shown when a search found nothing (D-342).
 const NOTHING_FOUND: &str = "Nothing found";
 use crate::ui::HomeRow;
 
 /// Takes the rows the feed sent, loading their posters; Continue watching's show how much
-/// of each was watched (M11).
+/// of each was watched, and the banner's title is chosen (M11).
 pub(super) fn take_feed(state: &mut State) {
     let Some(rows) = state.home.feed.take() else {
         return;
@@ -42,6 +42,7 @@ pub(super) fn take_feed(state: &mut State) {
             poster_row(&row.title, &row.posters, &left, &mut home.images)
         })
         .collect();
+    home.banner = Banner::choose(&rows);
     home.favourites.1 = -1;
 }
 
