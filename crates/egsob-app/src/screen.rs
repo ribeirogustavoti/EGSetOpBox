@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! Runs auto-play every 250 ms, handles the keys and shows the screen (Chat Master D-188,
-//! D-191, D-250, D-269, D-327): Home first, then the list of the add-ons' channels.
+//! D-191, D-250, D-269, D-327): Home first, the sidebar's other sections (M11), and the
+//! list of the add-ons' channels.
 
 use std::cell::RefCell;
 use std::path::Path;
@@ -54,6 +55,7 @@ use list::ListFocus;
 use pointer::Pointer;
 use reload::Reload;
 use settings_screen::SettingsScreen;
+use sidebar::Sidebar;
 use watching::Watching;
 
 /// How often the player is polled and the screen updated.
@@ -73,7 +75,8 @@ struct State {
     home: HomeScreen,
     list: ListFocus,
     settings: SettingsScreen,
-    /// What the frame shows (M11).
+    /// The sidebar's focus off Home, and what the frame shows (M11).
+    sidebar: Sidebar,
     frame_shown: Option<frame::Shown>,
     /// The first row the list shows, while it shows.
     shown_top: Option<usize>,
@@ -123,6 +126,7 @@ pub fn start(
         home,
         list,
         settings,
+        sidebar: Sidebar::default(),
         frame_shown: None,
         shown_top: None,
         pointer: Pointer::default(),
@@ -152,10 +156,11 @@ fn on_remote(state: &mut State, playback: Playback, event: RemoteEvent) {
     }
 }
 
-/// What a key or remote action does (Chat Master D-248, D-250, D-327): on Home and on the
-/// list, the focus moves and OK picks; elsewhere channel up/down move on and Back or Stop
-/// return to Home or the list; the player actions only on the video, where any key shows the
-/// OSD. No key acts on the start splash. `None` is a key without an action.
+/// What a key or remote action does (Chat Master D-248, D-250, D-327): on the sidebar
+/// (M11), Home and the list, the focus moves and OK picks; elsewhere channel up/down move on
+/// and Back or Stop return to Home or the list; the player actions only on the video, where
+/// any key shows the OSD. No key acts on the start splash. `None` is a key without an
+/// action.
 fn on_key(state: &mut State, playback: Playback, action: Option<Action>) {
     let now = Instant::now();
     let screen = state.autoplay.screen(now);
@@ -182,6 +187,7 @@ fn on_key(state: &mut State, playback: Playback, action: Option<Action>) {
         Action::ChannelUp => list_screen::zap(state, 1),
         Action::ChannelDown => list_screen::zap(state, -1),
         Action::Back | Action::Stop => {
+            state.sidebar.clear();
             watching::stop(state, playback);
             state.autoplay.back();
             list_screen::focus_current(state);
