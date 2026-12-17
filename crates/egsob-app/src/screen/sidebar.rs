@@ -15,17 +15,20 @@ pub enum Entry {
     Series,
     /// Search.
     Search,
+    /// The add-ons: the box's add-ons and the Stremio add-ons.
+    Addons,
     /// The settings.
     Settings,
 }
 
 /// The sidebar, top to bottom.
-pub const MENU: [Entry; 6] = [
+pub const MENU: [Entry; 7] = [
     Entry::Home,
     Entry::LiveTv,
     Entry::Movies,
     Entry::Series,
     Entry::Search,
+    Entry::Addons,
     Entry::Settings,
 ];
 
@@ -38,6 +41,7 @@ impl Entry {
             Self::Movies => "Movies",
             Self::Series => "Series",
             Self::Search => "Search",
+            Self::Addons => "Add-ons",
             Self::Settings => "Settings",
         }
     }

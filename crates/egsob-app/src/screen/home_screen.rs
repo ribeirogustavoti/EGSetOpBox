@@ -160,6 +160,7 @@ fn ok(state: &mut State) {
         }
         Picked::Entry(Entry::LiveTv) => home.open = false,
         Picked::Entry(Entry::Settings) => state.settings.open(),
+        Picked::Entry(Entry::Addons) => state.settings.open_addons(),
         Picked::Entry(Entry::Movies) => open_grid(home, MediaKind::Movie),
         Picked::Entry(Entry::Series) => open_grid(home, MediaKind::Series),
         Picked::Entry(Entry::Search) => {
