@@ -11,13 +11,13 @@ use std::time::Instant;
 use egsob_core::{Action, CatalogQueries, HomeFeed, MediaKind, Poster, Query, log};
 use slint::{Model, ModelRc, VecModel};
 
-use super::State;
 use super::details::{DetailsState, Outcome, Play};
 use super::entry_screen::EntryScreen;
 use super::home::{Grid, HomeFocus, Page, Picked};
 use super::home_rows::{Images, details_view, index};
 use super::sidebar::Entry;
 use super::watching::Watching;
+use super::{State, sections};
 use crate::autoplay::Screen;
 use crate::ui::{DetailsView, HomeRow, HomeView, Placeholder};
 
@@ -88,9 +88,37 @@ impl HomeScreen {
         self.open
     }
 
-    /// Opens Home (Back on the list, D-327).
-    pub(super) fn open(&mut self) {
+    /// Closes Home (Live TV from the menu).
+    pub(super) fn close(&mut self) {
+        self.open = false;
+    }
+
+    /// Opens Home on `entry`'s section (M11): Home's rows with the focus on them, the
+    /// Movies or Series grid (asking its first page) or Search's text entry, the menu's
+    /// focus on the other three (D-327, D-342).
+    pub(super) fn show_section(&mut self, entry: Entry) {
         self.open = true;
+        match entry {
+            Entry::Movies => open_grid(self, MediaKind::Movie),
+            Entry::Series => open_grid(self, MediaKind::Series),
+            Entry::Search => self.entry = Some(EntryScreen::new("search", "Search", false)),
+            _ => {
+                if self.page.take().is_some() {
+                    self.favourites.1 = -1;
+                }
+            }
+        }
+        self.focus.focus_menu(entry);
+        if entry == Entry::Home {
+            self.focus.focus_rows();
+        }
+    }
+
+    /// Opens Home with the menu's focus on `entry` (Back on the list or on a grid, D-327,
+    /// D-342).
+    pub(super) fn focus_sidebar(&mut self, entry: Entry) {
+        self.open = true;
+        self.focus.focus_menu(entry);
     }
 
     /// The section Home shows, its message for the header (D-327, D-342), and the sidebar's
@@ -143,7 +171,7 @@ pub(super) fn act(state: &mut State, action: Action) {
         Action::Right => home.focus.side(1),
         Action::Ok => ok(state),
         Action::Back if home.page.take().is_some() => {
-            home.focus.focus_menu(Entry::Home);
+            home.focus_sidebar(Entry::Home);
             home.favourites.1 = -1;
         }
         _ => {}
@@ -168,20 +196,7 @@ fn play_stream(state: &mut State, play: Play) {
 fn ok(state: &mut State) {
     let home = &mut state.home;
     match home.focus.ok() {
-        Picked::Entry(Entry::Home) => {
-            if home.page.take().is_some() {
-                home.favourites.1 = -1;
-            }
-            home.focus.focus_rows();
-        }
-        Picked::Entry(Entry::LiveTv) => home.open = false,
-        Picked::Entry(Entry::Settings) => state.settings.open(),
-        Picked::Entry(Entry::Addons) => state.settings.open_addons(),
-        Picked::Entry(Entry::Movies) => open_grid(home, MediaKind::Movie),
-        Picked::Entry(Entry::Series) => open_grid(home, MediaKind::Series),
-        Picked::Entry(Entry::Search) => {
-            home.entry = Some(EntryScreen::new("search", "Search", false));
-        }
+        Picked::Entry(entry) => sections::open(state, entry),
         Picked::Poster { row, column } => {
             if let Some(poster) = poster(home, row, column) {
                 let (details, query) = DetailsState::new(&poster);
