@@ -54,7 +54,7 @@ fn add(rows: &mut StremioRows, store: &Store, url: &str) {
 #[test]
 fn without_addons_there_is_only_the_add_row() {
     let rows = StremioRows::load(None);
-    assert_eq!(rows.len(), 1);
+    assert_eq!((rows.len(), rows.enabled_count()), (1, 0));
     assert_eq!(
         (rows.label(0), rows.value(0)),
         ("Add Stremio add-on".to_owned(), String::new())
@@ -84,8 +84,10 @@ fn an_added_addon_has_a_toggle_row_and_a_remove_row() {
     );
     assert!(rows.take_changed(), "added");
     assert!(!rows.take_changed());
+    assert_eq!(rows.enabled_count(), 1);
     assert_eq!(rows.ok(1, &store), StremioOk::Changed);
     assert_eq!(rows.value(1), "Off");
+    assert_eq!(rows.enabled_count(), 0);
     assert!(rows.take_changed(), "turned off");
     assert_eq!(rows.ok(2, &store), StremioOk::Changed);
     assert_eq!(rows.len(), 1);

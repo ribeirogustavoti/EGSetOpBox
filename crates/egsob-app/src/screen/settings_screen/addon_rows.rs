@@ -7,6 +7,12 @@ use egsob_core::log;
 use super::SettingsScreen;
 
 impl SettingsScreen {
+    /// How many add-ons are on: the box's enabled add-ons and the Stremio add-ons turned
+    /// on (the Sources box, M11).
+    pub fn addons_on(&self) -> usize {
+        self.addons.enabled_count(self.store()) + self.stremio.enabled_count()
+    }
+
     /// Enables loaded add-on `index` when it is disabled, else disables it, and writes `add-on
     /// <id> enabled|disabled` (D-289); with a database only. True when it changed.
     pub(super) fn toggle_addon(&self, index: usize) -> bool {
