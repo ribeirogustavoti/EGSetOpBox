@@ -20,7 +20,7 @@ pub use install::{make_executable, previous_path, read_hash_file, swap_in, write
 pub use process::run_with_timeout;
 pub use remote::fetch_entry;
 pub use tools::{Outcome, Tool, ToolPaths, UpdateSettings};
-pub use unpack::extract_file;
+pub use unpack::{MAX_UNPACKED, extract_all, extract_file};
 pub use update::update;
 pub use widevine::{WidevinePackage, latest_widevine, parse_widevine_answer};
 pub use youtube::{
