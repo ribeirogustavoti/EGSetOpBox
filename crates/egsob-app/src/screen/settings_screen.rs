@@ -78,6 +78,11 @@ impl SettingsScreen {
         self.focus = Some(SettingsFocus::addons(self.addon_rows()));
     }
 
+    /// Whether the open screen is the Add-ons section.
+    pub fn is_addons(&self) -> bool {
+        self.focus.as_ref().is_some_and(SettingsFocus::is_addons)
+    }
+
     /// Closes the screen, its add-on page and its text-entry screen.
     pub fn close(&mut self) {
         self.focus = None;
