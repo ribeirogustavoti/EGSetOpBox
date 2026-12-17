@@ -1,0 +1,27 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// A section's content fading in (380 ms) and rising 24 px into place (520 ms) when it
+// appears, as in the engineer's prototype (M11).
+
+export component Reveal inherits Rectangle {
+    property <float> shown: 0;
+    property <length> rise: 24px;
+
+    init => {
+        root.shown = 1;
+        root.rise = 0;
+    }
+
+    animate shown { duration: 380ms; easing: ease-out; }
+    animate rise { duration: 520ms; easing: cubic-bezier(0.16, 1, 0.3, 1); }
+
+    opacity: root.shown;
+
+    Rectangle {
+        x: 0;
+        y: root.rise;
+        width: parent.width;
+        height: parent.height;
+
+        @children
+    }
+}
