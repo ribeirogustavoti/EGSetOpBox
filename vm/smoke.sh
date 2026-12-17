@@ -25,6 +25,8 @@ keys=(down up left right)
 first_item="Euronews em Português"
 failures=0
 ip=""
+# Journal lines from before this time do not count: the VM's time when the keys start.
+since="1970-01-01"
 
 mkdir -p "${out}"
 exec > >(tee "${out}/smoke.log") 2>&1
@@ -98,6 +100,7 @@ check_cec() {
 # D-337); once the list shows, a CEC Select plays the focused first channel (D-252).
 check_select() {
 	check_journal home "egsob: home shown ("
+	since="$(vm_ssh date '+%Y-%m-%d %H:%M:%S')"
 	vivid send left down select
 	check_journal list "egsob: list shown"
 	vivid send select
@@ -138,6 +141,40 @@ check_tools() {
 	local timer
 	timer="$(vm_ssh systemctl is-active egsob-tools-update.timer 2>&1 || true)"
 	echo "egsob-tools-update.timer: ${timer}"
+	# The image ships both tools and tmpfiles copies them to /var/lib/egsob at boot (D-281).
+	if [[ "${timer}" == "active" ]] && vm_ssh test -x /usr/lib/egsob/tools/deno/deno \
+		-a -x /usr/lib/egsob/tools/yt-dlp/yt-dlp -a -x /var/lib/egsob/deno/deno \
+		-a -x /var/lib/egsob/yt-dlp/yt-dlp; then
+		result yt-dlp yes
+	else
+		result yt-dlp no
+	fi
+}
+
+# Passes when egsob's journal lines (tag egsob) have the line $2 within 180 s: those of this
+# boot from ${since} on.
+check_journal() {
+	local name="$1" line="$2"
+	if vm_wait 180 "journalctl -b -t egsob --since '${since}' --no-pager | grep -qF '${line}'"; then
+		echo "journal has: ${line}"
+		result "${name}" yes
+	else
+		echo "journal lacks: ${line}"
+		result "${name}" no
+	fi
+}
+
+collect() {
+	vm_ssh journalctl -b --no-pager > "${out}/journal.txt" 2>&1 || true
+	vm_ssh journalctl -b -t egsob --no-pager > "${out}/journal-egsob.txt" 2>&1 || true
+}
+
+main() {
+	echo "Smoke test output: ${out}"
+	if wait_ready 180; then result boot yes; else result boot no; exit 1; fi
+	check_version
+	check_service
+	check_data
 	# The image ships four add-ons: three news channels and RTBF Auvio (D-291, D-304).
 	check_journal addons "egsob: add-ons ready (4)"
 	# Their six channels (D-305, D-313).
@@ -148,12 +185,12 @@ check_tools() {
 	# D-345).
 	check_journal stremio "egsob: stremio add-ons ready ("
 	check_journal stremio-row 'egsob: stremio catalog "Blender open movies · EGSetOpBox test": 2 titles'
+	check_journal mode "Rendering at 1920x1080"
 	check_cec
 	check_select
 	check_mpv
 	check_tools
 	check_journal playing "egsob: playing: ${first_item}"
-	check_journal mode "Rendering at 1920x1080"
 	collect
 	echo "Failures: ${failures}"
 	((failures == 0))
