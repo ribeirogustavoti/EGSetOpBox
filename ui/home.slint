@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// Home's content inside the frame (Chat Master D-327; M11): the poster rows, two on screen,
-// six poster cards each. The sidebar, title,
+// Home's content inside the frame (Chat Master D-327; M11): the banner with the first row
+// under it while the focus is on the banner, else the poster rows, two on screen, six poster
+// cards each. The sidebar, title,
 // message, clock and footer are the frame's; a title's details show over it all (D-342).
 
 import { DetailsView } from "details.slint";
@@ -9,7 +10,7 @@ import { PosterCard, HomePoster } from "poster.slint";
 import { Banner, BannerView } from "banner.slint";
 import { Frame } from "shell.slint";
 
-export { DetailsView, HomePoster }
+export { DetailsView, HomePoster, BannerView }
 
 // A row: its title, its caption (e.g. `20 titles`), its posters, and the first poster on
 // screen.
@@ -26,6 +27,9 @@ export struct HomeView {
     // true: the focus is on the sidebar; false: on poster `column` of row `row`.
     in-menu: bool,
     rows: [HomeRow],
+    // The banner, and whether it shows: the focus is on it, the first row under it (M11).
+    banner: BannerView,
+    in-banner: bool,
     // The first row on screen.
     top: int,
     row: int,
@@ -36,22 +40,35 @@ export struct HomeView {
 export component Home inherits Rectangle {
     in property <HomeView> view;
 
-    property <length> poster-step: 224px;
-    property <length> row-height: 400px;
+    property <length> poster-step: 208px;
+    property <length> row-height: 404px;
+    property <length> banner-height: 400px;
+    // How far the rows are pushed down by the banner; it slides up when the focus leaves it.
+    property <length> shift: root.view.banner.visible && root.view.in-banner ? root.banner-height + 16px : 0;
+    animate shift { duration: 300ms; easing: ease-out; }
+
+    if root.view.banner.visible: Banner {
+        x: Frame.content-x;
+        y: Frame.content-y + root.shift - root.banner-height - 16px;
+        width: parent.width - 2 * Frame.content-x;
+        height: root.banner-height;
+        visible: root.shift > 0;
+        view: root.view.banner;
+    }
 
     for row[r] in root.view.rows: Rectangle {
         x: Frame.content-x;
-        y: Frame.content-y + (r - root.view.top) * root.row-height;
+        y: Frame.content-y + root.shift + (r - root.view.top) * root.row-height;
         width: parent.width - 2 * Frame.content-x;
         height: root.row-height;
-        visible: r >= root.view.top && r < root.view.top + 2;
+        visible: r >= root.view.top && r < root.view.top + (root.view.in-banner ? 1 : 2);
 
         Text {
             x: 0;
             y: 0;
             text: row.title;
             color: Theme.text-high;
-            font-size: 40px;
+            font-size: 36px;
             font-weight: 500;
         }
 
@@ -68,8 +85,10 @@ export component Home inherits Rectangle {
 
         for poster[c] in row.posters: PosterCard {
             x: (c - row.first) * root.poster-step;
-            y: 56px;
+            y: 52px;
             visible: c >= row.first && c < row.first + 6;
+            card-width: 180px;
+            card-height: 270px;
             poster: poster;
             focused: !root.view.in-menu && r == root.view.row && c == root.view.column;
         }

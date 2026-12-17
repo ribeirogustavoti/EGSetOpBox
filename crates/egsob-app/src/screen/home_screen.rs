@@ -19,7 +19,7 @@ use super::sidebar::Entry;
 use super::watching::Watching;
 use super::{State, sections};
 use crate::autoplay::Screen;
-use crate::ui::{DetailsView, HomeRow, HomeView, Placeholder};
+use crate::ui::{BannerView, DetailsView, HomeRow, HomeView, Placeholder};
 
 mod entry;
 mod updates;
@@ -277,6 +277,8 @@ pub(super) fn show(window: &Placeholder, state: &mut State, screen: &Screen) {
         visible: true,
         in_menu,
         rows: ModelRc::from(Rc::clone(&home.model)),
+        banner: BannerView::default(),
+        in_banner: false,
         top: index(top),
         row: index(row),
         column: index(column),
