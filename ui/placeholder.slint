@@ -22,6 +22,8 @@ export { SettingsRow, EntryKey, GuideBlock, HomeView, HomeRow, HomePoster, Detai
 export component Placeholder inherits Window {
     in property <string> build-line;
     in property <string> clock;
+    // Today's date under the clock in the header, e.g. `THU 17 DEC` (M11).
+    in property <string> date;
     // The sidebar, the header's title and message (M11).
     in property <FrameView> frame;
     // true: the window is transparent, so the video drawn under the scene shows (D-182).
@@ -217,6 +219,7 @@ export component Placeholder inherits Window {
         height: parent.height;
         view: root.frame;
         clock: root.clock;
+        date: root.date;
         build-line: root.build-line;
         address: root.address;
         moved => {

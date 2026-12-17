@@ -5,6 +5,7 @@ use std::process::ExitCode;
 use std::time::Duration;
 
 mod autoplay;
+mod clock;
 mod frames;
 mod loader;
 mod logging;
@@ -20,6 +21,7 @@ mod ui {
     slint::include_modules!();
 }
 
+use clock::clock_text;
 use egsob_core::{Playback, Remote, Store, local_ipv4, log, start_widevine_helper};
 use logging::{LOG_LEVEL_SETTING, LogLevel, Logging};
 use slint::ComponentHandle;
@@ -58,11 +60,6 @@ fn build_line() -> String {
     format!("{VERSION} ({GIT_HASH}, {BUILD_TIME})")
 }
 
-/// Local wall-clock time as `HH:MM` (24-hour, system time zone).
-fn clock_text() -> String {
-    chrono::Local::now().format("%H:%M").to_string()
-}
-
 /// Shows the placeholder screen on KMS and refreshes the clock every second (D-126),
 /// with the player's video drawn under it (D-182), auto-play of the test list (D-188), the
 /// TV remote (D-247) and the box's address, read every 10 s (D-258); the Widevine helper
@@ -76,6 +73,7 @@ fn run_ui(logging: &Logging) -> Result<(), slint::PlatformError> {
         .map(|playback| screen::start(&window, playback, remote, store, logging.clone()));
     window.set_build_line(build_line().into());
     window.set_clock(clock_text().into());
+    window.set_date(clock::date_text().into());
     window.set_address(address_text().into());
     let address_weak = window.as_weak();
     let address_timer = slint::Timer::default();
@@ -92,6 +90,7 @@ fn run_ui(logging: &Logging) -> Result<(), slint::PlatformError> {
         move || {
             if let Some(window) = weak.upgrade() {
                 window.set_clock(clock_text().into());
+                window.set_date(clock::date_text().into());
             }
         },
     );
