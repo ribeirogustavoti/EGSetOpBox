@@ -1,0 +1,77 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# The shipped add-ons' updates (Chat Master D-368): when a push to main changes an add-on, and
+# by hand, each add-on in os/kiwi/root/usr/share/egsob/addons becomes <id>-<version>.zip and
+# index.json lists them with their SHA-256 on the rolling release `addons`, which the box reads
+# every day (D-369). An add-on whose files changed while its version did not fails the run.
+name: addons
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "os/kiwi/root/usr/share/egsob/addons/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: addons
+
+jobs:
+  publish:
+    name: Publish the add-ons
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Read the index on the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p out
+          if gh release view addons -R "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            gh release download addons -R "$GITHUB_REPOSITORY" -p index.json -D old
+          fi
+
+      - name: Pack each add-on
+        shell: python3 {0}
+        run: |
+          import hashlib, json, pathlib, sys, tomllib, zipfile
+          root = pathlib.Path("os/kiwi/root/usr/share/egsob/addons")
+          old_file = pathlib.Path("old/index.json")
+          old = {a["id"]: a for a in json.loads(old_file.read_text())["addons"]} if old_file.exists() else {}
+          entries, failed = [], False
+          for folder in sorted(p for p in root.iterdir() if p.is_dir()):
+              addon = tomllib.loads((folder / "manifest.toml").read_text())["addon"]
+              name = f"{addon['id']}-{addon['version']}.zip"
+              with zipfile.ZipFile(f"out/{name}", "w", zipfile.ZIP_DEFLATED) as pack:
+                  for path in sorted(p for p in folder.rglob("*") if p.is_file()):
+                      info = zipfile.ZipInfo(str(path.relative_to(folder)), (2000, 1, 1, 0, 0, 0))
+                      info.external_attr = 0o644 << 16
+                      pack.writestr(info, path.read_bytes(), zipfile.ZIP_DEFLATED)
+              sha256 = hashlib.sha256(pathlib.Path(f"out/{name}").read_bytes()).hexdigest()
+              before = old.get(addon["id"])
+              if before and before["version"] == addon["version"] and before["sha256"] != sha256:
+                  print(f"{addon['id']}: its files changed but its version is still {addon['version']}")
+                  failed = True
+              entries.append({"id": addon["id"], "version": addon["version"], "file": name, "sha256": sha256})
+              print(f"{name} {sha256}")
+          pathlib.Path("out/index.json").write_text(json.dumps({"addons": entries}, indent=2) + "\n")
+          sys.exit(1 if failed else 0)
+
+      - name: Replace the files on the release addons
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if ! gh release view addons -R "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            gh release create addons -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+              --prerelease --title "Add-on updates" \
+              --notes "The shipped add-ons and index.json, replaced by the addons workflow (Chat Master D-368)."
+          fi
+          gh release upload addons out/*.zip out/index.json -R "$GITHUB_REPOSITORY" --clobber
