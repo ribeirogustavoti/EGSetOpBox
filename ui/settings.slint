@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// The settings screen inside the frame (Chat Master D-269, D-274, D-291; M11), also the
-// Add-ons section's: the categories on the left, the focused category's rows on the right
-// (label and value), the focus ringed (on grey while the sidebar has it). The mouse focuses the
-// row under it, a left click is OK and a right click Back (D-251).
+// The settings screen inside the frame (Chat Master D-269, D-274, D-291, D-400): the
+// categories with their icons on the left, the focused category as a card on the right (icon,
+// title and its rows: label and value, or a switch), the focus ringed (on grey while the
+// sidebar has it); an add-on's page (D-372) is one card with its tile. The mouse focuses the
+// row under it, a left click is OK and a right click Back (D-251). Icons: Lucide 1.94.0, ISC.
 
 import { Theme, FocusRing } from "theme.slint";
 import { Frame } from "shell.slint";
 import { Switch } from "switch.slint";
+import { InitialsTile } from "tile.slint";
 
 // One row of a category: its name and its value, or a switch instead of the value.
 export struct SettingsRow {
@@ -17,10 +19,18 @@ export struct SettingsRow {
     on: bool,
 }
 
+// The card's head: its title and, on an add-on's page, the tile shown instead of the icon.
+export struct SettingsCard {
+    title: string,
+    initials: string,
+    hue: int,
+}
+
 export component SettingsScreen inherits Rectangle {
     in property <[string]> categories;
     // Index in `categories` of the focused category, whose rows show on the right.
     in property <int> focused-category;
+    in property <SettingsCard> card;
     in property <[SettingsRow]> rows;
     // true: the focus is on row `focused-row` of `rows`; false: on the categories.
     in property <bool> in-rows;
@@ -39,14 +49,22 @@ export component SettingsScreen inherits Rectangle {
     callback back();
 
     property <length> categories-width: 520px;
-    // The Add-ons section has one category: its rows take the whole width (M11).
+    // An add-on's page has one category, its own: the card takes the whole width.
     property <bool> one-category: root.categories.length <= 1;
-    property <length> rows-x: root.one-category ? Frame.content-x : Frame.content-x + root.categories-width + 40px;
+    property <length> card-x: root.one-category ? Frame.content-x : Frame.content-x + root.categories-width + 32px;
+    // The rows start under the card's head.
+    property <length> rows-y: Frame.content-y + 112px;
+    property <[image]> icons: [
+        @image-url("icons/key-round.svg"),
+        @image-url("icons/captions.svg"),
+        @image-url("icons/scroll-text.svg"),
+        @image-url("icons/info.svg"),
+    ];
 
-    // The row at `y` of a column, or -1 outside the rows.
-    pure function row-at(y: length, count: int) -> int {
-        let row = Math.floor((y - Frame.content-y) / 90px);
-        if y < Frame.content-y || row >= count || y - Frame.content-y - row * 90px > 80px {
+    // The row at `y` of a column whose rows start at `top`, or -1 outside the rows.
+    pure function row-at(y: length, top: length, count: int) -> int {
+        let row = Math.floor((y - top) / 90px);
+        if y < top || row >= count || y - top - row * 90px > 80px {
             return -1;
         }
         return row;
@@ -60,15 +78,24 @@ export component SettingsScreen inherits Rectangle {
         border-radius: Theme.radius;
         background: index != root.focused-category ? transparent : (root.in-rows || root.away ? Theme.selected : Theme.panel);
 
+        Image {
+            x: 28px;
+            y: (parent.height - self.height) / 2;
+            width: 36px;
+            height: 36px;
+            source: root.icons[index];
+            colorize: index == root.focused-category ? Theme.accent-light : Theme.text-low;
+        }
+
         Text {
-            x: 40px;
-            width: parent.width - 80px;
+            x: 84px;
+            width: parent.width - 100px;
             height: parent.height;
             vertical-alignment: center;
             overflow: elide;
             text: name;
-            color: Theme.text;
-            font-size: 40px;
+            color: index == root.focused-category ? Theme.text : Theme.text-mid;
+            font-size: 36px;
         }
 
         FocusRing {
@@ -76,40 +103,81 @@ export component SettingsScreen inherits Rectangle {
         }
     }
 
+    // The card and its head.
+    Rectangle {
+        x: root.card-x;
+        y: Frame.content-y;
+        width: parent.width - root.card-x - Frame.content-x;
+        height: 118px + root.rows.length * 90px;
+        border-radius: Theme.radius;
+        border-width: 1px;
+        border-color: Theme.panel-ring;
+        background: Theme.panel;
+
+        if root.card.initials == "": Image {
+            x: 40px;
+            y: 38px;
+            width: 44px;
+            height: 44px;
+            source: root.icons[root.focused-category];
+            colorize: Theme.accent-light;
+        }
+
+        if root.card.initials != "": InitialsTile {
+            x: 24px;
+            y: 24px;
+            initials: root.card.initials;
+            hue: root.card.hue;
+        }
+
+        Text {
+            x: root.card.initials == "" ? 108px : 124px;
+            y: 24px;
+            width: parent.width - self.x - 40px;
+            height: 72px;
+            vertical-alignment: center;
+            overflow: elide;
+            text: root.card.title;
+            color: Theme.text;
+            font-size: 44px;
+            font-weight: 600;
+        }
+    }
+
     for item[index] in root.rows: Rectangle {
-        x: root.rows-x;
-        y: Frame.content-y + index * 90px;
-        width: parent.width - root.rows-x - Frame.content-x;
+        x: root.card-x + 16px;
+        y: root.rows-y + index * 90px;
+        width: parent.width - root.card-x - Frame.content-x - 32px;
         height: 80px;
         border-radius: Theme.radius;
         background: root.in-rows && index == root.focused-row ? (root.away ? Theme.selected : Theme.panel) : transparent;
 
         label := Text {
-            x: 40px;
-            width: min(self.preferred-width, parent.width - 80px);
+            x: 24px;
+            width: min(self.preferred-width, parent.width - 48px);
             height: parent.height;
             vertical-alignment: center;
             overflow: elide;
             text: item.label;
             color: Theme.text;
-            font-size: 40px;
+            font-size: 36px;
         }
 
         // The value starts 40 px after the label and is elided when it does not fit (D-280).
         Text {
             x: label.x + label.width + 40px;
-            width: max(0px, parent.width - self.x - 40px);
+            width: max(0px, parent.width - self.x - 24px);
             height: parent.height;
             horizontal-alignment: right;
             vertical-alignment: center;
             overflow: elide;
             text: item.value;
             color: Theme.text-mid;
-            font-size: 40px;
+            font-size: 36px;
         }
 
         if item.switch: Switch {
-            x: parent.width - self.width - 40px;
+            x: parent.width - self.width - 24px;
             y: (parent.height - self.height) / 2;
             on: item.on;
         }
@@ -141,11 +209,11 @@ export component SettingsScreen inherits Rectangle {
     function pointer-at(x: length, y: length) {
         root.moved();
         if !root.one-category && x >= Frame.content-x && x <= Frame.content-x + root.categories-width
-            && root.row-at(y, root.categories.length) >= 0 {
-            root.category-hovered(root.row-at(y, root.categories.length));
-        } else if x >= root.rows-x && x <= root.width - Frame.content-x
-            && root.row-at(y, root.rows.length) >= 0 {
-            root.row-hovered(root.row-at(y, root.rows.length));
+            && root.row-at(y, Frame.content-y, root.categories.length) >= 0 {
+            root.category-hovered(root.row-at(y, Frame.content-y, root.categories.length));
+        } else if x >= root.card-x && x <= root.width - Frame.content-x
+            && root.row-at(y, root.rows-y, root.rows.length) >= 0 {
+            root.row-hovered(root.row-at(y, root.rows-y, root.rows.length));
         }
     }
 }

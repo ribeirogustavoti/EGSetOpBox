@@ -6,7 +6,7 @@
 import { Splash, ErrorScreen } from "splash.slint";
 import { Osd, PauseIcon } from "osd.slint";
 import { TestList } from "list.slint";
-import { SettingsScreen, SettingsRow } from "settings.slint";
+import { SettingsScreen, SettingsRow, SettingsCard } from "settings.slint";
 import { TextEntry, EntryKey } from "entry.slint";
 import { GuideGrid, GuideBlock } from "guide.slint";
 import { Home, HomeView, HomeRow, HomePoster, DetailsView, BannerView } from "home.slint";
@@ -21,7 +21,7 @@ import { ChannelRow } from "channel.slint";
 import { AddonsPage, AddonsView, AddonsMouse } from "addons.slint";
 import { AddonItem } from "addon.slint";
 
-export { SettingsRow, EntryKey, GuideBlock, HomeView, HomeRow, HomePoster, DetailsView, BannerView, LicenceView, LicenceButtons, KeyAction, FrameView, ChannelRow, AddonItem, AddonsView, AddonsMouse }
+export { SettingsRow, SettingsCard, EntryKey, GuideBlock, HomeView, HomeRow, HomePoster, DetailsView, BannerView, LicenceView, LicenceButtons, KeyAction, FrameView, ChannelRow, AddonItem, AddonsView, AddonsMouse }
 
 export component Placeholder inherits Window {
     in property <string> build-line;
@@ -71,6 +71,7 @@ export component Placeholder inherits Window {
     in property <bool> settings-visible: false;
     in property <[string]> settings-categories;
     in property <int> settings-category;
+    in property <SettingsCard> settings-card;
     in property <[SettingsRow]> settings-rows;
     in property <bool> settings-in-rows;
     in property <int> settings-row;
@@ -224,6 +225,7 @@ export component Placeholder inherits Window {
             height: parent.height;
             categories: root.settings-categories;
             focused-category: root.settings-category;
+            card: root.settings-card;
             rows: root.settings-rows;
             in-rows: root.settings-in-rows;
             focused-row: root.settings-row;
