@@ -5,12 +5,19 @@
 export struct OsdView {
     visible: bool,
     title: string,
+    // The title's tile (`InitialsTile`).
+    initials: string,
+    hue: int,
     live: bool,
     paused: bool,
     // 0 to 1: how much of the item has played.
     progress: float,
     // "position / duration", e.g. "12:34 / 1:23:45"; empty when live.
     time: string,
+    // A live channel's programmes, e.g. `JT 13h  ·  next: Questions à la Une`, and the end of
+    // the one now on, e.g. `until 13:45`; `progress` is then the programme's.
+    programmes: string,
+    until: string,
 }
 
 // Two white bars: the pause symbol, `size` high.
