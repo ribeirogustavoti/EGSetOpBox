@@ -46,6 +46,7 @@ mod settings;
 mod settings_screen;
 mod sidebar;
 mod tick;
+mod tile;
 mod watching;
 
 use digits::Digits;

@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! A channel's row on Live TV: its fields, its initials and its colour.
+//! A channel's row on Live TV: its fields.
 
 use chrono::{Local, TimeZone};
 use egsob_core::{Channel, OnAir, Programme, TestSource};
 
-use super::{HUES, channel_row, hue, initials, message_row};
+use super::{channel_row, hue, message_row};
 
 /// When the programme now on starts, in Unix seconds.
 const START: i64 = 1_797_224_400;
@@ -71,39 +71,6 @@ fn a_row_without_a_guide_has_its_name_alone() {
     assert_eq!((row.number.as_str(), row.name.as_str()), ("2", "One"));
     assert_eq!((row.programmes.as_str(), row.until.as_str()), ("", ""));
     assert!(row.progress.abs() < 1e-6);
-}
-
-#[test]
-fn the_initials_are_of_the_first_two_words_without_a_small_letter() {
-    let cases = [
-        ("Jovem Pan News", "JP"),
-        ("Euronews em Português", "EP"),
-        ("France 24", "F2"),
-        ("Euronews", "EU"),
-        ("euronews", "EU"),
-        ("  La   Une ", "LU"),
-        ("", ""),
-    ];
-    for (name, expected) in cases {
-        assert_eq!(initials(name), expected, "{name:?}");
-    }
-}
-
-#[test]
-fn the_colour_of_a_name_stays_the_same_and_is_one_of_the_tiles() {
-    let names = [
-        "",
-        "One",
-        "La Une",
-        "Jovem Pan News",
-        "Euronews em Português",
-    ];
-    for name in names {
-        let colour = hue(name);
-        assert_eq!(colour, hue(name));
-        assert!((0..HUES.cast_signed()).contains(&colour), "{name:?}");
-    }
-    assert_ne!(hue("a"), hue("b"));
 }
 
 #[test]
