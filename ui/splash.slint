@@ -1,40 +1,85 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // The splash, shown at start and while an item loads, and the error screen (Chat Master
-// D-126, D-188).
+// D-126, D-188, D-406).
 
-// The name, the build line under it and the clock.
+import { Theme } from "theme.slint";
+import { InitialsTile } from "tile.slint";
+
+// What loads, with its tile (`InitialsTile`); without a title the box is starting.
+export struct SplashView {
+    title: string,
+    initials: string,
+    hue: int,
+}
+
+// At start: the logo, the name and the build line. While an item loads: its tile, its title
+// and `Loading…`. The clock is at the top right on both.
 export component Splash {
+    in property <SplashView> view;
     in property <string> build-line;
     in property <string> clock;
 
-    Text {
-        x: 0;
-        y: parent.height / 2 - self.height;
-        width: parent.width;
-        horizontal-alignment: center;
-        text: "EGSetOpBox";
-        color: #ffffff;
-        font-size: 160px;
+    property <bool> starting: root.view.title == "";
+
+    if root.starting: Rectangle {
+        x: (parent.width - self.width) / 2;
+        y: 300px;
+        width: 180px;
+        height: 180px;
+        border-radius: 40px;
+        background: Theme.accent;
+        drop-shadow-blur: 96px;
+        drop-shadow-color: #3b82f6e6;
+
+        Text {
+            horizontal-alignment: center;
+            vertical-alignment: center;
+            text: "EG";
+            color: Theme.text;
+            font-size: 76px;
+            font-weight: 700;
+        }
+    }
+
+    if !root.starting: InitialsTile {
+        x: (parent.width - self.width) / 2;
+        y: 300px;
+        size: 180px;
+        initials: root.view.initials;
+        hue: root.view.hue;
     }
 
     Text {
-        x: 0;
-        y: parent.height / 2 + 40px;
-        width: parent.width;
+        x: 80px;
+        y: 540px;
+        width: parent.width - 160px;
         horizontal-alignment: center;
-        text: root.build-line;
-        color: #9a9a9a;
-        font-size: 56px;
+        overflow: elide;
+        text: root.starting ? "EGSetOpBox" : root.view.title;
+        color: Theme.text;
+        font-size: 80px;
+        font-weight: 600;
     }
 
     Text {
-        x: 0;
-        y: 60px;
-        width: parent.width - 80px;
+        x: 80px;
+        y: 660px;
+        width: parent.width - 160px;
+        horizontal-alignment: center;
+        overflow: elide;
+        text: root.starting ? root.build-line : "Loading…";
+        color: Theme.text-mid;
+        font-size: 40px;
+    }
+
+    Text {
+        x: parent.width - 80px - self.width;
+        y: 40px;
+        width: 400px;
         horizontal-alignment: right;
         text: root.clock;
-        color: #ffffff;
-        font-size: 72px;
+        color: Theme.text;
+        font-size: 56px;
     }
 }
 
