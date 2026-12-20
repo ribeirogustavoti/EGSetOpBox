@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// The text-entry screen (Chat Master D-270, D-276): the row's name and the clock at the
-// top, the field with a caret, the on-screen keyboard below it, and the build line with the
-// box's address at the bottom. The mouse focuses the key under it, a left click is OK and a
+// The text-entry screen (Chat Master D-270, D-276, D-403): the row's name and the clock at the
+// top, the field with a caret, the on-screen keyboard below it with the focused key ringed, and
+// the frame's footer at the bottom. The mouse focuses the key under it, a left click is OK and a
 // right click Back (D-251).
+
+import { Theme, FocusRing } from "theme.slint";
+import { Footer } from "shell.slint";
 
 // One key of the on-screen keyboard: its label, where it is and how wide.
 export struct EntryKey {
@@ -40,26 +43,27 @@ export component TextEntry inherits Rectangle {
     // A right click.
     callback back();
 
-    background: #101010;
+    background: Theme.background;
 
     Text {
         x: 80px;
-        y: 60px;
+        y: 48px;
         width: parent.width - 600px;
         overflow: elide;
         text: root.title;
-        color: #ffffff;
-        font-size: 72px;
+        color: Theme.text;
+        font-size: 56px;
+        font-weight: 600;
     }
 
     Text {
         x: 0;
-        y: 60px;
+        y: 48px;
         width: parent.width - 80px;
         horizontal-alignment: right;
         text: root.clock;
-        color: #ffffff;
-        font-size: 72px;
+        color: Theme.text;
+        font-size: 56px;
     }
 
     TouchArea {
@@ -87,8 +91,10 @@ export component TextEntry inherits Rectangle {
         y: 220px;
         width: 1200px;
         height: 80px;
-        border-radius: 12px;
-        background: #2a2a2a;
+        border-radius: Theme.radius;
+        border-width: 1px;
+        border-color: Theme.panel-ring;
+        background: Theme.panel;
         clip: true;
 
         field := Text {
@@ -96,7 +102,7 @@ export component TextEntry inherits Rectangle {
             height: parent.height;
             vertical-alignment: center;
             text: root.text + "|";
-            color: #ffffff;
+            color: Theme.text;
             font-size: 48px;
         }
     }
@@ -106,8 +112,8 @@ export component TextEntry inherits Rectangle {
         y: 360px + key.row * 90px;
         width: key.width;
         height: 80px;
-        border-radius: 12px;
-        background: index == root.focused-key ? #2a6ad8 : (key.active ? #555555 : #2a2a2a);
+        border-radius: Theme.radius;
+        background: key.active ? Theme.accent : Theme.panel-ring;
 
         Text {
             width: parent.width;
@@ -115,8 +121,12 @@ export component TextEntry inherits Rectangle {
             horizontal-alignment: center;
             vertical-alignment: center;
             text: key.label;
-            color: #ffffff;
+            color: index == root.focused-key || key.active ? Theme.text : Theme.text-high;
             font-size: key.small ? 32px : 40px;
+        }
+
+        FocusRing {
+            shown: index == root.focused-key;
         }
 
         TouchArea {
@@ -142,13 +152,11 @@ export component TextEntry inherits Rectangle {
         }
     }
 
-    Text {
+    Footer {
         x: 0;
-        y: parent.height - 110px;
+        y: parent.height - self.height;
         width: parent.width;
-        horizontal-alignment: center;
-        text: root.build-line + "   ·   " + root.address;
-        color: #9a9a9a;
-        font-size: 40px;
+        build-line: root.build-line;
+        address: root.address;
     }
 }
