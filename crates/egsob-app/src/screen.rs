@@ -46,6 +46,7 @@ mod sections;
 mod settings;
 mod settings_screen;
 mod sidebar;
+mod splash;
 mod tick;
 mod tile;
 mod watching;
@@ -244,6 +245,7 @@ fn step(state: &mut State, playback: Playback, window: &Placeholder) {
         state.osd.hide();
     }
     show(window, &screen);
+    splash::show(window, &state.autoplay);
     licence::show(window, state);
     home_screen::show(window, state, &screen);
     guide_grid::show(window, state, screen == Screen::List);
@@ -267,6 +269,7 @@ fn refresh(window: &Weak<Placeholder>, state: &mut State) {
     if let Some(window) = window.upgrade() {
         let screen = state.autoplay.screen(Instant::now());
         show(&window, &screen);
+        splash::show(&window, &state.autoplay);
         licence::show(&window, state);
         home_screen::show(&window, state, &screen);
         guide_grid::show(&window, state, screen == Screen::List);

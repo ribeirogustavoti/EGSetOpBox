@@ -194,6 +194,12 @@ impl AutoPlay {
             .map_or("", |item| item.title.as_str())
     }
 
+    /// Title of the item loading, while one is.
+    #[must_use]
+    pub fn loading(&self) -> Option<&str> {
+        (self.phase == Phase::Loading).then(|| self.title())
+    }
+
     /// Skips to the next item (channel up), on any screen but the splash and the list.
     pub fn next(&mut self) {
         if self.phase != Phase::Listing && self.once.is_none() {
