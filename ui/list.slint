@@ -1,26 +1,21 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// The channel list inside the frame (Chat Master D-250, D-257, D-305, D-311, D-340; M11): the
-// visible titles with the focused row ringed (on grey while the sidebar has the focus), a
-// favourite's star after its name (a long name is cut with … so the star always shows) and the
-// programme now on in grey; the group shown is the frame's title. The mouse focuses the row
-// under it, a left click is OK and a right click Back (D-251).
+// The channel list inside the frame (Chat Master D-250, D-305, D-311, D-383): the visible rows
+// with the focused one ringed (on grey while the sidebar has the focus); the group shown is
+// the frame's title. The mouse focuses the row under it, a left click is OK and a right click
+// Back (D-251).
 
-import { Theme, FocusRing } from "theme.slint";
+import { ChannelCard, ChannelRow } from "channel.slint";
 import { Frame } from "shell.slint";
 
 export component TestList inherits Rectangle {
-    // The titles on screen: at most 8, the rows that fit (D-257).
-    in property <[string]> titles;
-    // The programme now on each row's channel, or empty (D-311).
-    in property <[string]> nows;
-    // Whether each row is a favourite (D-340).
-    in property <[bool]> stars;
-    // Index in `titles` of the focused row.
+    // The rows on screen: at most 6, the ones that fit (D-395).
+    in property <[ChannelRow]> rows;
+    // Index in `rows` of the focused row.
     in property <int> focused;
     // true: the sidebar has the focus.
     in property <bool> away;
 
-    // The pointer is over row `row` of `titles`.
+    // The pointer is over row `row` of `rows`.
     callback hovered(int);
     // The pointer moved.
     callback moved();
@@ -29,69 +24,23 @@ export component TestList inherits Rectangle {
     // A right click.
     callback back();
 
-    // The row of `titles` at (`x`, `y`), or -1 outside the rows.
+    // The row of `rows` at (`x`, `y`), or -1 outside the rows.
     pure function row-at(x: length, y: length) -> int {
-        let row = Math.floor((y - Frame.content-y) / 90px);
+        let row = Math.floor((y - Frame.content-y) / 132px);
         if x < Frame.content-x || x > root.width - Frame.content-x || y < Frame.content-y
-            || row >= root.titles.length || y - Frame.content-y - row * 90px > 80px {
+            || row >= root.rows.length || y - Frame.content-y - row * 132px > 120px {
             return -1;
         }
         return row;
     }
 
-    for title[index] in root.titles: Rectangle {
+    for channel[index] in root.rows: ChannelCard {
         x: Frame.content-x;
-        y: Frame.content-y + index * 90px;
+        y: Frame.content-y + index * 132px;
         width: parent.width - 2 * Frame.content-x;
-        height: 80px;
-        border-radius: Theme.radius;
-        background: index == root.focused ? (root.away ? Theme.selected : Theme.panel) : transparent;
-
-        HorizontalLayout {
-            x: 40px;
-            width: root.nows[index] == "" ? parent.width - 80px : 700px;
-            height: parent.height;
-            spacing: 20px;
-
-            Text {
-                min-width: 0px;
-                max-width: self.preferred-width;
-                horizontal-stretch: 1;
-                vertical-alignment: center;
-                overflow: elide;
-                text: title;
-                color: Theme.text;
-                font-size: 48px;
-            }
-
-            if root.stars[index]: Text {
-                horizontal-stretch: 0;
-                vertical-alignment: center;
-                text: "★";
-                color: Theme.text;
-                font-size: 48px;
-            }
-
-            Rectangle {
-                horizontal-stretch: 1;
-            }
-        }
-
-        Text {
-            x: 780px;
-            width: parent.width - 820px;
-            height: parent.height;
-            horizontal-alignment: right;
-            vertical-alignment: center;
-            overflow: elide;
-            text: root.nows[index];
-            color: index == root.focused ? Theme.text-high : Theme.text-mid;
-            font-size: 40px;
-        }
-
-        FocusRing {
-            shown: index == root.focused && !root.away;
-        }
+        channel: channel;
+        focused: index == root.focused;
+        away: root.away;
     }
 
     TouchArea {
