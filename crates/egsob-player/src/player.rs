@@ -32,6 +32,16 @@ const MESSAGE_OPTIONS: [(&str, &str); 5] = [
     ("msg-module", "yes"),
 ];
 
+/// mpv's `msg-level` for `level`. At `warn`, the box's own level, the demuxer writes errors
+/// only: its warnings about live streams hold whole addresses, which stay out of the journal
+/// (Chat Master D-399, D-411).
+fn message_level(level: &str) -> String {
+    match level {
+        "warn" => "all=warn,ffmpeg/demuxer=error".to_owned(),
+        level => format!("all={level}"),
+    }
+}
+
 /// Output drivers and message level for a new player (mpv `vo`, `ao` and `msg-level`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PlayerConfig {
@@ -72,7 +82,7 @@ impl Player {
     /// [`PlayerError::Init`] when libmpv cannot be created or rejects an option, e.g. an
     /// unknown `log_level`.
     pub fn new(config: &PlayerConfig) -> Result<Self, PlayerError> {
-        let msg_level = format!("all={}", config.log_level);
+        let msg_level = message_level(&config.log_level);
         let mpv = Mpv::with_initializer(|init| {
             // First, so that the options below override the profile's values
             init.set_option("profile", "fast")?;
