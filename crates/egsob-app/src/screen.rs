@@ -38,6 +38,7 @@ mod keys;
 mod licence;
 mod list;
 mod list_screen;
+mod overlay;
 mod pointer;
 mod relist;
 mod reload;
@@ -256,7 +257,7 @@ fn step(state: &mut State, playback: Playback, window: &Placeholder) {
     let idle = screen != Screen::Video && state.watching.is_none() && !covered;
     reload::tick(state, idle, now);
     tick::hide_pointer(window, state, now);
-    tick::show_osd(window, state, playback, now);
+    overlay::show(window, state, playback, now);
     tick::log_frames(state, playback, &screen, now);
 }
 
