@@ -4,7 +4,7 @@
 # VM smoke test against the libvirt VM "egsob" (Chat Master D-51, D-134).
 # Run on the laptop (image host), as a member of the libvirt group, from the
 # copied repository files (M1 checks: Chat Master D-169, D-212, D-237; M2: D-252;
-# M3: D-271; M4: D-291; M5: D-313; M6: D-336, D-337; M10: D-369):
+# M3: D-271; M4: D-291; M5: D-313; M6: D-336, D-337; M10: D-369, D-411):
 #   vm/smoke.sh
 # Needs the VM from docs/vm-libvirt.md with initial-setup done. Starts the VM
 # if it is off, runs the checks (no screenshot: QEMU cannot capture the 3D
@@ -178,6 +178,22 @@ check_journal() {
 	fi
 }
 
+# No line of egsob's in this boot's journal holds an address (D-399, D-411): it could hold a
+# token. Read once the first channel has played for a while, since a live stream's address is
+# read again every few seconds.
+check_addresses() {
+	local journal lines
+	sleep 20
+	journal="$(vm_ssh journalctl -b -t egsob --no-pager 2> /dev/null || true)"
+	lines="$(grep -cF '://' <<< "${journal}" || true)"
+	echo "journal lines of egsob: $(wc -l <<< "${journal}"), with an address: ${lines}"
+	if [[ "${journal}" == *"egsob: playing: "* && "${lines}" == "0" ]]; then
+		result addresses yes
+	else
+		result addresses no
+	fi
+}
+
 collect() {
 	vm_ssh journalctl -b --no-pager > "${out}/journal.txt" 2>&1 || true
 	vm_ssh journalctl -b -t egsob --no-pager > "${out}/journal-egsob.txt" 2>&1 || true
@@ -206,6 +222,7 @@ main() {
 	check_tools
 	check_addon_update
 	check_journal playing "egsob: playing: ${first_item}"
+	check_addresses
 	collect
 	echo "Failures: ${failures}"
 	((failures == 0))
