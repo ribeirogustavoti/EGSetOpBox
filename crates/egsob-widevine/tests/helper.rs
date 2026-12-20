@@ -14,6 +14,9 @@ fn without_the_module_the_helper_ends_with_the_reason() {
         &mut output,
     )
     .unwrap_err();
-    assert_eq!(error.to_string(), "Widevine module: it cannot be loaded");
+    assert_eq!(
+        error.to_string(),
+        "Google's Widevine module failed (it cannot be loaded)"
+    );
     assert_eq!(output, b"");
 }

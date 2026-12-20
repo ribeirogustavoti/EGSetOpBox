@@ -50,13 +50,13 @@ impl fmt::Display for WidevineError {
             Self::Manifest(message) | Self::Mp4(message) => {
                 write!(f, "the channel's stream cannot be read ({message})")
             }
-            Self::Module(message) => write!(f, "Widevine module: {message}"),
+            Self::Module(message) => write!(f, "Google's Widevine module failed ({message})"),
             Self::Http { host, message } => {
                 write!(f, "{host} did not answer as expected ({message})")
             }
             Self::Io(error) => write!(f, "{error}"),
-            Self::Licence(message) => write!(f, "licence: {message}"),
-            Self::Helper(message) => write!(f, "Widevine helper: {message}"),
+            Self::Licence(message) => write!(f, "the channel's licence was not given ({message})"),
+            Self::Helper(message) => write!(f, "the Widevine helper failed ({message})"),
             Self::Refused(message) => write!(f, "{message}"),
         }
     }
