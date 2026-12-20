@@ -242,13 +242,15 @@ fn step(state: &mut State, playback: Playback, window: &Placeholder) {
     show(window, &screen);
     licence::show(window, state);
     home_screen::show(window, state, &screen);
+    guide_grid::show(window, state, screen == Screen::List);
     list_screen::show_list(window, state, &screen);
     frame::show(window, state, &screen);
     if state.settings.poll_stremio() {
         state.settings.show(window, screen == Screen::List);
     }
     watching::tick(state, playback, screen == Screen::Video, now);
-    let idle = screen != Screen::Video && state.watching.is_none() && !state.settings.is_open();
+    let covered = state.settings.is_open() || state.guide_grid.is_some();
+    let idle = screen != Screen::Video && state.watching.is_none() && !covered;
     reload::tick(state, idle, now);
     tick::hide_pointer(window, state, now);
     tick::show_osd(window, state, playback, now);
@@ -263,6 +265,7 @@ fn refresh(window: &Weak<Placeholder>, state: &mut State) {
         show(&window, &screen);
         licence::show(&window, state);
         home_screen::show(&window, state, &screen);
+        guide_grid::show(&window, state, screen == Screen::List);
         list_screen::show_list(&window, state, &screen);
         frame::show(&window, state, &screen);
         state.settings.show(&window, screen == Screen::List);

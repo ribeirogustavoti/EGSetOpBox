@@ -48,7 +48,7 @@ export component Placeholder inherits Window {
     in property <bool> list-visible: false;
     in property <[ChannelRow]> list-rows;
     in property <int> list-focus;
-    // true: the guide grid (D-311) over the list.
+    // true: the guide grid (D-311) over the section shown.
     in property <bool> guide-visible: false;
     in property <string> guide-heading;
     in property <[string]> guide-times;
@@ -101,17 +101,17 @@ export component Placeholder inherits Window {
 
     property <bool> error-visible: root.error-title != "";
     property <bool> splash-visible: !root.error-visible && !root.video-visible && !root.list-visible && !root.settings-visible && !root.entry-visible && !root.home.visible && !root.licence.visible;
-    property <bool> test-list-visible: !root.error-visible && !root.video-visible && root.list-visible;
-    property <bool> settings-screen-visible: !root.error-visible && !root.video-visible && root.settings-visible && !root.entry-visible;
+    property <bool> test-list-visible: !root.error-visible && !root.video-visible && root.list-visible && !root.guide-grid-visible;
+    property <bool> settings-screen-visible: !root.error-visible && !root.video-visible && root.settings-visible && !root.entry-visible && !root.guide-grid-visible;
     property <bool> entry-screen-visible: !root.error-visible && !root.video-visible && root.entry-visible;
     property <bool> playing-visible: !root.error-visible && root.video-visible;
-    property <bool> home-visible: !root.error-visible && !root.video-visible && root.home.visible;
+    property <bool> home-visible: !root.error-visible && !root.video-visible && root.home.visible && !root.guide-grid-visible;
     property <bool> details-visible: root.home-visible && root.home.details.visible;
     property <bool> licence-visible: !root.error-visible && !root.video-visible && root.licence.visible;
-    property <bool> guide-grid-visible: root.test-list-visible && root.guide-visible;
+    property <bool> guide-grid-visible: !root.error-visible && !root.video-visible && root.guide-visible;
     // The frame shows around Home, the list and the settings unless a screen covers it.
     property <bool> frame-visible: (root.home-visible || root.test-list-visible || root.settings-screen-visible)
-        && !root.details-visible && !root.licence-visible && !root.guide-grid-visible && !root.entry-visible;
+        && !root.details-visible && !root.licence-visible && !root.entry-visible;
 
     background: root.error-visible ? #000000 : (root.video-visible ? transparent : Theme.background);
     default-font-family: Theme.font;
