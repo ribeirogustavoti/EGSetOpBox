@@ -17,7 +17,7 @@ import { KeyInput, KeyAction } from "keys.slint";
 import { ZapBox } from "zap.slint";
 import { Shell, FrameView, Frame } from "shell.slint";
 import { Reveal } from "reveal.slint";
-import { ChannelCard, ChannelRow } from "channel.slint";
+import { ChannelRow } from "channel.slint";
 
 export { SettingsRow, EntryKey, GuideBlock, HomeView, HomeRow, HomePoster, DetailsView, BannerView, LicenceView, LicenceButtons, KeyAction, FrameView, ChannelRow }
 
@@ -46,10 +46,7 @@ export component Placeholder inherits Window {
     in property <string> zap-text;
     // true: the test list (D-250); the error and the video win over it.
     in property <bool> list-visible: false;
-    in property <[string]> list-titles;
-    in property <[string]> list-nows;
-    // Whether each row of `list-titles` is a favourite: its star (D-340).
-    in property <[bool]> list-stars;
+    in property <[ChannelRow]> list-rows;
     in property <int> list-focus;
     // true: the guide grid (D-311) over the list.
     in property <bool> guide-visible: false;
@@ -92,7 +89,7 @@ export component Placeholder inherits Window {
     callback pointer-moved();
     // The mouse is over entry `index` of the sidebar (M11).
     callback sidebar-hover(int);
-    // The mouse is over row `row` of `list-titles` (D-251).
+    // The mouse is over row `row` of `list-rows` (D-251).
     callback list-hover(int);
     // The mouse is over a settings category or a row of the focused category (D-269).
     callback settings-category-hover(int);
@@ -181,9 +178,7 @@ export component Placeholder inherits Window {
             y: 0;
             width: parent.width;
             height: parent.height;
-            titles: root.list-titles;
-            nows: root.list-nows;
-            stars: root.list-stars;
+            rows: root.list-rows;
             focused: root.list-focus;
             away: root.frame.focused;
             hovered(row) => {

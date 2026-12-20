@@ -1,26 +1,26 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! The list on the window: its keys, the mouse over its rows and what it shows: the channels
-//! with their numbers, favourites and the programme now on (Chat Master D-250, D-251, D-257,
-//! D-305, D-311); the group shown is the frame's title and Back puts the focus on the
+//! with their numbers, favourites and programmes (Chat Master D-250, D-251, D-305, D-311,
+//! D-383); the group shown is the frame's title and Back puts the focus on the
 //! sidebar (M11).
 
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
-use egsob_core::{Action, Channel, Store, log};
-use slint::{ModelRc, SharedString, VecModel};
+use egsob_core::{Action, Channel, OnAir, Store, log};
+use slint::{ModelRc, VecModel};
 
 use super::groups::Groups;
 use super::list::ListFocus;
 use super::{State, guide_grid, sections};
 use crate::autoplay::Screen;
-use crate::ui::Placeholder;
+use crate::ui::{ChannelRow, Placeholder};
 
 mod row;
 
-use row::row;
+use row::{channel_row, message_row};
 
-/// Rows that fit on the screen (D-257).
-pub(super) const ROWS: usize = 8;
+/// Rows that fit on the screen (D-395).
+pub(super) const ROWS: usize = 6;
 
 /// The list's only row when no add-on gives a channel (D-373); the add-ons are in their own
 /// section (M11).
@@ -147,8 +147,8 @@ pub(super) fn zap(state: &mut State, by: isize) {
     }
 }
 
-/// Shows the list's visible titles, or that there are no channels (D-373), the programme now
-/// on each channel and the focus (D-250, D-257, D-311); the rows are set again only when the
+/// Shows the list's visible rows with their programmes, or that there are no channels
+/// (D-373), and the focus (D-250, D-311, D-383); the rows are set again only when the
 /// list scrolls, a new guide is stored or a new minute begins. Writes `list shown` (D-252)
 /// each time the list appears.
 pub(super) fn show_list(window: &Placeholder, state: &mut State, screen: &Screen) {
@@ -166,21 +166,17 @@ pub(super) fn show_list(window: &Placeholder, state: &mut State, screen: &Screen
     let at = unix_now();
     if state.guide.rows_due(at) || state.shown_top != Some(top) {
         let visible = state.groups.visible(&state.channels);
-        let channels = visible.iter().map(|index| row(&state.channels[*index]));
-        let none = (state.channels.is_empty()).then(|| NO_CHANNELS.to_owned());
-        let rows = channels.chain(none);
-        let titles: Vec<SharedString> = (rows.skip(top).take(ROWS))
-            .map(SharedString::from)
+        let store = state.settings.store();
+        let mut rows: Vec<ChannelRow> = (visible.iter().skip(top).take(ROWS))
+            .map(|index| {
+                let channel = &state.channels[*index];
+                channel_row(channel, &on_air(store, channel, at), at)
+            })
             .collect();
-        window.set_list_titles(ModelRc::new(VecModel::from(titles)));
-        let stars: Vec<bool> = (visible.iter().skip(top).take(ROWS))
-            .map(|index| state.channels[*index].favourite)
-            .collect();
-        window.set_list_stars(ModelRc::new(VecModel::from(stars)));
-        let nows: Vec<SharedString> = (visible.iter().skip(top).take(ROWS))
-            .map(|index| now_on(state.settings.store(), &state.channels[*index], at).into())
-            .collect();
-        window.set_list_nows(ModelRc::new(VecModel::from(nows)));
+        if state.channels.is_empty() {
+            rows.push(message_row(NO_CHANNELS));
+        }
+        window.set_list_rows(ModelRc::new(VecModel::from(rows)));
         state.shown_top = Some(top);
     }
     let focus = state.list.focus() - top;
@@ -195,10 +191,13 @@ pub(super) fn unix_now() -> i64 {
     i64::try_from(since.as_secs()).unwrap_or_default()
 }
 
+/// What the stored guide has on `channel` at `at` (Unix seconds); nothing without a store.
+fn on_air(store: Option<&Store>, channel: &Channel, at: i64) -> OnAir {
+    (store.and_then(|store| store.on_air(channel, at).ok())).unwrap_or_default()
+}
+
 /// The title of the programme on `channel` at `at` (Unix seconds); empty without a store or
 /// a programme (D-311).
 pub(super) fn now_on(store: Option<&Store>, channel: &Channel, at: i64) -> String {
-    (store.and_then(|store| store.programmes(channel, at, at + 1).ok()))
-        .and_then(|programmes| programmes.into_iter().next())
-        .map_or_else(String::new, |programme| programme.title)
+    (on_air(store, channel, at).now).map_or_else(String::new, |programme| programme.title)
 }
