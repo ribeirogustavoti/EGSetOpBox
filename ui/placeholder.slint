@@ -3,7 +3,7 @@
 // Settings inside the frame (sidebar, header, footer; M11), details, licence, guide and text
 // entry over them, video, or error (Chat Master D-126, D-188, D-250, D-269, D-270).
 
-import { Splash, ErrorScreen } from "splash.slint";
+import { Splash, SplashView, ErrorScreen } from "splash.slint";
 import { Osd, OsdView, CentreIcon } from "osd.slint";
 import { TestList } from "list.slint";
 import { SettingsScreen, SettingsRow, SettingsCard } from "settings.slint";
@@ -21,11 +21,13 @@ import { ChannelRow } from "channel.slint";
 import { AddonsPage, AddonsView, AddonsMouse } from "addons.slint";
 import { AddonItem } from "addon.slint";
 
-export { SettingsRow, SettingsCard, EntryKey, GuideBlock, HomeView, HomeRow, HomePoster, DetailsView, BannerView, LicenceView, LicenceButtons, KeyAction, FrameView, ChannelRow, AddonItem, AddonsView, AddonsMouse, OsdView }
+export { SettingsRow, SettingsCard, EntryKey, GuideBlock, HomeView, HomeRow, HomePoster, DetailsView, BannerView, LicenceView, LicenceButtons, KeyAction, FrameView, ChannelRow, AddonItem, AddonsView, AddonsMouse, OsdView, SplashView }
 
 export component Placeholder inherits Window {
     in property <string> build-line;
     in property <string> clock;
+    // What the splash says is loading (D-406).
+    in property <SplashView> splash;
     // Today's date under the clock in the header, e.g. `THU 17 DEC` (M11).
     in property <string> date;
     // The sidebar, the header's title and message (M11).
@@ -133,6 +135,7 @@ export component Placeholder inherits Window {
     if root.splash-visible: Splash {
         width: parent.width;
         height: parent.height;
+        view: root.splash;
         build-line: root.build-line;
         clock: root.clock;
     }
