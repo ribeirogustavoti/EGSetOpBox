@@ -112,7 +112,13 @@ fn the_helper_plays_protected_films() {
     assert_eq!(second[0], "streams", "{second:?}");
     assert!(read(&first[1]).0.starts_with(b"HTTP/1.1 404 "));
 
-    assert_eq!(play(&good, "/no"), ["error", "licence: bad licence (7)"]);
+    assert_eq!(
+        play(&good, "/no"),
+        [
+            "error",
+            "the channel's licence was not given (bad licence (7))"
+        ]
+    );
     assert_eq!(play(&good, "/yes")[0], "streams");
 
     let live = play_at(&good, "/live.mpd", "/yes");

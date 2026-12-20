@@ -40,11 +40,11 @@ fn a_refused_stream_gives_the_reason() {
 #[test]
 fn a_helper_that_stops_or_hangs_is_an_error() {
     let error = play("read -r command", "https://a/l", TIME).unwrap_err();
-    assert_eq!(error.to_string(), "Widevine helper: it stopped");
+    assert_eq!(error.to_string(), "the Widevine helper failed (it stopped)");
     let hangs = play("exec sleep 60", "https://a/l", Duration::from_millis(50));
     assert_eq!(
         hangs.unwrap_err().to_string(),
-        "Widevine helper: it does not answer"
+        "the Widevine helper failed (it does not answer)"
     );
     assert!(Client::start(&mut Command::new("/nonexistent/helper")).is_err());
 }

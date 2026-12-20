@@ -9,7 +9,10 @@ use egsob_widevine::module::Module;
 #[test]
 fn a_missing_module_is_an_error() {
     let error = Module::open(Path::new("/nonexistent/libwidevinecdm.so")).unwrap_err();
-    assert_eq!(error.to_string(), "Widevine module: it cannot be loaded");
+    assert_eq!(
+        error.to_string(),
+        "Google's Widevine module failed (it cannot be loaded)"
+    );
 }
 
 #[test]
@@ -17,6 +20,6 @@ fn another_library_is_an_error() {
     let error = Module::open(Path::new("libm.so.6")).unwrap_err();
     assert_eq!(
         error.to_string(),
-        "Widevine module: it does not fit this egsob (step 3)"
+        "Google's Widevine module failed (it does not fit this egsob (step 3))"
     );
 }
