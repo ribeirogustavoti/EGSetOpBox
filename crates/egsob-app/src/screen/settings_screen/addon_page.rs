@@ -5,8 +5,9 @@
 
 use egsob_core::{Action, AddonFacts};
 
-use super::{PASSWORD, SettingsScreen};
+use super::{PASSWORD, SettingsScreen, text_row};
 use crate::screen::entry_screen::EntryScreen;
+use crate::ui::SettingsRow;
 
 /// What a row of an add-on's page is.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -39,6 +40,20 @@ pub fn page_rows(facts: &AddonFacts) -> Vec<(String, PageRow)> {
 pub fn version_value(facts: &AddonFacts) -> String {
     let from = if facts.updated { "updated" } else { "image" };
     format!("{} ({from})", facts.version)
+}
+
+/// The `Enabled` row of an add-on whose state is `state`: a switch for `enabled` and
+/// `disabled`, else the state itself.
+fn enabled_row(label: String, state: String) -> SettingsRow {
+    let on = state == "enabled";
+    if on || state == "disabled" {
+        return SettingsRow {
+            switch: true,
+            on,
+            ..text_row(label, String::new())
+        };
+    }
+    text_row(label, state)
 }
 
 /// What an action on the page asks of the settings screen.
@@ -131,21 +146,15 @@ impl SettingsScreen {
         false
     }
 
-    /// The open page's add-on name and its rows' labels and values.
-    pub(super) fn page_view(&self, page: AddonPage) -> Option<(String, Vec<(String, String)>)> {
+    /// The open page's add-on name and its rows; `Enabled` is a switch, unless the database
+    /// cannot tell.
+    pub(super) fn page_view(&self, page: AddonPage) -> Option<(String, Vec<SettingsRow>)> {
         let facts = self.addons.facts(page.index())?;
         let rows = (page_rows(&facts).into_iter())
-            .map(|(label, row)| {
-                let value = match row {
-                    PageRow::Enabled => match self.enabled_value(page.index()).as_str() {
-                        "enabled" => "on".to_owned(),
-                        "disabled" => "off".to_owned(),
-                        other => other.to_owned(),
-                    },
-                    PageRow::Version => version_value(&facts),
-                    PageRow::Secret(name) => self.secret_value(&name),
-                };
-                (label, value)
+            .map(|(label, row)| match row {
+                PageRow::Enabled => enabled_row(label, self.enabled_value(page.index())),
+                PageRow::Version => text_row(label, version_value(&facts)),
+                PageRow::Secret(name) => text_row(label, self.secret_value(&name)),
             })
             .collect();
         Some((facts.name, rows))

@@ -1,0 +1,31 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// A switch (Chat Master D-384): blue with its knob on the right when on, grey otherwise.
+
+import { Theme } from "theme.slint";
+
+export component Switch inherits Rectangle {
+    in property <bool> on;
+
+    width: 88px;
+    height: 48px;
+    border-radius: 24px;
+    background: root.on ? Theme.accent : #ffffff33;
+
+    animate background {
+        duration: 150ms;
+    }
+
+    Rectangle {
+        x: root.on ? parent.width - self.width - 6px : 6px;
+        y: 6px;
+        width: 36px;
+        height: 36px;
+        border-radius: 18px;
+        background: Theme.text;
+
+        animate x {
+            duration: 150ms;
+            easing: ease-out;
+        }
+    }
+}
