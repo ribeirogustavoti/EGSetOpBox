@@ -7,10 +7,8 @@ use egsob_core::{Channel, OnAir};
 use slint::SharedString;
 
 use crate::screen::guide_grid::clock;
+use crate::screen::tile::{hue, initials};
 use crate::ui::ChannelRow;
-
-/// The colours a tile can have (`InitialsTile` in `ui/tile.slint`).
-const HUES: u32 = 8;
 
 /// The row of `channel` with what is `on_air` at `at` (Unix seconds).
 pub(super) fn channel_row(channel: &Channel, on_air: &OnAir, at: i64) -> ChannelRow {
@@ -43,30 +41,6 @@ fn programmes(on_air: &OnAir) -> String {
     let next = (on_air.next.as_ref()).map(|on| format!("next: {}", on.title));
     let parts: Vec<String> = now.into_iter().chain(next).collect();
     parts.join("  ·  ")
-}
-
-/// The initials of `name`: of its first two words that start with a capital or a digit, or
-/// the first two letters of its only one.
-fn initials(name: &str) -> String {
-    let words: Vec<&str> = (name.split_whitespace())
-        .filter(|word| !word.starts_with(char::is_lowercase))
-        .collect();
-    let letters: String = match words[..] {
-        [] => name.trim().chars().take(2).collect(),
-        [word] => word.chars().take(2).collect(),
-        [first, second, ..] => (first.chars().take(1))
-            .chain(second.chars().take(1))
-            .collect(),
-    };
-    letters.to_uppercase()
-}
-
-/// The colour of `name`'s tile, always the same one for a name.
-fn hue(name: &str) -> i32 {
-    let sum = (name.bytes()).fold(0_u32, |sum, byte| {
-        sum.wrapping_mul(31).wrapping_add(u32::from(byte))
-    });
-    i32::try_from(sum % HUES).unwrap_or_default()
 }
 
 /// `share` (0 to 1) for the window.
