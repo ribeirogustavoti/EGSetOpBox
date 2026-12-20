@@ -4,7 +4,7 @@
 // entry over them, video, or error (Chat Master D-126, D-188, D-250, D-269, D-270).
 
 import { Splash, ErrorScreen } from "splash.slint";
-import { Osd, OsdView, PauseIcon } from "osd.slint";
+import { Osd, OsdView, CentreIcon } from "osd.slint";
 import { TestList } from "list.slint";
 import { SettingsScreen, SettingsRow, SettingsCard } from "settings.slint";
 import { TextEntry, EntryKey } from "entry.slint";
@@ -325,13 +325,14 @@ export component Placeholder inherits Window {
     }
 
     if root.playing-visible && root.osd.visible: Osd {
-        x: 0;
-        y: parent.height - self.height;
         width: parent.width;
+        height: parent.height;
         view: root.osd;
+        clock: root.clock;
     }
 
-    if root.playing-visible && root.pause-icon-visible && !root.osd.visible: PauseIcon {
+    if root.playing-visible && root.pause-icon-visible && !root.osd.visible: CentreIcon {
+        paused: true;
         x: (parent.width - self.width) / 2;
         y: (parent.height - self.height) / 2;
     }
