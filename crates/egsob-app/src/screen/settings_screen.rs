@@ -260,7 +260,7 @@ impl SettingsScreen {
                 .collect(),
         };
         let rows = (labels.into_iter().enumerate())
-            .map(|(row, label)| (label, self.value(window, category, row)))
+            .map(|(row, label)| text_row(label, self.value(window, category, row)))
             .collect();
         show_rows(window, names, focus.category_index(), rows, focus.row());
     }
@@ -290,21 +290,24 @@ impl SettingsScreen {
     }
 }
 
-/// Shows `names` on the left with `category` focused, and `rows` (label and value) on the
-/// right with `row` focused, if any.
+/// A row with a label and a value.
+fn text_row(label: String, value: String) -> SettingsRow {
+    SettingsRow {
+        label: label.into(),
+        value: value.into(),
+        ..SettingsRow::default()
+    }
+}
+
+/// Shows `names` on the left with `category` focused, and `rows` on the right with `row`
+/// focused, if any.
 fn show_rows(
     window: &Placeholder,
     names: Vec<SharedString>,
     category: usize,
-    rows: Vec<(String, String)>,
+    rows: Vec<SettingsRow>,
     row: Option<usize>,
 ) {
-    let rows: Vec<SettingsRow> = (rows.into_iter())
-        .map(|(label, value)| SettingsRow {
-            label: label.into(),
-            value: value.into(),
-        })
-        .collect();
     window.set_settings_categories(ModelRc::new(VecModel::from(names)));
     window.set_settings_category(index(category));
     window.set_settings_rows(ModelRc::new(VecModel::from(rows)));

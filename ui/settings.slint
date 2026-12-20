@@ -6,11 +6,15 @@
 
 import { Theme, FocusRing } from "theme.slint";
 import { Frame } from "shell.slint";
+import { Switch } from "switch.slint";
 
-// One row of a category: its name and its value.
+// One row of a category: its name and its value, or a switch instead of the value.
 export struct SettingsRow {
     label: string,
     value: string,
+    switch: bool,
+    // Whether the switch is on.
+    on: bool,
 }
 
 export component SettingsScreen inherits Rectangle {
@@ -102,6 +106,12 @@ export component SettingsScreen inherits Rectangle {
             text: item.value;
             color: Theme.text-mid;
             font-size: 40px;
+        }
+
+        if item.switch: Switch {
+            x: parent.width - self.width - 40px;
+            y: (parent.height - self.height) / 2;
+            on: item.on;
         }
 
         FocusRing {
