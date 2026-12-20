@@ -6,7 +6,7 @@ It plays live channels delivered as add-ons, browses movie and series catalogs, 
 
 ## Status
 
-Milestone M6 (VOD catalog) is complete: release `v0.7.0` starts on Home with rows of TMDB's popular movies and series and of Stremio add-ons' catalogs, shows a title's details with its seasons and episodes, searches with the on-screen keyboard, plays a title's HTTP or YouTube streams from the Stremio add-ons, and offers to resume it where it was left from Continue watching. Now: M10 (RTBF Auvio live), where La Une, Tipik and La Trois play with the viewer's Auvio account and the image's add-ons update themselves daily without a new image. Next to it: M11 (UI/UX revamp), a new look with a sidebar on every section, Inter and the focus as a blue ring. Then M7 (Torrent streaming).
+Milestone M11 (UI/UX revamp) is complete: release `v0.8.0` gives every screen a new look, with a sidebar on every section, Inter, the focus as a blue ring, the programmes on Live TV and over the video, a guide that opens from every section, and Add-ons as a section of its own. Before it, M6 (VOD catalog, `v0.7.0`) brought Home with TMDB's and the Stremio add-ons' rows, search, and streams that resume where they were left. Now: the end of M10 (RTBF Auvio live), where La Une, Tipik and La Trois play with the viewer's Auvio account and the image's add-ons update themselves daily without a new image. Then M7 (Torrent streaming).
 
 ## Project documents
 
@@ -26,7 +26,7 @@ sudo dnf install rustup gcc gcc-c++ clang pkgconf-pkg-config \
 rustup-init -y
 cargo build --workspace
 cargo test --workspace
-cargo run -p egsob-app    # prints "egsob 0.7.0 (<git hash>, <build time> UTC)"
+cargo run -p egsob-app    # prints "egsob 0.8.0 (<git hash>, <build time> UTC)"
 ```
 
 ## Images and releases
