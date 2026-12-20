@@ -1,0 +1,110 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// A row of the Add-ons page (Chat Master D-384, D-401): an add-on with its tile, its name and
+// type, its description, and its version and channels.
+
+import { Theme, FocusRing } from "theme.slint";
+import { InitialsTile } from "tile.slint";
+
+// What a row shows.
+export struct AddonItem {
+    // true: `Add Stremio add-on`; only `name` and `state` show.
+    add: bool,
+    // true: a Stremio add-on, with the trash.
+    stremio: bool,
+    name: string,
+    initials: string,
+    // The tile's colour (`InitialsTile.hue`).
+    hue: int,
+    description: string,
+    // e.g. `1.1.0 · 3 channels`.
+    facts: string,
+    // Shown instead of the switch, or in the field of `Add Stremio add-on`.
+    state: string,
+    on: bool,
+}
+
+export component AddonCard inherits Rectangle {
+    in property <AddonItem> addon;
+    in property <bool> focused;
+    // The focus is on the row's trash.
+    in property <bool> on-trash;
+    // true: the sidebar has the focus.
+    in property <bool> away;
+
+    // The room on the right for the switch and the trash, or for the field.
+    property <length> side: root.addon.add ? 640px : 240px;
+
+    height: 120px;
+    border-radius: Theme.radius;
+    background: root.focused && root.away ? Theme.selected : (root.focused || root.addon.add ? Theme.panel : transparent);
+
+    if !root.addon.add: InitialsTile {
+        x: 24px;
+        y: (parent.height - self.height) / 2;
+        initials: root.addon.initials;
+        hue: root.addon.hue;
+    }
+
+    HorizontalLayout {
+        x: 124px;
+        y: root.addon.description == "" ? (parent.height - self.height) / 2 : 10px;
+        width: parent.width - 124px - root.side;
+        height: 52px;
+        spacing: 20px;
+
+        Text {
+            min-width: 0px;
+            max-width: self.preferred-width;
+            horizontal-stretch: 1;
+            vertical-alignment: center;
+            overflow: elide;
+            text: root.addon.name;
+            color: Theme.text;
+            font-size: 40px;
+            font-weight: 500;
+        }
+
+        if !root.addon.add: VerticalLayout {
+            horizontal-stretch: 0;
+            alignment: center;
+
+            Rectangle {
+                width: tag.preferred-width + 32px;
+                height: 36px;
+                border-radius: Theme.radius-small;
+                background: Theme.panel-ring;
+
+                tag := Text {
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                    text: root.addon.stremio ? "Stremio add-on" : "Box add-on";
+                    color: Theme.text-mid;
+                    font-size: 24px;
+                }
+            }
+        }
+
+        Text {
+            horizontal-stretch: 1;
+            horizontal-alignment: right;
+            vertical-alignment: center;
+            text: root.addon.facts;
+            color: Theme.text-mid;
+            font-size: 32px;
+        }
+    }
+
+    Text {
+        x: 124px;
+        y: 66px;
+        width: parent.width - 124px - root.side;
+        overflow: elide;
+        text: root.addon.description;
+        color: root.focused ? Theme.text-high : Theme.text-mid;
+        font-size: 32px;
+    }
+
+    FocusRing {
+        shown: root.focused && !root.on-trash && !root.away;
+    }
+}
