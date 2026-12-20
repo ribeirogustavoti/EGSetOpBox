@@ -7,10 +7,11 @@ use egsob_core::{Action, Channel, LoadedAddons, Store, channel_list, log};
 use slint::{ModelRc, SharedString, VecModel};
 
 use super::entry_screen::{EntryOutcome, EntryScreen};
-use super::settings::{Category, Outcome, ROWS, SettingsFocus};
+use super::settings::{Category, Outcome, SettingsFocus};
 use crate::logging::Logging;
-use crate::ui::{Placeholder, SettingsRow};
+use crate::ui::{AddonsView, Placeholder, SettingsRow};
 use addon_page::AddonPage;
+use addon_rows::AddonRow;
 use stremio::{STREMIO_URL, StremioRows};
 
 mod addon_page;
@@ -223,6 +224,17 @@ impl SettingsScreen {
         }
     }
 
+    /// The mouse is over the Add-ons row at place `place` on screen, on its trash or not
+    /// (D-251); only a Stremio add-on has one.
+    pub fn hover_addon(&mut self, place: i32, on_trash: bool) {
+        self.hover_row(place);
+        let row = self.focus.as_ref().and_then(SettingsFocus::row);
+        let stremio = row.is_some_and(|row| matches!(self.addon_at(row), AddonRow::Stremio(_)));
+        if let Some(focus) = &mut self.focus {
+            focus.set_on_trash(on_trash && stremio);
+        }
+    }
+
     /// Shows the screen on `window` when it is open and `listing` (the list would show),
     /// with its text-entry screen; when closed it leaves the text-entry screen to Home
     /// (D-342).
@@ -239,7 +251,12 @@ impl SettingsScreen {
         if let Some(page) = self.page
             && let Some((name, rows)) = self.page_view(page)
         {
+            window.set_addons(AddonsView::default());
             show_rows(window, vec![name.into()], 0, rows, Some(page.row()));
+            return;
+        }
+        window.set_addons(self.addons_view(focus));
+        if focus.is_addons() {
             return;
         }
         let names: Vec<SharedString> = focus
@@ -248,29 +265,16 @@ impl SettingsScreen {
             .map(|category| category.name().into())
             .collect();
         let category = focus.category();
-        let labels: Vec<String> = match category {
-            Category::Addons => (0..self.addon_rows())
-                .map(|row| self.addon_label(row))
-                .collect(),
-            category => category
-                .labels()
-                .iter()
-                .map(|&label| label.to_owned())
-                .collect(),
-        };
-        let top = focus.top();
-        let rows = (labels.into_iter().enumerate().skip(top).take(ROWS))
-            .map(|(row, label)| text_row(label, self.value(window, category, row)))
+        let rows = (category.labels().iter().enumerate())
+            .map(|(row, &label)| text_row(label.to_owned(), self.value(window, category, row)))
             .collect();
-        let row = focus.row().map(|row| row - top);
-        show_rows(window, names, focus.category_index(), rows, row);
+        show_rows(window, names, focus.category_index(), rows, focus.row());
     }
 
     /// The value of row `row` of `category` (D-274).
     fn value(&self, window: &Placeholder, category: Category, row: usize) -> String {
         match (category, row) {
             (Category::Logging, _) => self.logging.level().name().to_owned(),
-            (Category::Addons, row) => self.addon_value(row),
             (Category::About, 0) => {
                 format!("{} ({})", env!("CARGO_PKG_VERSION"), env!("EGSOB_GIT_HASH"))
             }

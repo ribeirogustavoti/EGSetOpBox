@@ -3,9 +3,14 @@
 //! loaded add-ons, then the Stremio add-ons; each loaded add-on's state, and turning it on or
 //! off.
 
-use egsob_core::log;
+use egsob_core::{AddonSummary, log};
+use slint::{ModelRc, VecModel};
 
-use super::SettingsScreen;
+use super::{SettingsScreen, index};
+use crate::screen::frame::count;
+use crate::screen::settings::{ROWS, SettingsFocus};
+use crate::screen::tile::{hue, initials};
+use crate::ui::{AddonItem, AddonsView};
 
 /// The first row.
 const ADD_TITLE: &str = "Add Stremio add-on";
@@ -38,14 +43,63 @@ impl SettingsScreen {
         AddonRow::at(row, self.addons.names().count())
     }
 
-    /// The label of row `row` of the section.
-    pub(super) fn addon_label(&self, row: usize) -> String {
-        match self.addon_at(row) {
-            AddonRow::Loaded(index) => (self.addons.names().nth(index))
-                .map_or_else(String::new, |(_, name)| name.to_owned()),
-            AddonRow::Add => ADD_TITLE.to_owned(),
-            AddonRow::Stremio(index) => self.stremio.name(index).to_owned(),
+    /// The Add-ons page with `focus`: the rows on screen; nothing for the settings.
+    pub(super) fn addons_view(&self, focus: &SettingsFocus) -> AddonsView {
+        if !focus.is_addons() {
+            return AddonsView::default();
         }
+        let top = focus.top();
+        let rows: Vec<AddonItem> = ((top..self.addon_rows()).take(ROWS))
+            .map(|row| self.addon_item(row))
+            .collect();
+        AddonsView {
+            visible: true,
+            rows: ModelRc::new(VecModel::from(rows)),
+            focus: index(focus.row().unwrap_or_default() - top),
+            on_trash: focus.on_trash(),
+        }
+    }
+
+    /// What row `row` shows (D-401): `adding…` in the first row's field while an add-on is
+    /// being added, and an add-on's switch, or why the database cannot tell its state.
+    fn addon_item(&self, row: usize) -> AddonItem {
+        match self.addon_at(row) {
+            AddonRow::Add => AddonItem {
+                add: true,
+                name: ADD_TITLE.into(),
+                state: if self.stremio.is_adding() {
+                    "adding…"
+                } else {
+                    ""
+                }
+                .into(),
+                ..AddonItem::default()
+            },
+            AddonRow::Loaded(index) => self.loaded_item(index),
+            AddonRow::Stremio(index) => AddonItem {
+                stremio: true,
+                on: self.stremio.is_on(index),
+                ..named_item(self.stremio.name(index))
+            },
+        }
+    }
+
+    /// The row of loaded add-on `index`, with its description, version and channels.
+    fn loaded_item(&self, index: usize) -> AddonItem {
+        let name = (self.addons.names().nth(index)).map_or("", |(_, name)| name);
+        let state = self.enabled_value(index);
+        let on = state == "enabled";
+        let known = on || state == "disabled";
+        let mut item = AddonItem {
+            on,
+            state: if known { "" } else { state.as_str() }.into(),
+            ..named_item(name)
+        };
+        if let Some(summary) = self.addons.summary(index) {
+            item.facts = facts(&summary).into();
+            item.description = summary.description.into();
+        }
+        item
     }
 
     /// How many add-ons are on: the box's enabled add-ons and the Stremio add-ons turned
@@ -75,25 +129,6 @@ impl SettingsScreen {
         }
     }
 
-    /// The value of row `row` of the section (D-289, D-332): `adding…` on the first row while
-    /// an add-on is being added, an add-on's state, or `Remove` while the focus is on a
-    /// Stremio add-on's trash (D-402).
-    pub(super) fn addon_value(&self, row: usize) -> String {
-        match self.addon_at(row) {
-            AddonRow::Loaded(index) => self.enabled_value(index),
-            AddonRow::Add if self.stremio.is_adding() => "adding…".to_owned(),
-            AddonRow::Add => String::new(),
-            AddonRow::Stremio(_) if self.is_trash(row) => "Remove".to_owned(),
-            AddonRow::Stremio(index) if self.stremio.is_on(index) => "On".to_owned(),
-            AddonRow::Stremio(_) => "Off".to_owned(),
-        }
-    }
-
-    /// Whether the focus is on the trash of row `row`.
-    fn is_trash(&self, row: usize) -> bool {
-        (self.focus.as_ref()).is_some_and(|focus| focus.on_trash() && focus.row() == Some(row))
-    }
-
     /// Loaded add-on `index`'s state: `enabled` or `disabled`; `unavailable` without a
     /// database, where every add-on is enabled.
     pub(super) fn enabled_value(&self, index: usize) -> String {
@@ -109,6 +144,22 @@ impl SettingsScreen {
             }
         }
     }
+}
+
+/// The row of the add-on `name`, with its tile.
+fn named_item(name: &str) -> AddonItem {
+    AddonItem {
+        name: name.into(),
+        initials: initials(name).into(),
+        hue: hue(name),
+        ..AddonItem::default()
+    }
+}
+
+/// An add-on's version and how many channels it gives: `1.1.0 · 3 channels`.
+fn facts(summary: &AddonSummary) -> String {
+    let channels = count(summary.channels, "channel", "");
+    format!("{} · {channels}", summary.version)
 }
 
 #[cfg(test)]

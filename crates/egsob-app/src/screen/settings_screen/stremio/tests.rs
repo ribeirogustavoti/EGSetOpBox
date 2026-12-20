@@ -9,10 +9,12 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use egsob_core::{Action, LoadedAddons, Store};
+use slint::Model;
 
 use super::StremioRows;
 use crate::logging::Logging;
 use crate::screen::settings_screen::SettingsScreen;
+use crate::ui::AddonsView;
 
 const MANIFEST: &str = r#"{"id":"x","name":"Example","resources":["stream"],"types":["movie"]}"#;
 
@@ -67,10 +69,18 @@ fn open_section(name: &str, count: usize) -> (SettingsScreen, PathBuf) {
     (screen, dir)
 }
 
-/// The label and the value of each row.
+/// What the page shows.
+fn view(screen: &SettingsScreen) -> AddonsView {
+    screen.addons_view(screen.focus.as_ref().unwrap())
+}
+
+/// The name of each row, and `On` or `Off` for an add-on's switch.
 fn shown(screen: &SettingsScreen) -> Vec<(String, String)> {
-    (0..screen.addon_rows())
-        .map(|row| (screen.addon_label(row), screen.addon_value(row)))
+    (view(screen).rows.iter())
+        .map(|item| {
+            let switch = if item.on { "On" } else { "Off" };
+            row(&item.name, if item.add { "" } else { switch })
+        })
         .collect()
 }
 
@@ -155,7 +165,7 @@ fn ok_on_a_stremio_row_turns_it_off_and_on() {
 fn right_then_ok_removes_a_stremio_addon() {
     let (mut screen, dir) = open_section("trash", 1);
     screen.act(Action::Right);
-    assert_eq!(screen.addon_value(1), "Remove");
+    assert_eq!((view(&screen).focus, view(&screen).on_trash), (1, true));
     screen.act(Action::Ok);
     assert_eq!(shown(&screen), [row("Add Stremio add-on", "")]);
     let focus = screen.focus.as_ref().unwrap();
@@ -181,7 +191,7 @@ fn after_a_move_ok_does_not_remove() {
     ];
     for (index, leave) in moves.into_iter().enumerate() {
         screen.act(Action::Right);
-        assert_eq!(screen.addon_value(1), "Remove");
+        assert!(view(&screen).on_trash);
         leave(&mut screen);
         screen.act(Action::Ok);
         let value = if index % 2 == 0 { "Off" } else { "On" };

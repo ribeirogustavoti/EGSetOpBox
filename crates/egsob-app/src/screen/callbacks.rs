@@ -11,7 +11,7 @@ use egsob_core::{Action, Playback, Remote};
 use slint::ComponentHandle;
 
 use super::{State, home_screen, keys, licence, list_screen, on_key, on_remote, refresh, sections};
-use crate::ui::{LicenceButtons, Placeholder};
+use crate::ui::{AddonsMouse, LicenceButtons, Placeholder};
 
 /// Connects the window's callbacks to `state`, `playback` and the TV `remote`.
 pub(super) fn connect(
@@ -80,7 +80,8 @@ pub(super) fn connect(
     });
 }
 
-/// The mouse over a category or a row of the settings screen focuses it (D-251, D-269).
+/// The mouse over a category or a row of the settings screen, or over a row of the Add-ons
+/// page or its trash, focuses it (D-251, D-269, D-402).
 fn on_settings_hover(window: &Placeholder, state: &Rc<RefCell<State>>) {
     let category_state = Rc::clone(state);
     let category_window = window.as_weak();
@@ -97,6 +98,14 @@ fn on_settings_hover(window: &Placeholder, state: &Rc<RefCell<State>>) {
         state.sidebar.clear();
         state.settings.hover_row(row);
         refresh(&row_window, state);
+    });
+    let addon_state = Rc::clone(state);
+    let addon_window = window.as_weak();
+    (window.global::<AddonsMouse>()).on_hovered(move |row, on_trash| {
+        let state = &mut addon_state.borrow_mut();
+        state.sidebar.clear();
+        state.settings.hover_addon(row, on_trash);
+        refresh(&addon_window, state);
     });
 }
 
