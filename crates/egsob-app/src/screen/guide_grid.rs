@@ -139,7 +139,7 @@ fn programmes(store: Option<&Store>, channel: &Channel, from: i64) -> Vec<Progra
         .unwrap_or_default()
 }
 
-/// Shows the grid when it is open over the list (`on_list`); closes it elsewhere.
+/// Shows the grid when it is open over a section (`on_list`); closes it elsewhere.
 pub(super) fn show(window: &Placeholder, state: &mut State, on_list: bool) {
     if !on_list {
         state.guide_grid = None;

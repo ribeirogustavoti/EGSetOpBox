@@ -11,7 +11,7 @@ use slint::{ModelRc, VecModel};
 
 use super::groups::Groups;
 use super::list::ListFocus;
-use super::{State, guide_grid, sections};
+use super::{State, sections};
 use crate::autoplay::Screen;
 use crate::ui::{ChannelRow, Placeholder};
 
@@ -153,7 +153,6 @@ pub(super) fn zap(state: &mut State, by: isize) {
 /// each time the list appears.
 pub(super) fn show_list(window: &Placeholder, state: &mut State, screen: &Screen) {
     let on_list = *screen == Screen::List && !state.settings.is_open() && !state.home.is_open();
-    guide_grid::show(window, state, on_list);
     window.set_list_visible(on_list);
     if !on_list {
         state.shown_top = None;
