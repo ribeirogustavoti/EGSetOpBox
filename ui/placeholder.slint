@@ -4,7 +4,7 @@
 // entry over them, video, or error (Chat Master D-126, D-188, D-250, D-269, D-270).
 
 import { Splash, ErrorScreen } from "splash.slint";
-import { Osd, PauseIcon } from "osd.slint";
+import { Osd, OsdView, PauseIcon } from "osd.slint";
 import { TestList } from "list.slint";
 import { SettingsScreen, SettingsRow, SettingsCard } from "settings.slint";
 import { TextEntry, EntryKey } from "entry.slint";
@@ -21,7 +21,7 @@ import { ChannelRow } from "channel.slint";
 import { AddonsPage, AddonsView, AddonsMouse } from "addons.slint";
 import { AddonItem } from "addon.slint";
 
-export { SettingsRow, SettingsCard, EntryKey, GuideBlock, HomeView, HomeRow, HomePoster, DetailsView, BannerView, LicenceView, LicenceButtons, KeyAction, FrameView, ChannelRow, AddonItem, AddonsView, AddonsMouse }
+export { SettingsRow, SettingsCard, EntryKey, GuideBlock, HomeView, HomeRow, HomePoster, DetailsView, BannerView, LicenceView, LicenceButtons, KeyAction, FrameView, ChannelRow, AddonItem, AddonsView, AddonsMouse, OsdView }
 
 export component Placeholder inherits Window {
     in property <string> build-line;
@@ -36,12 +36,7 @@ export component Placeholder inherits Window {
     in property <string> error-title;
     in property <string> error-reason;
     // The OSD over the video (D-165, D-192): shown only together with `video-visible`.
-    in property <bool> osd-visible: false;
-    in property <string> osd-title;
-    in property <bool> osd-live;
-    in property <bool> osd-paused;
-    in property <float> osd-progress;
-    in property <string> osd-time;
+    in property <OsdView> osd;
     // The large pause icon: shown only together with `video-visible`.
     in property <bool> pause-icon-visible: false;
     // The channel number being typed, or `No channel <n>` (D-307); shown when not empty.
@@ -329,18 +324,14 @@ export component Placeholder inherits Window {
         reason: root.error-reason;
     }
 
-    if root.playing-visible && root.osd-visible: Osd {
+    if root.playing-visible && root.osd.visible: Osd {
         x: 0;
         y: parent.height - self.height;
         width: parent.width;
-        title: root.osd-title;
-        live: root.osd-live;
-        paused: root.osd-paused;
-        progress: root.osd-progress;
-        time-text: root.osd-time;
+        view: root.osd;
     }
 
-    if root.playing-visible && root.pause-icon-visible && !root.osd-visible: PauseIcon {
+    if root.playing-visible && root.pause-icon-visible && !root.osd.visible: PauseIcon {
         x: (parent.width - self.width) / 2;
         y: (parent.height - self.height) / 2;
     }
