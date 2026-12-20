@@ -8,8 +8,9 @@ use slint::{ModelRc, SharedString, VecModel};
 
 use super::entry_screen::{EntryOutcome, EntryScreen};
 use super::settings::{Category, Outcome, SettingsFocus};
+use super::tile::{hue, initials};
 use crate::logging::Logging;
-use crate::ui::{AddonsView, Placeholder, SettingsRow};
+use crate::ui::{AddonsView, Placeholder, SettingsCard, SettingsRow};
 use addon_page::AddonPage;
 use addon_rows::AddonRow;
 use stremio::{STREMIO_URL, StremioRows};
@@ -252,6 +253,11 @@ impl SettingsScreen {
             && let Some((name, rows)) = self.page_view(page)
         {
             window.set_addons(AddonsView::default());
+            window.set_settings_card(SettingsCard {
+                initials: initials(&name).into(),
+                hue: hue(&name),
+                title: name.as_str().into(),
+            });
             show_rows(window, vec![name.into()], 0, rows, Some(page.row()));
             return;
         }
@@ -268,6 +274,10 @@ impl SettingsScreen {
         let rows = (category.labels().iter().enumerate())
             .map(|(row, &label)| text_row(label.to_owned(), self.value(window, category, row)))
             .collect();
+        window.set_settings_card(SettingsCard {
+            title: category.name().into(),
+            ..SettingsCard::default()
+        });
         show_rows(window, names, focus.category_index(), rows, focus.row());
     }
 

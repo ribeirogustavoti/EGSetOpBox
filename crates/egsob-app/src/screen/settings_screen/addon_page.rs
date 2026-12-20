@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! An add-on's page in Settings (Chat Master D-372): Settings → Add-ons → the add-on, with
 //! whether it is enabled, the version in use and, for an add-on with an account, its user
-//! name and password. On the screen its name takes the place of the categories.
+//! name and password. On the screen it is one card, with its tile and its name (D-400).
 
 use egsob_core::{Action, AddonFacts};
 
