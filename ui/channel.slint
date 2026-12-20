@@ -1,0 +1,122 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// A channel's row on Live TV (Chat Master D-383): its number, its tile, its name with a
+// favourite's star and the LIVE badge, and the programme now on and the next one under it.
+
+import { Theme, FocusRing } from "theme.slint";
+import { InitialsTile } from "tile.slint";
+
+// What a row shows. Without a number it is a message: only `name` shows.
+export struct ChannelRow {
+    number: string,
+    name: string,
+    initials: string,
+    // The tile's colour (`InitialsTile.hue`).
+    hue: int,
+    favourite: bool,
+    // e.g. `JT 13h  ·  next: Questions à la Une`; empty without a guide.
+    programmes: string,
+    // e.g. `until 13:45`; empty when no programme is on.
+    until: string,
+    // How much of the programme now on has gone by, from 0 to 1.
+    progress: float,
+}
+
+export component ChannelCard inherits Rectangle {
+    in property <ChannelRow> channel;
+    in property <bool> focused;
+    // true: the sidebar has the focus.
+    in property <bool> away;
+
+    property <bool> message: root.channel.number == "";
+    property <length> text-x: root.message ? 40px : 212px;
+
+    height: 120px;
+    border-radius: Theme.radius;
+    background: root.focused ? (root.away ? Theme.selected : Theme.panel) : transparent;
+
+    Text {
+        x: 16px;
+        width: 80px;
+        height: parent.height;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        text: root.channel.number;
+        color: Theme.text-low;
+        font-size: 36px;
+    }
+
+    if !root.message: InitialsTile {
+        x: 112px;
+        y: (parent.height - self.height) / 2;
+        initials: root.channel.initials;
+        hue: root.channel.hue;
+    }
+
+    HorizontalLayout {
+        x: root.text-x;
+        y: root.channel.programmes == "" ? (parent.height - self.height) / 2 : 10px;
+        width: parent.width - root.text-x - (root.message ? 40px : 420px);
+        height: 52px;
+        spacing: 20px;
+
+        Text {
+            min-width: 0px;
+            max-width: self.preferred-width;
+            horizontal-stretch: 1;
+            vertical-alignment: center;
+            overflow: elide;
+            text: root.channel.name;
+            color: Theme.text;
+            font-size: 40px;
+            font-weight: 500;
+        }
+
+        if root.channel.favourite: Text {
+            horizontal-stretch: 0;
+            vertical-alignment: center;
+            text: "★";
+            color: Theme.text;
+            font-size: 36px;
+        }
+
+        if !root.message: VerticalLayout {
+            horizontal-stretch: 0;
+            alignment: center;
+
+            Rectangle {
+                width: 84px;
+                height: 36px;
+                border-radius: Theme.radius-small;
+                background: Theme.live;
+
+                Text {
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                    text: "LIVE";
+                    color: Theme.text;
+                    font-size: 24px;
+                    font-weight: 700;
+                    letter-spacing: 1px;
+                }
+            }
+        }
+
+        Rectangle {
+            horizontal-stretch: 1;
+        }
+    }
+
+    Text {
+        x: root.text-x;
+        y: 66px;
+        width: parent.width - root.text-x - 420px;
+        overflow: elide;
+        text: root.channel.programmes;
+        color: root.focused ? Theme.text-high : Theme.text-mid;
+        font-size: 32px;
+    }
+
+    FocusRing {
+        shown: root.focused && !root.away;
+    }
+}
