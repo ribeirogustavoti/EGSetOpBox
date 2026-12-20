@@ -258,3 +258,25 @@ fn the_channel_is_the_current_item_but_not_one_played_on_its_own() {
     autoplay.back();
     assert_eq!(autoplay.channel(), Some(1));
 }
+
+#[test]
+fn only_an_item_that_loads_is_named_as_loading() {
+    let start = Instant::now();
+    let mut autoplay = AutoPlay::new(items(), start);
+    assert_eq!(autoplay.loading(), None, "at the start");
+    assert_eq!(autoplay.screen(start + SPLASH_TIME), Screen::List);
+    assert_eq!(autoplay.loading(), None, "on the list");
+    autoplay.play(0);
+    assert_eq!(autoplay.loading(), Some("Title a"));
+    autoplay.report(Report::Started, start);
+    assert_eq!(autoplay.loading(), None, "on the video");
+    autoplay.next();
+    assert_eq!(autoplay.loading(), Some("Title b"));
+    autoplay.report(Report::Failed("gone".to_owned()), start);
+    assert_eq!(autoplay.loading(), None, "on the error");
+    autoplay.play_once(TestItem {
+        title: "Stream".to_owned(),
+        source: url("https://v/9.mp4"),
+    });
+    assert_eq!(autoplay.loading(), Some("Stream"));
+}
