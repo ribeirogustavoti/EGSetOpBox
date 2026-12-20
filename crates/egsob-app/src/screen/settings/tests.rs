@@ -83,25 +83,29 @@ fn the_settings_have_fixed_rows_and_no_addons_category() {
 }
 
 #[test]
-fn the_addons_section_starts_on_its_first_row_and_back_leaves_it() {
-    let mut focus = SettingsFocus::addons(2);
+fn the_addons_section_starts_on_its_first_addon_and_back_leaves_it() {
+    let mut focus = SettingsFocus::addons(3);
     assert!(focus.is_addons());
     assert_eq!(focus.categories(), [Category::Addons]);
     assert_eq!(
         (focus.category(), focus.rows(), focus.row()),
-        (Category::Addons, 2, Some(0))
+        (Category::Addons, 3, Some(1))
     );
-    focus.act(Action::Down);
-    focus.act(Action::Down);
+    focus.act(Action::Up);
+    assert_eq!(focus.row(), Some(0));
+    for _ in 0..3 {
+        focus.act(Action::Down);
+    }
     assert_eq!(
         focus.act(Action::Ok),
         Outcome::Row {
             category: Category::Addons,
-            row: 1,
+            row: 2,
             action: Action::Ok
         }
     );
     assert_eq!(focus.act(Action::Back), Outcome::Close);
+    assert_eq!(SettingsFocus::addons(1).row(), Some(0));
     let mut empty = SettingsFocus::addons(0);
     assert_eq!(empty.act(Action::Ok), Outcome::Stay);
     assert_eq!(empty.row(), None);
