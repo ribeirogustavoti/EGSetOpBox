@@ -5,6 +5,7 @@
 
 import { Theme, FocusRing } from "theme.slint";
 import { InitialsTile } from "tile.slint";
+import { LiveBadge } from "live.slint";
 
 // What a row shows. Without a number it is a message: only `name` shows.
 export struct ChannelRow {
@@ -84,22 +85,7 @@ export component ChannelCard inherits Rectangle {
             horizontal-stretch: 0;
             alignment: center;
 
-            Rectangle {
-                width: 84px;
-                height: 36px;
-                border-radius: Theme.radius-small;
-                background: Theme.live;
-
-                Text {
-                    horizontal-alignment: center;
-                    vertical-alignment: center;
-                    text: "LIVE";
-                    color: Theme.text;
-                    font-size: 24px;
-                    font-weight: 700;
-                    letter-spacing: 1px;
-                }
-            }
+            LiveBadge { }
         }
 
         Rectangle {
