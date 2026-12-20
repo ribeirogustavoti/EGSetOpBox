@@ -14,9 +14,11 @@ use crate::mp4::{Protection, clear_init};
 use crate::track::decrypt;
 
 mod manifest;
+mod pace;
 
 use manifest::error;
 pub use manifest::{Representation, Segment, choose, is_live, representations};
+use pace::Pace;
 
 /// How many segments before the newest one the stream starts.
 const BEHIND: usize = 5;
@@ -118,6 +120,7 @@ impl Live {
         out.write_all(&track.init)?;
         let mut next = track.first;
         let mut news = Instant::now();
+        let mut pace = Pace::default();
         loop {
             let (stream, fresh) = self.segments_from(fetcher, &track.id, next);
             if fresh.is_empty() {
@@ -131,8 +134,9 @@ impl Live {
                 if time > next {
                     tracing::warn!("Widevine live: {} us missing", stream.micros(time - next));
                 }
-                let mut segment = fetcher.whole(&stream.url(&stream.media, time))?;
-                decrypt(module, &track.protection, video, &mut segment)?;
+                let url = stream.url(&stream.media, time);
+                let lasts = stream.lasting(length);
+                let segment = track.segment(fetcher, module, video, &url, lasts, &mut pace)?;
                 out.write_all(&segment)?;
                 next = time + length;
             }
@@ -183,5 +187,26 @@ impl LiveTrack {
             protection,
             first,
         })
+    }
+
+    /// The segment at `url`, clear; `pace` tells when it took longer than it `lasts`.
+    fn segment(
+        &self,
+        fetcher: &Fetcher,
+        module: &Module,
+        video: bool,
+        url: &str,
+        lasts: Duration,
+        pace: &mut Pace,
+    ) -> Result<Vec<u8>, WidevineError> {
+        let asked = Instant::now();
+        let mut segment = fetcher.whole(url)?;
+        let came = Instant::now();
+        decrypt(module, &self.protection, video, &mut segment)?;
+        let ready = Instant::now();
+        if let Some(slow) = pace.warning(ready, lasts, came - asked, ready - came) {
+            tracing::warn!("Widevine live: {slow} (video: {video})");
+        }
+        Ok(segment)
     }
 }
