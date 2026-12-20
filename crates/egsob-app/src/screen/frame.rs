@@ -75,7 +75,7 @@ fn view(shown: &Shown) -> FrameView {
 }
 
 /// `n` and `noun`, plural but for one, then `after`: `1 add-on on`, `6 channels`.
-fn count(n: usize, noun: &str, after: &str) -> String {
+pub(super) fn count(n: usize, noun: &str, after: &str) -> String {
     let plural = if n == 1 { "" } else { "s" };
     format!("{n} {noun}{plural}{after}")
 }
