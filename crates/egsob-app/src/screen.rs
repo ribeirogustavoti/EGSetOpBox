@@ -204,7 +204,8 @@ fn on_key(state: &mut State, playback: Playback, action: Option<Action>) {
     }
 }
 
-/// One tick: passes the player's events on, stops a failed item and writes why it failed
+/// One tick: passes the player's events on (a protected channel that stopped is opened again,
+/// D-409), stops a failed item and writes why it failed
 /// (D-399), starts the next item when due (after an error), loads a resolved live stream,
 /// shows the screen and the OSD, and writes the frame statistics.
 fn step(state: &mut State, playback: Playback, window: &Placeholder) {
@@ -218,6 +219,7 @@ fn step(state: &mut State, playback: Playback, window: &Placeholder) {
         state.autoplay.report(report, now);
     }
     let autoplay = &mut state.autoplay;
+    failure::log_reopening(autoplay);
     if autoplay.take_stop() {
         failure::log_failure(&autoplay.screen(now));
         state.loader = Loader::default();

@@ -4,7 +4,7 @@
 
 use egsob_core::log;
 
-use crate::autoplay::Screen;
+use crate::autoplay::{AutoPlay, Screen};
 
 /// What an address in a reason is written as.
 const ADDRESS: &str = "<address>";
@@ -13,6 +13,13 @@ const ADDRESS: &str = "<address>";
 pub(super) fn log_failure(screen: &Screen) {
     if let Screen::Error { title, reason } = screen {
         log::warn(&failure_line(title, reason));
+    }
+}
+
+/// Writes that the channel stopped by itself and is opened again (Chat Master D-409).
+pub(super) fn log_reopening(autoplay: &mut AutoPlay) {
+    if autoplay.take_reopening() {
+        log::warn(&format!("stopped, opening again: {}", autoplay.title()));
     }
 }
 
