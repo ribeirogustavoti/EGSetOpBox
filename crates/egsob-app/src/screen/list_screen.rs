@@ -182,6 +182,14 @@ pub(super) fn show_list(window: &Placeholder, state: &mut State, screen: &Screen
     window.set_list_focus(i32::try_from(focus).unwrap_or_default());
 }
 
+/// The row of the channel playing, with its programmes at `at` (Unix seconds); `None` for an
+/// item played on its own.
+pub(super) fn playing_row(state: &State, at: i64) -> Option<ChannelRow> {
+    let channel = state.channels.get(state.autoplay.channel()?)?;
+    let on_air = on_air(state.settings.store(), channel, at);
+    Some(channel_row(channel, &on_air, at))
+}
+
 /// The time now in Unix seconds.
 pub(super) fn unix_now() -> i64 {
     let since = SystemTime::now()

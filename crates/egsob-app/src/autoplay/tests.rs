@@ -243,3 +243,18 @@ fn an_item_played_once_returns_to_the_list_after_its_end_or_error() {
     assert_eq!(autoplay.screen(start + ERROR_TIME), Screen::List);
     assert_eq!(autoplay.take_load(), None);
 }
+
+#[test]
+fn the_channel_is_the_current_item_but_not_one_played_on_its_own() {
+    let mut autoplay = playing(Instant::now());
+    assert_eq!(autoplay.channel(), Some(0));
+    autoplay.next();
+    assert_eq!(autoplay.channel(), Some(1));
+    autoplay.play_once(TestItem {
+        title: "Stream".to_owned(),
+        source: url("https://v/9.mp4"),
+    });
+    assert_eq!(autoplay.channel(), None);
+    autoplay.back();
+    assert_eq!(autoplay.channel(), Some(1));
+}
