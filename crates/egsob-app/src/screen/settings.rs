@@ -34,6 +34,9 @@ pub const CATEGORIES: [Category; 4] = [
     Category::About,
 ];
 
+/// The rows on screen; only the Add-ons section has more (D-401).
+pub const ROWS: usize = 6;
+
 /// The Add-ons section's category.
 pub const ADDONS: [Category; 1] = [Category::Addons];
 
@@ -115,6 +118,8 @@ pub struct SettingsFocus {
     list: &'static [Category],
     category: usize,
     row: Option<usize>,
+    /// The first row on screen.
+    top: usize,
     /// The focus is on the trash of the focused row (D-402).
     on_trash: bool,
     /// How many rows [`Category::Addons`] has.
@@ -134,6 +139,7 @@ impl SettingsFocus {
             list: &CATEGORIES,
             category: 0,
             row: None,
+            top: 0,
             on_trash: false,
             addons,
         }
@@ -205,8 +211,17 @@ impl SettingsFocus {
         self.on_trash = on_trash && self.row.is_some();
     }
 
+    /// The first row on screen.
+    pub fn top(&self) -> usize {
+        self.top
+    }
+
+    /// Focuses `row` and scrolls it on screen, with no empty place under the last row.
     fn focus_row(&mut self, row: usize) {
         self.row = Some(row);
+        let last_top = self.rows().saturating_sub(ROWS);
+        self.top =
+            (self.top.min(row)).clamp((row + 1).saturating_sub(ROWS).min(last_top), last_top);
         self.on_trash = false;
     }
 
@@ -228,8 +243,10 @@ impl SettingsFocus {
         }
     }
 
-    /// Focuses row `row` of the focused category; past its end, nothing changes.
-    pub fn hover_row(&mut self, row: usize) {
+    /// Focuses the row at place `place` on screen of the focused category; past its end,
+    /// nothing changes.
+    pub fn hover_row(&mut self, place: usize) {
+        let row = self.top + place;
         if row < self.rows() {
             self.focus_row(row);
         }
