@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! The Stremio add-on rows of Settings.
+//! The stored Stremio add-ons and the keys on their rows.
 
 use std::fs;
 use std::io::{self, Read, Write};
@@ -8,9 +8,11 @@ use std::path::PathBuf;
 use std::thread;
 use std::time::{Duration, Instant};
 
-use egsob_core::Store;
+use egsob_core::{Action, LoadedAddons, Store};
 
-use super::{StremioOk, StremioRows};
+use super::StremioRows;
+use crate::logging::Logging;
+use crate::screen::settings_screen::SettingsScreen;
 
 const MANIFEST: &str = r#"{"id":"x","name":"Example","resources":["stream"],"types":["movie"]}"#;
 
@@ -43,7 +45,7 @@ fn serve_manifest() -> io::Result<String> {
 /// Adds the add-on at `url` and waits until it is done, for at most 10 s.
 fn add(rows: &mut StremioRows, store: &Store, url: &str) {
     rows.add(url);
-    assert_eq!(rows.value(0), "adding…");
+    assert!(rows.is_adding());
     let deadline = Instant::now() + Duration::from_secs(10);
     while !rows.poll(store) {
         assert!(Instant::now() < deadline, "timed out after 10 s");
@@ -51,46 +53,139 @@ fn add(rows: &mut StremioRows, store: &Store, url: &str) {
     }
 }
 
-#[test]
-fn without_addons_there_is_only_the_add_row() {
-    let rows = StremioRows::load(None);
-    assert_eq!((rows.len(), rows.enabled_count()), (1, 0));
-    assert_eq!(
-        (rows.label(0), rows.value(0)),
-        ("Add Stremio add-on".to_owned(), String::new())
-    );
+/// The open Add-ons section with `count` Stremio add-ons `Example` and no other, its focus
+/// on the first one, and its folder.
+fn open_section(name: &str, count: usize) -> (SettingsScreen, PathBuf) {
+    let dir = temp_dir(name).unwrap();
+    let store = Store::open_in(&dir).unwrap();
+    let mut rows = StremioRows::load(Some(&store));
+    for _ in 0..count {
+        add(&mut rows, &store, &serve_manifest().unwrap());
+    }
+    let mut screen = SettingsScreen::new(Ok(store), Logging::init(), LoadedAddons::default());
+    screen.open_addons();
+    (screen, dir)
+}
+
+/// The label and the value of each row.
+fn shown(screen: &SettingsScreen) -> Vec<(String, String)> {
+    (0..screen.addon_rows())
+        .map(|row| (screen.addon_label(row), screen.addon_value(row)))
+        .collect()
+}
+
+fn row(label: &str, value: &str) -> (String, String) {
+    (label.to_owned(), value.to_owned())
 }
 
 #[test]
-fn an_added_addon_has_a_toggle_row_and_a_remove_row() {
-    let dir = temp_dir("rows").unwrap();
+fn without_addons_there_is_nothing_to_turn_on_or_remove() {
+    let dir = temp_dir("none").unwrap();
+    let store = Store::open_in(&dir).unwrap();
+    let mut rows = StremioRows::load(Some(&store));
+    assert_eq!((rows.len(), rows.enabled_count()), (0, 0));
+    assert!(!rows.is_adding());
+    assert_eq!((rows.name(0), rows.is_on(0)), ("", false));
+    assert!(!rows.toggle(0, &store));
+    assert!(!rows.remove(0, &store));
+    assert!(!rows.take_changed());
+    fs::remove_dir_all(dir).unwrap();
+}
+
+/// The rows of a store in a new folder with the add-on `Example`, its changes taken.
+fn with_example(name: &str) -> (StremioRows, Store, PathBuf) {
+    let dir = temp_dir(name).unwrap();
     let store = Store::open_in(&dir).unwrap();
     let mut rows = StremioRows::load(Some(&store));
     assert!(!rows.take_changed());
-    assert_eq!(rows.ok(0, &store), StremioOk::Entry);
-    add(&mut rows, &store, "https://example.org/not-a-manifest");
-    assert_eq!(rows.len(), 1, "a bad URL is not stored");
     add(&mut rows, &store, &serve_manifest().unwrap());
-    let shown: Vec<(String, String)> = (0..rows.len())
-        .map(|row| (rows.label(row), rows.value(row)))
-        .collect();
-    assert_eq!(
-        shown,
-        [
-            ("Add Stremio add-on".to_owned(), String::new()),
-            ("Example".to_owned(), "On".to_owned()),
-            ("Remove Example".to_owned(), String::new()),
-        ]
-    );
     assert!(rows.take_changed(), "added");
     assert!(!rows.take_changed());
-    assert_eq!(rows.enabled_count(), 1);
-    assert_eq!(rows.ok(1, &store), StremioOk::Changed);
-    assert_eq!(rows.value(1), "Off");
-    assert_eq!(rows.enabled_count(), 0);
-    assert!(rows.take_changed(), "turned off");
-    assert_eq!(rows.ok(2, &store), StremioOk::Changed);
-    assert_eq!(rows.len(), 1);
-    assert_eq!(rows.ok(5, &store), StremioOk::Stay);
+    (rows, store, dir)
+}
+
+#[test]
+fn an_added_addon_is_stored_but_not_a_bad_url() {
+    let (mut rows, store, dir) = with_example("add");
+    assert!(!rows.is_adding());
+    assert_eq!((rows.name(0), rows.is_on(0)), ("Example", true));
+    add(&mut rows, &store, "https://example.org/not-a-manifest");
+    assert_eq!((rows.len(), rows.enabled_count()), (1, 1));
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn an_addon_is_turned_off_and_on_and_removed() {
+    let (mut rows, store, dir) = with_example("rows");
+    for on in [false, true] {
+        assert!(rows.toggle(0, &store));
+        assert_eq!((rows.is_on(0), rows.enabled_count()), (on, usize::from(on)));
+        assert!(rows.take_changed(), "turned on or off");
+    }
+    assert!(rows.remove(0, &store));
+    assert!(rows.take_changed(), "removed");
+    assert_eq!(rows.len(), 0);
+    assert_eq!(StremioRows::load(Some(&store)).len(), 0);
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn past_the_last_addon_nothing_changes() {
+    let (mut rows, store, dir) = with_example("past");
+    assert!(!rows.toggle(1, &store));
+    assert!(!rows.remove(1, &store));
+    assert!(!rows.take_changed());
+    assert_eq!((rows.len(), rows.is_on(0)), (1, true));
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn ok_on_a_stremio_row_turns_it_off_and_on() {
+    let (mut screen, dir) = open_section("toggle", 1);
+    let add_row = row("Add Stremio add-on", "");
+    assert_eq!(shown(&screen), [add_row.clone(), row("Example", "On")]);
+    screen.act(Action::Ok);
+    assert_eq!(shown(&screen), [add_row.clone(), row("Example", "Off")]);
+    screen.act(Action::Ok);
+    assert_eq!(shown(&screen), [add_row, row("Example", "On")]);
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn right_then_ok_removes_a_stremio_addon() {
+    let (mut screen, dir) = open_section("trash", 1);
+    screen.act(Action::Right);
+    assert_eq!(screen.addon_value(1), "Remove");
+    screen.act(Action::Ok);
+    assert_eq!(shown(&screen), [row("Add Stremio add-on", "")]);
+    let focus = screen.focus.as_ref().unwrap();
+    assert_eq!((focus.row(), focus.on_trash()), (Some(0), false));
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn after_a_move_ok_does_not_remove() {
+    let (mut screen, dir) = open_section("moves", 1);
+    let moves: [fn(&mut SettingsScreen); 4] = [
+        |screen| {
+            screen.act(Action::Left);
+        },
+        |screen| {
+            screen.act(Action::Down);
+        },
+        |screen| {
+            screen.act(Action::Up);
+            screen.act(Action::Down);
+        },
+        |screen| screen.hover_row(1),
+    ];
+    for (index, leave) in moves.into_iter().enumerate() {
+        screen.act(Action::Right);
+        assert_eq!(screen.addon_value(1), "Remove");
+        leave(&mut screen);
+        screen.act(Action::Ok);
+        let value = if index % 2 == 0 { "Off" } else { "On" };
+        assert_eq!(shown(&screen)[1..], [row("Example", value)], "move {index}");
+    }
     fs::remove_dir_all(dir).unwrap();
 }

@@ -151,3 +151,57 @@ fn the_clear_rows_name_the_key_they_remove() {
     assert_eq!(keys.labels()[1], "Clear TMDB API key");
     assert_eq!(Category::OpenSubtitles.cleared(1), None);
 }
+
+/// The Add-ons section of 4 rows with the focus on the trash of row 2.
+fn on_the_trash() -> SettingsFocus {
+    let mut focus = SettingsFocus::addons(4);
+    focus.act(Action::Down);
+    focus.set_on_trash(true);
+    assert_eq!((focus.row(), focus.on_trash()), (Some(2), true));
+    focus
+}
+
+#[test]
+fn the_focus_goes_to_the_trash_of_a_row_and_back() {
+    let mut focus = on_the_trash();
+    focus.set_on_trash(false);
+    assert_eq!((focus.row(), focus.on_trash()), (Some(2), false));
+    let mut categories = SettingsFocus::default();
+    categories.set_on_trash(true);
+    assert!(!categories.on_trash(), "no row has the focus");
+}
+
+#[test]
+fn up_down_and_back_leave_the_trash() {
+    for (action, row) in [(Action::Up, 1), (Action::Down, 3), (Action::Back, 2)] {
+        let mut focus = on_the_trash();
+        focus.act(action);
+        assert_eq!(
+            (focus.row(), focus.on_trash()),
+            (Some(row), false),
+            "{action:?}"
+        );
+    }
+    let mut last = SettingsFocus::addons(2);
+    last.set_on_trash(true);
+    last.act(Action::Down);
+    assert_eq!((last.row(), last.on_trash()), (Some(1), false));
+}
+
+#[test]
+fn the_mouse_on_a_row_leaves_the_trash() {
+    for row in [0, 2] {
+        let mut focus = on_the_trash();
+        focus.hover_row(row);
+        assert_eq!((focus.row(), focus.on_trash()), (Some(row), false));
+    }
+}
+
+#[test]
+fn a_change_of_the_number_of_rows_leaves_the_trash() {
+    for (rows, row) in [(3, 2), (2, 1), (5, 2)] {
+        let mut focus = on_the_trash();
+        focus.set_addon_rows(rows);
+        assert_eq!((focus.row(), focus.on_trash()), (Some(row), false));
+    }
+}

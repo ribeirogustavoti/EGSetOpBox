@@ -115,6 +115,8 @@ pub struct SettingsFocus {
     list: &'static [Category],
     category: usize,
     row: Option<usize>,
+    /// The focus is on the trash of the focused row (D-402).
+    on_trash: bool,
     /// How many rows [`Category::Addons`] has.
     addons: usize,
 }
@@ -132,6 +134,7 @@ impl SettingsFocus {
             list: &CATEGORIES,
             category: 0,
             row: None,
+            on_trash: false,
             addons,
         }
     }
@@ -157,13 +160,14 @@ impl SettingsFocus {
     }
 
     /// Sets how many rows [`Category::Addons`] has (a Stremio add-on was added or
-    /// removed); a focused row past the end moves to the last one.
+    /// removed); a focused row past the end moves to the last one, and the focus leaves the
+    /// trash.
     pub fn set_addon_rows(&mut self, addons: usize) {
         self.addons = addons;
         if self.category() == Category::Addons
             && let Some(row) = self.row
         {
-            self.row = Some(row.min(addons.saturating_sub(1)));
+            self.focus_row(row.min(addons.saturating_sub(1)));
         }
     }
 
@@ -190,6 +194,22 @@ impl SettingsFocus {
         self.row
     }
 
+    /// Whether the focus is on the trash of the focused row.
+    pub fn on_trash(&self) -> bool {
+        self.on_trash
+    }
+
+    /// Puts the focus on the trash of the focused row, or back on the row. Any move to a
+    /// row leaves the trash, so that OK there never removes by surprise.
+    pub fn set_on_trash(&mut self, on_trash: bool) {
+        self.on_trash = on_trash && self.row.is_some();
+    }
+
+    fn focus_row(&mut self, row: usize) {
+        self.row = Some(row);
+        self.on_trash = false;
+    }
+
     /// Does `action` (D-269): Up/Down move, Right or OK enter the category when it has rows,
     /// Back goes up a level and finally to the sidebar (the Add-ons section's rows straight
     /// to it); OK, Left and Right on a row are the app's.
@@ -211,7 +231,7 @@ impl SettingsFocus {
     /// Focuses row `row` of the focused category; past its end, nothing changes.
     pub fn hover_row(&mut self, row: usize) {
         if row < self.rows() {
-            self.row = Some(row);
+            self.focus_row(row);
         }
     }
 
@@ -229,9 +249,12 @@ impl SettingsFocus {
     fn on_rows(&mut self, row: usize, action: Action) -> Outcome {
         let last = self.rows().saturating_sub(1);
         match action {
-            Action::Up => self.row = Some(row.saturating_sub(1)),
-            Action::Down => self.row = Some((row + 1).min(last)),
-            Action::Back if self.is_addons() => return Outcome::Close,
+            Action::Up => self.focus_row(row.saturating_sub(1)),
+            Action::Down => self.focus_row((row + 1).min(last)),
+            Action::Back if self.is_addons() => {
+                self.on_trash = false;
+                return Outcome::Close;
+            }
             Action::Back => self.row = None,
             Action::Ok | Action::Left | Action::Right => {
                 return Outcome::Row {

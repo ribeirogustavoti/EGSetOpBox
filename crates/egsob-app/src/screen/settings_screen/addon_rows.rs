@@ -7,14 +7,17 @@ use egsob_core::log;
 
 use super::SettingsScreen;
 
+/// The first row.
+const ADD_TITLE: &str = "Add Stremio add-on";
+
 /// A row of the Add-ons section.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AddonRow {
-    /// The loaded add-on at this index.
-    Loaded(usize),
     /// `Add Stremio add-on`.
     Add,
-    /// The row at this index of the stored Stremio add-ons.
+    /// The loaded add-on at this index.
+    Loaded(usize),
+    /// The stored Stremio add-on at this index.
     Stremio(usize),
 }
 
@@ -40,8 +43,8 @@ impl SettingsScreen {
         match self.addon_at(row) {
             AddonRow::Loaded(index) => (self.addons.names().nth(index))
                 .map_or_else(String::new, |(_, name)| name.to_owned()),
-            AddonRow::Add => self.stremio.label(0),
-            AddonRow::Stremio(index) => self.stremio.label(index + 1),
+            AddonRow::Add => ADD_TITLE.to_owned(),
+            AddonRow::Stremio(index) => self.stremio.name(index).to_owned(),
         }
     }
 
@@ -72,14 +75,23 @@ impl SettingsScreen {
         }
     }
 
-    /// The Add-ons category's row value (D-289, D-332): a loaded add-on's, else a Stremio
-    /// row's.
+    /// The value of row `row` of the section (D-289, D-332): `adding…` on the first row while
+    /// an add-on is being added, an add-on's state, or `Remove` while the focus is on a
+    /// Stremio add-on's trash (D-402).
     pub(super) fn addon_value(&self, row: usize) -> String {
         match self.addon_at(row) {
             AddonRow::Loaded(index) => self.enabled_value(index),
-            AddonRow::Add => self.stremio.value(0),
-            AddonRow::Stremio(index) => self.stremio.value(index + 1),
+            AddonRow::Add if self.stremio.is_adding() => "adding…".to_owned(),
+            AddonRow::Add => String::new(),
+            AddonRow::Stremio(_) if self.is_trash(row) => "Remove".to_owned(),
+            AddonRow::Stremio(index) if self.stremio.is_on(index) => "On".to_owned(),
+            AddonRow::Stremio(_) => "Off".to_owned(),
         }
+    }
+
+    /// Whether the focus is on the trash of row `row`.
+    fn is_trash(&self, row: usize) -> bool {
+        (self.focus.as_ref()).is_some_and(|focus| focus.on_trash() && focus.row() == Some(row))
     }
 
     /// Loaded add-on `index`'s state: `enabled` or `disabled`; `unavailable` without a
