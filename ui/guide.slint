@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// The guide grid (Chat Master D-311), over the list: the group shown and the clock at the
+// The guide grid (Chat Master D-311, D-397), over the section shown: the group shown and the clock at the
 // top, the half hours of the 3 hours shown across, one row per channel with its programmes
-// as blocks and the focused one highlighted, and the focused programme's time, title and
+// as blocks and the focused one ringed, and the focused programme's time, title and
 // description at the bottom.
+
+import { Theme, FocusRing } from "theme.slint";
 
 // A programme on the grid: its row, where it starts and how wide it is (as fractions of the
 // 3 hours shown), and its title.
@@ -34,31 +36,34 @@ export component GuideGrid inherits Rectangle {
     property <length> grid-x: 480px;
     property <length> grid-width: root.width - 560px;
 
-    background: #101010;
+    background: Theme.background;
 
     Text {
         x: 80px;
-        y: 60px;
+        y: 48px;
+        width: parent.width - 520px;
+        overflow: elide;
         text: root.heading;
-        color: #ffffff;
-        font-size: 72px;
+        color: Theme.text;
+        font-size: 56px;
+        font-weight: 600;
     }
 
     Text {
         x: 0;
-        y: 60px;
+        y: 40px;
         width: parent.width - 80px;
         horizontal-alignment: right;
         text: root.clock;
-        color: #ffffff;
-        font-size: 72px;
+        color: Theme.text;
+        font-size: 56px;
     }
 
     for time[index] in root.times: Text {
         x: root.grid-x + index * root.grid-width / 6;
         y: 170px;
         text: time;
-        color: #9a9a9a;
+        color: Theme.text-low;
         font-size: 32px;
     }
 
@@ -67,8 +72,8 @@ export component GuideGrid inherits Rectangle {
         y: 220px + index * 80px;
         width: 380px;
         height: 70px;
-        border-radius: 12px;
-        background: index == root.focused-row ? #333333 : transparent;
+        border-radius: Theme.radius;
+        background: index == root.focused-row ? Theme.selected : transparent;
 
         Text {
             x: 20px;
@@ -77,7 +82,7 @@ export component GuideGrid inherits Rectangle {
             vertical-alignment: center;
             overflow: elide;
             text: name;
-            color: #ffffff;
+            color: index == root.focused-row ? Theme.text : Theme.text-mid;
             font-size: 36px;
         }
     }
@@ -87,30 +92,45 @@ export component GuideGrid inherits Rectangle {
         y: 220px + block.row * 80px;
         width: max(4px, block.width * root.grid-width - 4px);
         height: 70px;
-        border-radius: 8px;
-        clip: true;
-        background: index == root.focused-block ? #2a6ad8 : #262626;
+        border-radius: Theme.radius;
+        border-width: 1px;
+        border-color: Theme.panel-ring;
+        background: index == root.focused-block ? Theme.selected : #ffffff14;
 
-        Text {
-            x: 12px;
-            width: parent.width - 24px;
+        // A programme too short for its title shows it at the bottom only.
+        if self.width >= 70px: Text {
+            x: 16px;
+            width: parent.width - 32px;
             height: parent.height;
             vertical-alignment: center;
             overflow: elide;
             text: block.title;
-            color: #ffffff;
+            color: index == root.focused-block ? Theme.text : Theme.text-high;
             font-size: 32px;
         }
+
+        FocusRing {
+            shown: index == root.focused-block;
+        }
+    }
+
+    Rectangle {
+        x: 80px;
+        y: 868px;
+        width: parent.width - 160px;
+        height: 1px;
+        background: Theme.hairline;
     }
 
     Text {
         x: 80px;
-        y: 880px;
+        y: 888px;
         width: parent.width - 160px;
         overflow: elide;
         text: root.info-time + "   " + root.info-title;
-        color: #ffffff;
+        color: Theme.text;
         font-size: 44px;
+        font-weight: 600;
     }
 
     Text {
@@ -121,7 +141,7 @@ export component GuideGrid inherits Rectangle {
         wrap: word-wrap;
         overflow: elide;
         text: root.info-text;
-        color: #c0c0c0;
+        color: Theme.text-mid;
         font-size: 32px;
     }
 }
