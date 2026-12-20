@@ -83,29 +83,45 @@ export component Splash {
     }
 }
 
-// The item's title and why it failed.
+// A warning sign, the item's title and why it failed. Icon: Lucide 1.94.0, ISC.
 export component ErrorScreen {
     in property <string> title;
     in property <string> reason;
 
-    Text {
-        x: 0;
-        y: parent.height / 2 - self.height;
+    VerticalLayout {
         width: parent.width;
-        horizontal-alignment: center;
-        text: root.title;
-        color: #ffffff;
-        font-size: 96px;
-    }
+        height: parent.height;
+        padding-left: 200px;
+        padding-right: 200px;
+        alignment: center;
+        spacing: 32px;
 
-    Text {
-        x: 80px;
-        y: parent.height / 2 + 40px;
-        width: parent.width - 160px;
-        horizontal-alignment: center;
-        wrap: word-wrap;
-        text: root.reason;
-        color: #9a9a9a;
-        font-size: 56px;
+        HorizontalLayout {
+            alignment: center;
+
+            Image {
+                width: 120px;
+                height: 120px;
+                source: @image-url("icons/triangle-alert.svg");
+                colorize: Theme.live;
+            }
+        }
+
+        Text {
+            horizontal-alignment: center;
+            overflow: elide;
+            text: root.title;
+            color: Theme.text;
+            font-size: 64px;
+            font-weight: 600;
+        }
+
+        Text {
+            horizontal-alignment: center;
+            wrap: word-wrap;
+            text: root.reason;
+            color: Theme.text-mid;
+            font-size: 40px;
+        }
     }
 }
