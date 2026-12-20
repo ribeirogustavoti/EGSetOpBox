@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // A channel's row on Live TV (Chat Master D-383): its number, its tile, its name with a
-// favourite's star and the LIVE badge, and the programme now on and the next one under it.
+// favourite's star and the LIVE badge, the programme now on and the next one under it, and on
+// the right the end and the progress of the programme now on, and a play symbol.
 
 import { Theme, FocusRing } from "theme.slint";
 import { InitialsTile } from "tile.slint";
@@ -114,6 +115,52 @@ export component ChannelCard inherits Rectangle {
         text: root.channel.programmes;
         color: root.focused ? Theme.text-high : Theme.text-mid;
         font-size: 32px;
+    }
+
+    if root.channel.until != "": Text {
+        x: parent.width - 380px;
+        y: 22px;
+        width: 260px;
+        horizontal-alignment: right;
+        text: root.channel.until;
+        color: Theme.text-mid;
+        font-size: 32px;
+    }
+
+    if root.channel.until != "": Rectangle {
+        x: parent.width - 380px;
+        y: 80px;
+        width: 260px;
+        height: 8px;
+        border-radius: 4px;
+        background: #ffffff33;
+
+        Rectangle {
+            x: 0;
+            width: parent.width * root.channel.progress;
+            border-radius: 4px;
+            background: Theme.accent;
+        }
+    }
+
+    if !root.message: Rectangle {
+        x: parent.width - 96px;
+        y: (parent.height - self.height) / 2;
+        width: 64px;
+        height: 64px;
+        border-radius: 32px;
+        background: root.focused && !root.away ? Theme.accent : #ffffff1a;
+
+        Path {
+            x: 24px;
+            y: 20px;
+            width: 20px;
+            height: 24px;
+            viewbox-width: 20;
+            viewbox-height: 24;
+            commands: "M 0 0 L 20 12 L 0 24 Z";
+            fill: Theme.text;
+        }
     }
 
     FocusRing {
