@@ -1,0 +1,28 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// A coloured tile with the initials of a name (M11), as in the engineer's prototype.
+
+import { Theme } from "theme.slint";
+
+export component InitialsTile inherits Rectangle {
+    in property <string> initials;
+    // The tile's colour, as an index in `hues`.
+    in property <int> hue;
+
+    property <[color]> hues: [
+        #2563eb, #dc2626, #059669, #7c3aed, #d97706, #0891b2, #db2777, #4d7c0f,
+    ];
+
+    width: 72px;
+    height: 72px;
+    border-radius: Theme.radius;
+    background: root.hues[root.hue];
+
+    Text {
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        text: root.initials;
+        color: Theme.text;
+        font-size: 32px;
+        font-weight: 700;
+    }
+}
