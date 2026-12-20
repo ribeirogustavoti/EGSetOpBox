@@ -3,7 +3,7 @@
 
 use egsob_core::Action;
 
-use super::{CATEGORIES, Category, Outcome, SettingsFocus};
+use super::{CATEGORIES, Category, Outcome, ROWS, SettingsFocus};
 
 #[test]
 fn starts_on_the_first_category_and_stops_at_both_ends() {
@@ -204,4 +204,86 @@ fn a_change_of_the_number_of_rows_leaves_the_trash() {
         focus.set_addon_rows(rows);
         assert_eq!((focus.row(), focus.on_trash()), (Some(row), false));
     }
+}
+
+/// The Add-ons section of `rows` rows with the focus on the last one.
+fn on_the_last_row(rows: usize) -> SettingsFocus {
+    let mut focus = SettingsFocus::addons(rows);
+    for _ in 0..rows {
+        focus.act(Action::Down);
+    }
+    focus
+}
+
+/// The focused row and the first row on screen after each `action`, `times` times.
+fn scrolled(focus: &mut SettingsFocus, action: Action, times: usize) -> Vec<(usize, usize)> {
+    (0..times)
+        .map(|_| {
+            focus.act(action);
+            (focus.row().unwrap(), focus.top())
+        })
+        .collect()
+}
+
+#[test]
+fn down_and_up_scroll_only_to_keep_the_focus_on_screen() {
+    let mut focus = SettingsFocus::addons(9);
+    assert_eq!((focus.row(), focus.top()), (Some(1), 0));
+    assert_eq!(
+        scrolled(&mut focus, Action::Down, 8),
+        [
+            (2, 0),
+            (3, 0),
+            (4, 0),
+            (5, 0),
+            (6, 1),
+            (7, 2),
+            (8, 3),
+            (8, 3)
+        ]
+    );
+    assert_eq!(
+        scrolled(&mut focus, Action::Up, 9),
+        [
+            (7, 3),
+            (6, 3),
+            (5, 3),
+            (4, 3),
+            (3, 3),
+            (2, 2),
+            (1, 1),
+            (0, 0),
+            (0, 0)
+        ]
+    );
+}
+
+#[test]
+fn rows_that_all_fit_do_not_scroll() {
+    let focus = on_the_last_row(ROWS);
+    assert_eq!((focus.row(), focus.top()), (Some(ROWS - 1), 0));
+}
+
+#[test]
+fn the_mouse_on_a_scrolled_page_focuses_the_row_under_it() {
+    let mut focus = on_the_last_row(9);
+    for (place, row) in [(0, 3), (2, 5), (5, 8)] {
+        focus.hover_row(place);
+        assert_eq!((focus.row(), focus.top()), (Some(row), 3));
+    }
+    focus.hover_row(6);
+    assert_eq!((focus.row(), focus.top()), (Some(8), 3), "past the end");
+}
+
+#[test]
+fn no_place_is_empty_under_the_last_row_after_rows_go_away() {
+    for (rows, row, top) in [(8, 7, 2), (6, 5, 0), (3, 2, 0)] {
+        let mut focus = on_the_last_row(9);
+        focus.set_addon_rows(rows);
+        assert_eq!((focus.row(), focus.top()), (Some(row), top));
+    }
+    let mut focus = on_the_last_row(9);
+    focus.hover_row(1);
+    focus.set_addon_rows(8);
+    assert_eq!((focus.row(), focus.top()), (Some(4), 2));
 }

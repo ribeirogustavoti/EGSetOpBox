@@ -7,7 +7,7 @@ use egsob_core::{Action, Channel, LoadedAddons, Store, channel_list, log};
 use slint::{ModelRc, SharedString, VecModel};
 
 use super::entry_screen::{EntryOutcome, EntryScreen};
-use super::settings::{Category, Outcome, SettingsFocus};
+use super::settings::{Category, Outcome, ROWS, SettingsFocus};
 use crate::logging::Logging;
 use crate::ui::{Placeholder, SettingsRow};
 use addon_page::AddonPage;
@@ -258,10 +258,12 @@ impl SettingsScreen {
                 .map(|&label| label.to_owned())
                 .collect(),
         };
-        let rows = (labels.into_iter().enumerate())
+        let top = focus.top();
+        let rows = (labels.into_iter().enumerate().skip(top).take(ROWS))
             .map(|(row, label)| text_row(label, self.value(window, category, row)))
             .collect();
-        show_rows(window, names, focus.category_index(), rows, focus.row());
+        let row = focus.row().map(|row| row - top);
+        show_rows(window, names, focus.category_index(), rows, row);
     }
 
     /// The value of row `row` of `category` (D-274).
