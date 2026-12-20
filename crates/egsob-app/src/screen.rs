@@ -167,10 +167,10 @@ fn on_key(state: &mut State, playback: Playback, action: Option<Action>) {
     let Some(action) = action.and_then(|action| licence::act(&mut state.licence, action)) else {
         return;
     };
-    if screen == Screen::List && sections::on_sections(state, action) {
+    if screen == Screen::List && guide_grid::act(state, action, list_screen::unix_now()) {
         return;
     }
-    if screen == Screen::List && guide_grid::act(state, action, list_screen::unix_now()) {
+    if screen == Screen::List && sections::on_sections(state, action) {
         return;
     }
     if let (Action::Digit(digit), false) = (action, screen == Screen::Splash) {

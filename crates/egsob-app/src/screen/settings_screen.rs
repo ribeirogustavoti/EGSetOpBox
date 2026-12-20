@@ -69,6 +69,11 @@ impl SettingsScreen {
         self.focus.is_some()
     }
 
+    /// Whether the text-entry screen is open over it.
+    pub fn is_typing(&self) -> bool {
+        self.entry.is_some()
+    }
+
     /// Opens the settings on the first category.
     pub fn open(&mut self) {
         self.close();

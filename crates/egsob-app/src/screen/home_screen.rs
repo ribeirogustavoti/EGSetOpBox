@@ -93,6 +93,11 @@ impl HomeScreen {
         self.open
     }
 
+    /// Whether Search's text-entry screen is open over Home.
+    pub(super) fn is_typing(&self) -> bool {
+        self.open && self.entry.is_some()
+    }
+
     /// Closes Home (Live TV from the menu).
     pub(super) fn close(&mut self) {
         self.open = false;

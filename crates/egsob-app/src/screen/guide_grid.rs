@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! The guide grid (Chat Master D-311): the Guide key on the list opens it over the list for
-//! the channels of the group shown, 3 hours across from the current half hour. Up/Down move
-//! between channels, Left/Right between programmes, OK plays the channel, Back or Guide
-//! closes it.
+//! The guide grid (Chat Master D-311, D-396): the Guide key opens it over any section, and
+//! over a title's details, for the channels of the group Live TV shows, 3 hours across from
+//! the current half hour. Up/Down move between channels, Left/Right between programmes, OK
+//! plays the channel, Back or Guide closes it.
 
 use chrono::{Local, TimeZone};
 use egsob_core::{Action, Channel, Programme, Store};
@@ -93,11 +93,11 @@ impl GuideGrid {
     }
 }
 
-/// What `action` does on the list with the grid: Guide opens it; while it is open it takes
-/// every action. True when the grid took the action.
+/// What `action` does with the grid: Guide opens it, but not over a text-entry screen
+/// (D-396); while it is open it takes every action. True when the grid took the action.
 pub(super) fn act(state: &mut State, action: Action, now: i64) -> bool {
     let Some(grid) = &mut state.guide_grid else {
-        if action == Action::Guide {
+        if action == Action::Guide && !state.settings.is_typing() && !state.home.is_typing() {
             open(state, now);
             return true;
         }
