@@ -20,12 +20,15 @@ pub enum PlayerEvent {
 impl Player {
     /// Returns the next playback event without waiting, or `None` when there is none.
     ///
-    /// Other mpv events, and the end of an item replaced by [`Player::load`], are skipped.
+    /// An item that starts gets its buffers (Chat Master D-411). Other mpv events, and the end of an item replaced by [`Player::load`], are skipped.
     #[must_use]
     pub fn next_event(&self) -> Option<PlayerEvent> {
         loop {
             match self.mpv().wait_event(0.0)? {
-                Ok(Event::FileLoaded) => return Some(PlayerEvent::Started),
+                Ok(Event::FileLoaded) => {
+                    self.size_buffers();
+                    return Some(PlayerEvent::Started);
+                }
                 // 0 is mpv's MPV_END_FILE_REASON_EOF: the file played to its end.
                 Ok(Event::EndFile(0)) => return Some(PlayerEvent::Ended),
                 Ok(_) => {}
