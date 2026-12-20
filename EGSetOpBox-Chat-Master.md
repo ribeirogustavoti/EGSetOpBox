@@ -115,7 +115,7 @@ Act as a senior software engineer experienced in embedded Linux, TV/set-top-box 
 | D-82 | Dev host release | The dev host was upgraded from Fedora 37 to **Fedora 44** (confirmed 2026-11-18); D-35 means Fedora 44. |
 | D-83 | Pre-VM runtime checks | Superseded by D-108. |
 | D-84 | Wave A sequencing | The dev host is upgraded to Fedora 44 **before M0-06** is dispatched; M0-30 and M0-02…M0-05 run on the current host with rustup. |
-| D-85 | MSRV | The workspace sets `rust-version` to the same value as `rust-toolchain.toml` (D-77) and every crate inherits it; set in the scaffold (M0-02). **1.100.0** since M0-46 (was 1.99.1). |
+| D-85 | MSRV | The workspace sets `rust-version` to the same value as `rust-toolchain.toml` (D-77) and every crate inherits it; set in the scaffold (M0-02). **1.100.1** since M11-50 (1.100.0 from M0-46, 1.99.1 before). |
 | D-86 | CI runs | The CI workflow runs on **pull requests to `main`** and **pushes to `main`**. A CI issue is accepted when its own PR run is green. |
 | D-87 | SPDX on config | Every TOML and YAML file (Cargo manifests, toolchain/rustfmt/clippy config, GitHub workflows, KIWI/YAML config) starts with `# SPDX-License-Identifier: GPL-3.0-only`. Markdown, JSON, `.gitignore` and `LICENSE` carry none. |
 | D-88 | M0 reopened | The GitHub milestone `M0 — Foundations & spikes` was closed with only Phase A done (#1–#11) and **reopened**; phases B–G are finished **in M0**. M1 issues are dispatched only after the M0 exit run (D-146). M1 is planned in a separate session after the exit. |
@@ -1156,10 +1156,11 @@ No due date; M10 stays open and its wave 5 comes after M11 (D-375). Decisions: D
 | M11-37 | `App — Play on a series finds the episode in progress` (D-390) | E11.2 | 36 |
 | M11-38 | `App — Search as one grid` (D-391) | E11.2 | 37 |
 | M11-39 | `UI — the details' hero` (D-392) | E11.2 | 38 |
+| M11-50 | `Workspace — bump the Rust toolchain pin to Fedora 44's 1.100.1` (D-77, D-85) | E11.0 | 39 |
 
 Epics: E11.0 Setup · E11.1 Frame · E11.2 Home, catalog and details · E11.3 Live TV and the guide · E11.4 Settings and Add-ons · E11.5 Player and finish.
 
-Wave 1: M11-01…M11-24 (D-387). Wave 2: M11-25…M11-39 (D-393). Waves 3 to 5 (D-383…D-385): titles drafted after the wave before. The version of M11's release is chosen with wave 5.
+Wave 1: M11-01…M11-24 (D-387). Wave 2: M11-25…M11-39 (D-393), then M11-50 (D-85). Waves 3 to 5 (D-383…D-385): titles drafted after the wave before. The version of M11's release is chosen with wave 5.
 
 ---
  
@@ -1258,3 +1259,4 @@ when the session ends.
 - **v61 (2026-12-17):** M10 wave 4 planning. Added D-367 (updates of shipped add-ons), D-368 (the `addons` release), D-369 (add-on updates on the box), D-370 (their checks), D-371 (applied when idle), D-372 (add-on pages; changes D-289 and D-362), D-373 (no Settings row on Live TV; changes D-269) and D-374 (wave 4 order); D-269, D-289 and D-362 point to them. §4.3: `account_label`, `test` and the add-on updates. §8 M10: M10-57…M10-76.
 - **v62 (2026-12-17):** M11 planning, from the Base44 prototype. Added D-375 (M11's scope and no regression), D-376 (Inter; changes D-125), D-377 (theme), D-378 (the frame; changes D-327's menu), D-379 (sidebar keys; changes D-269 and D-327), D-380 (Add-ons section; changes D-269, D-289 and D-373), D-381 (motion), D-382…D-385 (waves 2 to 5), D-386 (no zap keys; answers O-33) and D-387 (wave 1 order); D-125, D-269, D-289, D-327 and D-373 point to them. §4.2: `ui/icons/`. §7: O-33. §8: M11 with M11-01…M11-24.
 - **v63 (2026-12-17):** M11 wave 2 planning after wave 1 merged. Added D-388 (poster cards), D-389 (Home's banner), D-390 (the banner's buttons), D-391 (search results; changes D-331), D-392 (details layout; changes D-330) and D-393 (wave 2 order); D-330, D-331 and D-382 point to them. §8 M11: M11-25…M11-39.
+- **v64 (2026-12-20):** Toolchain pin and MSRV bumped from 1.100.0 to 1.100.1, Fedora 44's current `rust` (D-77, D-85; M11-50). §8 M11: M11-50, before wave 3.
