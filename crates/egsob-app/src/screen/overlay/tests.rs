@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! What the overlay shows of a film and of a live item.
+//! What the overlay shows of a film and of a live item, and a live channel's
+//! programmes.
 
-use super::{hue, view};
+use super::{add_programmes, hue, view};
 use crate::osd::content;
+use crate::ui::ChannelRow;
 
 #[test]
 fn a_film_has_its_tile_its_times_and_its_progress() {
@@ -37,4 +39,33 @@ fn a_live_item_has_its_tile_and_no_times() {
     assert_eq!(live.time, "");
     assert!(live.progress.abs() < 1e-6);
     assert_eq!((live.programmes.as_str(), live.until.as_str()), ("", ""));
+}
+
+#[test]
+fn a_live_channel_has_the_programmes_of_its_row_and_keeps_its_title() {
+    let mut live = view("La Une", content(None, None), false);
+    let row = ChannelRow {
+        name: "Another name".into(),
+        programmes: "JT 13h  ·  next: Questions à la Une".into(),
+        until: "until 13:45".into(),
+        progress: 0.25,
+        ..ChannelRow::default()
+    };
+    add_programmes(&mut live, row);
+    assert_eq!(live.programmes, "JT 13h  ·  next: Questions à la Une");
+    assert_eq!(live.until, "until 13:45");
+    assert!((live.progress - 0.25).abs() < 1e-6);
+    assert_eq!(
+        (live.title.as_str(), live.initials.as_str()),
+        ("La Une", "LU")
+    );
+    assert!(live.live);
+}
+
+#[test]
+fn a_live_channel_without_a_guide_has_no_programme_and_no_end() {
+    let mut live = view("La Une", content(None, None), false);
+    add_programmes(&mut live, ChannelRow::default());
+    assert_eq!((live.programmes.as_str(), live.until.as_str()), ("", ""));
+    assert!(live.progress.abs() < 1e-6);
 }

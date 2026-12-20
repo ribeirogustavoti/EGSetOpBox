@@ -95,6 +95,13 @@ impl AutoPlay {
         self.load_current();
     }
 
+    /// The index of the current item in the channel list; `None` for an item played on its
+    /// own.
+    #[must_use]
+    pub fn channel(&self) -> Option<usize> {
+        self.once.is_none().then_some(self.index)
+    }
+
     /// Goes back to the list (Back or Stop, D-250) and asks once to stop the player.
     pub fn back(&mut self) {
         if self.phase != Phase::Listing {
