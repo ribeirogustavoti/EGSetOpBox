@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! The rows of the Add-ons section (Chat Master D-289, D-332): the loaded add-ons, then
-//! the Stremio rows; each loaded add-on's state, and turning it on or
+//! The rows of the Add-ons section (Chat Master D-289, D-402): `Add Stremio add-on`, the
+//! loaded add-ons, then the Stremio add-ons; each loaded add-on's state, and turning it on or
 //! off.
 
 use egsob_core::log;
@@ -21,10 +21,10 @@ pub enum AddonRow {
 impl AddonRow {
     /// Row `row` of the section with `loaded` loaded add-ons.
     pub fn at(row: usize, loaded: usize) -> Self {
-        match row.checked_sub(loaded) {
-            None => Self::Loaded(row),
-            Some(0) => Self::Add,
-            Some(index) => Self::Stremio(index - 1),
+        match row.checked_sub(1) {
+            None => Self::Add,
+            Some(index) if index < loaded => Self::Loaded(index),
+            Some(index) => Self::Stremio(index - loaded),
         }
     }
 }

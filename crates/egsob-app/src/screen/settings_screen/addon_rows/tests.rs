@@ -33,14 +33,14 @@ fn open_section(name: &str) -> (SettingsScreen, PathBuf) {
 }
 
 #[test]
-fn the_loaded_addons_come_first_then_the_add_row_and_the_stremio_rows() {
+fn the_add_row_comes_first_then_the_loaded_addons_and_the_stremio_rows() {
     let rows: Vec<AddonRow> = (0..5).map(|row| AddonRow::at(row, 2)).collect();
     assert_eq!(
         rows,
         [
+            AddonRow::Add,
             AddonRow::Loaded(0),
             AddonRow::Loaded(1),
-            AddonRow::Add,
             AddonRow::Stremio(0),
             AddonRow::Stremio(1),
         ]
@@ -61,27 +61,28 @@ fn each_row_has_its_label_and_its_value() {
     let add = row("Add Stremio add-on", "");
     assert_eq!(
         shown(&screen),
-        [row("One", "enabled"), row("Two", "enabled"), add.clone()]
+        [add.clone(), row("One", "enabled"), row("Two", "enabled")]
     );
-    assert!(screen.on_addon_row(1, Action::Left), "turned off");
+    assert!(screen.on_addon_row(2, Action::Left), "turned off");
     assert_eq!(
         shown(&screen),
-        [row("One", "enabled"), row("Two", "disabled"), add]
+        [add, row("One", "enabled"), row("Two", "disabled")]
     );
     fs::remove_dir_all(dir).unwrap();
 }
 
 #[test]
-fn ok_opens_an_addons_page_or_the_text_entry() {
+fn ok_opens_the_first_addons_page_and_above_it_the_text_entry() {
     let (mut screen, dir) = open_section("keys");
-    assert!(!screen.on_addon_row(2, Action::Left));
-    assert!(!screen.on_addon_row(2, Action::Right));
+    assert!(!screen.act(Action::Ok));
+    assert_eq!(screen.page.map(AddonPage::index), Some(0));
     assert!(!screen.is_typing());
-    assert!(!screen.on_addon_row(2, Action::Ok));
-    assert!(screen.is_typing() && screen.page.is_none());
     screen.open_addons();
-    assert!(!screen.on_addon_row(1, Action::Ok));
-    assert_eq!(screen.page.map(AddonPage::index), Some(1));
+    for action in [Action::Up, Action::Left, Action::Right] {
+        assert!(!screen.act(action));
+    }
     assert!(!screen.is_typing());
+    assert!(!screen.act(Action::Ok));
+    assert!(screen.is_typing() && screen.page.is_none());
     fs::remove_dir_all(dir).unwrap();
 }

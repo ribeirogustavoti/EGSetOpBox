@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! The Stremio add-on rows of Settings' Add-ons category (Chat Master D-332, D-345): `Add
-//! Stremio add-on`, then each stored add-on (`on`/`off`, OK toggles) and `Remove <name>`,
-//! after the loaded add-ons.
+//! Stremio add-on`, above the loaded add-ons, and under them each stored add-on (`on`/`off`,
+//! OK toggles) and `Remove <name>`.
 
 use egsob_core::{
     Action, Store, StremioAdd, StremioAddon, log, remove_stremio, set_stremio_enabled,
