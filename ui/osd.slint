@@ -1,5 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// The OSD over the video and the large pause icon (Chat Master D-165, D-192).
+// The overlay over the video (the OSD) and the large pause icon (Chat Master D-165, D-192,
+// D-405).
+
+import { Theme } from "theme.slint";
+import { InitialsTile } from "tile.slint";
+import { LiveBadge } from "live.slint";
 
 // What the overlay shows over the video.
 export struct OsdView {
@@ -30,14 +35,14 @@ component PauseBars {
         x: root.size * 0.15;
         width: root.size * 0.25;
         border-radius: root.size * 0.04;
-        background: #ffffff;
+        background: Theme.text;
     }
 
     Rectangle {
         x: root.size * 0.6;
         width: root.size * 0.25;
         border-radius: root.size * 0.04;
-        background: #ffffff;
+        background: Theme.text;
     }
 }
 
@@ -52,96 +57,161 @@ component PlayTriangle {
         height: root.size;
         viewbox-width: 100;
         viewbox-height: 100;
-        fill: #ffffff;
+        fill: Theme.text;
         commands: "M 15 0 L 95 50 L 15 100 Z";
     }
 }
 
-// The large pause icon in the centre of the screen, while paused and the OSD is hidden.
-export component PauseIcon inherits Rectangle {
-    width: 320px;
-    height: 320px;
-    border-radius: 160px;
-    background: #00000080;
+// The play or pause symbol in the centre of the screen: what the player does now. While
+// paused it stays after the overlay hides.
+export component CentreIcon inherits Rectangle {
+    in property <bool> paused;
 
-    PauseBars {
-        x: 80px;
-        y: 80px;
-        size: 160px;
+    width: 240px;
+    height: 240px;
+    border-radius: 120px;
+    border-width: 1px;
+    border-color: Theme.panel-ring;
+    background: #00000099;
+
+    if root.paused: PauseBars {
+        x: 70px;
+        y: 70px;
+        size: 100px;
+    }
+
+    if !root.paused: PlayTriangle {
+        x: 74px;
+        y: 70px;
+        size: 100px;
     }
 }
 
-// The bottom bar: title, play/pause state, seek bar and times, or LIVE.
+// A thin bar filled up to `progress`, with a knob at the end when `knob`.
+component ProgressBar inherits Rectangle {
+    in property <float> progress;
+    in property <bool> knob;
+
+    height: 12px;
+    border-radius: 6px;
+    background: #ffffff33;
+
+    fill := Rectangle {
+        x: 0;
+        width: parent.width * clamp(root.progress, 0, 1);
+        border-radius: 6px;
+        background: Theme.accent;
+    }
+
+    if root.knob: Rectangle {
+        x: fill.width - 16px;
+        y: -10px;
+        width: 32px;
+        height: 32px;
+        border-radius: 16px;
+        background: Theme.text;
+    }
+}
+
+// The whole overlay: the title and the clock at the top, the symbol in the centre and, at
+// the bottom, the seek bar and the times, or a live channel's programmes.
 export component Osd inherits Rectangle {
     in property <OsdView> view;
+    in property <string> clock;
 
-    height: 280px;
-    background: #000000b0;
+    Rectangle {
+        y: 0;
+        height: 260px;
+        background: @linear-gradient(180deg, #000000e6 0%, #000000b3 50%, #00000000 100%);
+    }
+
+    Rectangle {
+        y: parent.height - self.height;
+        height: 340px;
+        background: @linear-gradient(0deg, #000000e6 0%, #000000b3 60%, #00000000 100%);
+    }
+
+    InitialsTile {
+        x: 80px;
+        y: 48px;
+        initials: root.view.initials;
+        hue: root.view.hue;
+    }
+
+    HorizontalLayout {
+        x: 180px;
+        y: 48px;
+        width: parent.width - 180px - 400px;
+        height: 72px;
+        spacing: 28px;
+
+        Text {
+            min-width: 0px;
+            max-width: self.preferred-width;
+            horizontal-stretch: 1;
+            vertical-alignment: center;
+            overflow: elide;
+            text: root.view.title;
+            color: Theme.text;
+            font-size: 56px;
+            font-weight: 600;
+        }
+
+        if root.view.live: VerticalLayout {
+            horizontal-stretch: 0;
+            alignment: center;
+
+            LiveBadge { }
+        }
+
+        Rectangle {
+            horizontal-stretch: 1;
+        }
+    }
+
+    Text {
+        x: parent.width - 80px - self.width;
+        y: 48px;
+        width: 280px;
+        height: 72px;
+        horizontal-alignment: right;
+        vertical-alignment: center;
+        text: root.clock;
+        color: Theme.text;
+        font-size: 56px;
+    }
+
+    CentreIcon {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        paused: root.view.paused;
+    }
 
     Text {
         x: 80px;
-        y: 40px;
-        width: parent.width - 160px;
-        text: root.view.title;
-        color: #ffffff;
-        font-size: 64px;
+        y: parent.height - 190px;
+        width: parent.width - 560px;
         overflow: elide;
+        text: root.view.programmes;
+        color: Theme.text;
+        font-size: 40px;
     }
 
-    if root.view.paused: PauseBars {
-        x: 80px;
-        y: 160px;
-        size: 72px;
-    }
-
-    if !root.view.paused: PlayTriangle {
-        x: 80px;
-        y: 160px;
-        size: 72px;
-    }
-
-    if root.view.live: Rectangle {
-        x: 200px;
-        y: 164px;
-        width: 200px;
-        height: 64px;
-        border-radius: 12px;
-        background: #c62828;
-
-        Text {
-            width: parent.width;
-            height: parent.height;
-            text: "LIVE";
-            color: #ffffff;
-            font-size: 44px;
-            horizontal-alignment: center;
-            vertical-alignment: center;
-        }
-    }
-
-    if !root.view.live: Rectangle {
-        x: 200px;
-        y: 188px;
-        width: parent.width - 200px - 680px;
-        height: 16px;
-        border-radius: 8px;
-        background: #ffffff40;
-
-        Rectangle {
-            x: 0;
-            width: parent.width * clamp(root.view.progress, 0, 1);
-            border-radius: 8px;
-            background: #ffffff;
-        }
-    }
-
-    if !root.view.live: Text {
-        x: parent.width - 640px;
-        y: 160px;
+    Text {
+        x: parent.width - 80px - self.width;
+        y: parent.height - 190px;
         width: 560px;
         horizontal-alignment: right;
-        text: root.view.time;
-        color: #ffffff;
-        font-size: 56px;
+        text: root.view.live ? root.view.until : root.view.time;
+        color: Theme.text-high;
+        font-size: 40px;
+    }
+
+    if !root.view.live || root.view.until != "": ProgressBar {
+        x: 80px;
+        y: parent.height - 112px;
+        width: parent.width - 160px;
+        progress: root.view.progress;
+        knob: !root.view.live;
     }
 }
