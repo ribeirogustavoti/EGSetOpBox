@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// A row of the Add-ons page (Chat Master D-384, D-401): an add-on with its tile, its name and
-// type, its description, and its version and channels.
+// A row of the Add-ons page (Chat Master D-384, D-401): `Add Stremio add-on` with its field,
+// or an add-on with its tile, its name and type, its description, its version and channels,
+// its switch and, on a Stremio add-on, the trash. Icons: Lucide 1.94.0, ISC.
 
 import { Theme, FocusRing } from "theme.slint";
 import { InitialsTile } from "tile.slint";
+import { Switch } from "switch.slint";
 
 // What a row shows.
 export struct AddonItem {
@@ -37,6 +39,22 @@ export component AddonCard inherits Rectangle {
     height: 120px;
     border-radius: Theme.radius;
     background: root.focused && root.away ? Theme.selected : (root.focused || root.addon.add ? Theme.panel : transparent);
+
+    if root.addon.add: Rectangle {
+        x: 24px;
+        y: (parent.height - self.height) / 2;
+        width: 72px;
+        height: 72px;
+        border-radius: Theme.radius;
+        background: Theme.panel-ring;
+
+        Image {
+            width: 36px;
+            height: 36px;
+            source: @image-url("icons/plus.svg");
+            colorize: Theme.accent-light;
+        }
+    }
 
     if !root.addon.add: InitialsTile {
         x: 24px;
@@ -102,6 +120,65 @@ export component AddonCard inherits Rectangle {
         text: root.addon.description;
         color: root.focused ? Theme.text-high : Theme.text-mid;
         font-size: 32px;
+    }
+
+    if root.addon.add: Rectangle {
+        x: parent.width - self.width - 24px;
+        y: (parent.height - self.height) / 2;
+        width: 592px;
+        height: 72px;
+        border-radius: Theme.radius;
+        border-width: 1px;
+        border-color: Theme.panel-ring;
+        background: Theme.background;
+
+        Text {
+            x: 28px;
+            width: parent.width - 56px;
+            height: parent.height;
+            vertical-alignment: center;
+            overflow: elide;
+            text: root.addon.state == "" ? "https://…/manifest.json" : root.addon.state;
+            color: root.addon.state == "" ? Theme.text-faint : Theme.text;
+            font-size: 32px;
+        }
+    }
+
+    if !root.addon.add && root.addon.state == "": Switch {
+        x: parent.width - 124px - self.width;
+        y: (parent.height - self.height) / 2;
+        on: root.addon.on;
+    }
+
+    if !root.addon.add && root.addon.state != "": Text {
+        x: parent.width - self.width - 24px;
+        width: 200px;
+        height: parent.height;
+        horizontal-alignment: right;
+        vertical-alignment: center;
+        overflow: elide;
+        text: root.addon.state;
+        color: Theme.text-mid;
+        font-size: 32px;
+    }
+
+    if root.addon.stremio: Rectangle {
+        x: parent.width - self.width - 24px;
+        y: (parent.height - self.height) / 2;
+        width: 72px;
+        height: 72px;
+        border-radius: Theme.radius;
+
+        Image {
+            width: 40px;
+            height: 40px;
+            source: @image-url("icons/trash-2.svg");
+            colorize: root.on-trash ? Theme.live : Theme.text-low;
+        }
+
+        FocusRing {
+            shown: root.on-trash && !root.away;
+        }
     }
 
     FocusRing {
