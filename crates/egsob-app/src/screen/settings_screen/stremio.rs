@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! The Stremio add-on rows of Settings' Add-ons category (Chat Master D-332, D-345): `Add
-//! Stremio add-on`, above the loaded add-ons, and under them each stored add-on (`on`/`off`,
-//! OK toggles) and `Remove <name>`.
+//! The stored Stremio add-ons of the Add-ons section (Chat Master D-332, D-345, D-402):
+//! adding one from its URL, turning one on or off, and removing one with the trash on its row.
 
 use egsob_core::{
     Action, Store, StremioAdd, StremioAddon, log, remove_stremio, set_stremio_enabled,
@@ -17,20 +16,6 @@ pub const STREMIO_URL: &str = "stremio.url";
 
 /// The text-entry screen's title for a Stremio add-on's URL.
 pub const URL_TITLE: &str = "Stremio add-on URL";
-
-/// The first Stremio row.
-const ADD_TITLE: &str = "Add Stremio add-on";
-
-/// What OK on a Stremio row asks of the settings.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum StremioOk {
-    /// Nothing more.
-    Stay,
-    /// Open the text-entry screen for a URL.
-    Entry,
-    /// An add-on was turned on or off or removed.
-    Changed,
-}
 
 /// The stored Stremio add-ons, the one being added, and whether they changed since Home
 /// last asked.
@@ -61,48 +46,44 @@ impl StremioRows {
         self.addons.iter().filter(|addon| addon.enabled).count()
     }
 
-    /// How many rows there are.
+    /// How many add-ons are stored.
     pub fn len(&self) -> usize {
-        1 + 2 * self.addons.len()
+        self.addons.len()
     }
 
-    /// The name of row `row`.
-    pub fn label(&self, row: usize) -> String {
-        match (row.checked_sub(1), self.addon(row)) {
-            (Some(index), Some(addon)) if index % 2 == 0 => addon.name.clone(),
-            (Some(_), Some(addon)) => format!("Remove {}", addon.name),
-            _ => ADD_TITLE.to_owned(),
-        }
+    /// The name of add-on `index`.
+    pub fn name(&self, index: usize) -> &str {
+        (self.addons.get(index)).map_or("", |addon| addon.name.as_str())
     }
 
-    /// The value of row `row`: `adding…` on the first row while an add-on is being added,
-    /// `on` or `off` on an add-on's row.
-    pub fn value(&self, row: usize) -> String {
-        match (row.checked_sub(1), self.addon(row)) {
-            (None, _) if self.adding.is_some() => "adding…".to_owned(),
-            (Some(index), Some(addon)) if index % 2 == 0 => {
-                if addon.enabled { "On" } else { "Off" }.to_owned()
-            }
-            _ => String::new(),
-        }
+    /// Whether add-on `index` is turned on.
+    pub fn is_on(&self, index: usize) -> bool {
+        self.addons.get(index).is_some_and(|addon| addon.enabled)
     }
 
-    /// What OK does on row `row`: the first row asks for a URL (not while an add-on is
-    /// being added), an add-on's row turns it on or off, `Remove <name>` removes it.
-    pub fn ok(&mut self, row: usize, store: &Store) -> StremioOk {
-        let changed = match (row.checked_sub(1), self.addon(row)) {
-            (None, _) if self.adding.is_none() => return StremioOk::Entry,
-            (Some(index), Some(addon)) if index % 2 == 0 => {
-                set_stremio_enabled(store, addon, !addon.enabled)
-            }
-            (Some(_), Some(addon)) => remove_stremio(store, addon),
-            _ => false,
-        };
-        if !changed {
-            return StremioOk::Stay;
+    /// Whether an add-on is being added.
+    pub fn is_adding(&self) -> bool {
+        self.adding.is_some()
+    }
+
+    /// Turns add-on `index` on when it is off, else off; true when it changed.
+    pub fn toggle(&mut self, index: usize, store: &Store) -> bool {
+        let changed = (self.addons.get(index))
+            .is_some_and(|addon| set_stremio_enabled(store, addon, !addon.enabled));
+        self.reload_if(changed, store)
+    }
+
+    /// Removes add-on `index`; true when it is gone.
+    pub fn remove(&mut self, index: usize, store: &Store) -> bool {
+        let changed = (self.addons.get(index)).is_some_and(|addon| remove_stremio(store, addon));
+        self.reload_if(changed, store)
+    }
+
+    fn reload_if(&mut self, changed: bool, store: &Store) -> bool {
+        if changed {
+            self.reload(store);
         }
-        self.reload(store);
-        StremioOk::Changed
+        changed
     }
 
     /// Starts adding the add-on whose manifest is at `url`.
@@ -123,11 +104,6 @@ impl StremioRows {
         true
     }
 
-    /// The add-on of row `row`.
-    fn addon(&self, row: usize) -> Option<&StremioAddon> {
-        self.addons.get(row.checked_sub(1)? / 2)
-    }
-
     /// Whether an add-on was added, turned on or off or removed since the last call.
     pub fn take_changed(&mut self) -> bool {
         std::mem::take(&mut self.changed)
@@ -144,29 +120,45 @@ impl StremioRows {
 }
 
 impl SettingsScreen {
-    /// How many rows the Add-ons category has: the loaded add-ons, then the Stremio rows.
+    /// How many rows the Add-ons section has: `Add Stremio add-on`, the loaded add-ons and the
+    /// Stremio add-ons.
     pub(super) fn addon_rows(&self) -> usize {
-        self.addons.names().count() + self.stremio.len()
+        1 + self.addons.names().count() + self.stremio.len()
     }
 
-    /// OK, Left or Right on row `row` of the Add-ons category: on a loaded add-on OK opens its
-    /// page and Left and Right enable or disable it (true when it changed, D-372); OK on a
-    /// Stremio row acts on it (D-332).
+    /// OK, Left or Right on row `row` of the Add-ons section (D-402): on the first row OK asks
+    /// for a URL, not while an add-on is being added; on a loaded add-on OK opens its page and
+    /// Left and Right enable or disable it (true when it changed, D-372); on a Stremio add-on
+    /// OK turns it on or off, Right goes to its trash, where OK removes it, and Left back.
     pub(super) fn on_addon_row(&mut self, row: usize, action: Action) -> bool {
-        let row = match self.addon_at(row) {
+        match self.addon_at(row) {
             AddonRow::Loaded(index) => return self.on_loaded_row(index, action),
-            AddonRow::Add => 0,
-            AddonRow::Stremio(index) => index + 1,
-        };
-        let (Action::Ok, Ok(store)) = (action, &self.store) else {
-            return false;
-        };
-        match self.stremio.ok(row, store) {
-            StremioOk::Entry => self.entry = Some(EntryScreen::new(STREMIO_URL, URL_TITLE, false)),
-            StremioOk::Changed => self.update_rows(),
-            StremioOk::Stay => {}
+            AddonRow::Add if action == Action::Ok => self.ask_url(),
+            AddonRow::Add => {}
+            AddonRow::Stremio(index) => self.on_stremio_row(index, action),
         }
         false
+    }
+
+    /// Opens the text-entry screen for a URL, with a database, unless one is being added.
+    fn ask_url(&mut self) {
+        if self.store.is_ok() && !self.stremio.is_adding() {
+            self.entry = Some(EntryScreen::new(STREMIO_URL, URL_TITLE, false));
+        }
+    }
+
+    /// OK, Left or Right on Stremio add-on `index`.
+    fn on_stremio_row(&mut self, index: usize, action: Action) {
+        let (Some(focus), Ok(store)) = (&mut self.focus, &self.store) else {
+            return;
+        };
+        if action != Action::Ok {
+            focus.set_on_trash(action == Action::Right);
+        } else if !focus.on_trash() {
+            self.stremio.toggle(index, store);
+        } else if self.stremio.remove(index, store) {
+            self.update_rows();
+        }
     }
 
     /// Takes the Stremio add-on being added once its manifest was read; true when the
