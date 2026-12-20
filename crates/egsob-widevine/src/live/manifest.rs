@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! The manifest of a live DASH stream: its streams, their segments, and the ones that play.
 
+use std::time::Duration;
+
 use quick_xml::events::{BytesStart, Event};
 use quick_xml::{Reader, XmlVersion};
 
@@ -51,6 +53,11 @@ impl Representation {
     #[must_use]
     pub fn micros(&self, time: u64) -> u128 {
         u128::from(time) * 1_000_000 / u128::from(self.timescale.max(1))
+    }
+
+    /// How long a segment of the length `time` plays.
+    pub(super) fn lasting(&self, time: u64) -> Duration {
+        Duration::from_micros(u64::try_from(self.micros(time)).unwrap_or(u64::MAX))
     }
 }
 
