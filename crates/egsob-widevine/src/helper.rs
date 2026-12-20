@@ -7,7 +7,7 @@
 //! - any failure → `error`, reason
 
 use std::fs::File;
-use std::io::{BufRead, Read, Write};
+use std::io::{BufRead, ErrorKind, Read, Write};
 use std::path::Path;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
@@ -57,13 +57,18 @@ pub fn run(path: &Path, input: impl BufRead, mut output: impl Write) -> Result<(
     let streams = Arc::clone(&helper);
     let port = server::start(move |path: &str| {
         let (source, video) = streams.find(path)?;
-        let helper = Arc::clone(&streams);
+        let (helper, path) = (Arc::clone(&streams), path.to_owned());
         Some(move |out: &mut dyn Write| {
             let (fetcher, module) = (&helper.fetcher, helper.licences.module());
-            match source {
+            let result = match source {
                 Source::Film(tracks) => tracks[usize::from(!video)].write(fetcher, module, out),
                 Source::Live(live) => live.write(fetcher, module, video, out),
-            }
+            };
+            // Opening another stream takes this one's licence away: that is no failure.
+            result.map_err(|error| match helper.find(&path) {
+                Some(_) => error,
+                None => WidevineError::Io(ErrorKind::ConnectionAborted.into()),
+            })
         })
     })?;
     for line in input.lines() {
