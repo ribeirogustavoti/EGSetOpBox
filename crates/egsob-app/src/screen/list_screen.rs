@@ -10,10 +10,13 @@ use egsob_core::{Action, Channel, Store, log};
 use slint::{ModelRc, SharedString, VecModel};
 
 use super::groups::Groups;
-use super::list::{ListFocus, ROWS};
+use super::list::ListFocus;
 use super::{State, guide_grid, sections};
 use crate::autoplay::Screen;
 use crate::ui::Placeholder;
+
+/// Rows that fit on the screen (D-257).
+pub(super) const ROWS: usize = 8;
 
 /// The list's only row when no add-on gives a channel (D-373); the add-ons are in their own
 /// section (M11).
@@ -81,7 +84,7 @@ fn toggle_favourite(state: &mut State, index: usize) {
 /// A new list focus on the first row of the group shown, and its titles shown again.
 pub(super) fn reset(state: &mut State) {
     let rows = state.groups.visible(&state.channels).len();
-    state.list = ListFocus::new(rows);
+    state.list = ListFocus::new(rows, ROWS);
     state.shown_top = None;
 }
 
