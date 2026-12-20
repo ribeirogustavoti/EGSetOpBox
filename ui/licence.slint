@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Google's licence text for the Widevine module, with `I accept` and `Cancel`, shown before
-// the first protected channel plays (Chat Master D-350, D-356).
+// the first protected channel plays (Chat Master D-350, D-356, D-403).
+
+import { Theme, FocusRing } from "theme.slint";
 
 export struct LicenceView {
     visible: bool,
@@ -24,24 +26,25 @@ export component Licence inherits Rectangle {
     in property <LicenceView> view;
     in property <string> clock;
 
-    background: #101010;
+    background: Theme.background;
 
     Text {
         x: 80px;
-        y: 60px;
+        y: 48px;
         text: "Google Widevine";
-        color: #ffffff;
-        font-size: 72px;
+        color: Theme.text;
+        font-size: 56px;
+        font-weight: 600;
     }
 
     Text {
         x: 0;
-        y: 60px;
+        y: 48px;
         width: parent.width - 80px;
         horizontal-alignment: right;
         text: root.clock;
-        color: #ffffff;
-        font-size: 72px;
+        color: Theme.text;
+        font-size: 56px;
     }
 
     Text {
@@ -50,7 +53,7 @@ export component Licence inherits Rectangle {
         width: parent.width - 160px;
         wrap: word-wrap;
         text: "“" + root.view.channel + "” is protected. Playing it needs Google's Widevine module, which this box downloads from Google only after you accept Google's terms:";
-        color: #9a9a9a;
+        color: Theme.text-mid;
         font-size: 40px;
     }
 
@@ -59,8 +62,10 @@ export component Licence inherits Rectangle {
         y: 340px;
         width: parent.width - 160px;
         height: 480px;
-        border-radius: 12px;
-        background: #2a2a2a;
+        border-radius: Theme.radius;
+        border-width: 1px;
+        border-color: Theme.panel-ring;
+        background: Theme.panel;
         clip: true;
 
         Text {
@@ -69,7 +74,7 @@ export component Licence inherits Rectangle {
             width: parent.width - 80px;
             wrap: word-wrap;
             text: root.view.text;
-            color: #ffffff;
+            color: Theme.text-high;
             font-size: 36px;
         }
     }
@@ -80,7 +85,7 @@ export component Licence inherits Rectangle {
         width: parent.width;
         horizontal-alignment: center;
         text: "Downloading the module from Google…";
-        color: #ffffff;
+        color: Theme.text;
         font-size: 48px;
     }
 
@@ -89,8 +94,8 @@ export component Licence inherits Rectangle {
         y: 870px;
         width: 400px;
         height: 100px;
-        border-radius: 12px;
-        background: index == root.view.focus ? #2a6ad8 : #2a2a2a;
+        border-radius: Theme.radius;
+        background: Theme.panel-ring;
 
         Text {
             width: parent.width;
@@ -98,8 +103,12 @@ export component Licence inherits Rectangle {
             horizontal-alignment: center;
             vertical-alignment: center;
             text: label;
-            color: #ffffff;
+            color: Theme.text;
             font-size: 48px;
+        }
+
+        FocusRing {
+            shown: index == root.view.focus;
         }
 
         TouchArea {
