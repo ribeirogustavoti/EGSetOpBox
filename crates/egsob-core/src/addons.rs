@@ -112,6 +112,17 @@ impl LoadedAddons {
         })
     }
 
+    /// What the row of the loaded add-on at `index` shows on the Add-ons page (D-401).
+    #[must_use]
+    pub fn summary(&self, index: usize) -> Option<AddonSummary> {
+        let manifest = &self.addons.get(index)?.manifest;
+        Some(AddonSummary {
+            description: manifest.addon.description.clone().unwrap_or_default(),
+            version: manifest.addon.version.clone(),
+            channels: manifest.channels.len(),
+        })
+    }
+
     /// The channels of every loaded add-on, enabled or not, whose manifest gives an `epg_id`
     /// (D-310), for the guide updates.
     #[must_use]
@@ -169,6 +180,17 @@ pub struct AddonFacts {
     pub account: Option<String>,
     /// The name of the account's user name row, e.g. `E-mail`.
     pub account_label: String,
+}
+
+/// What an add-on's row on the Add-ons page shows besides its name (D-401).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AddonSummary {
+    /// What it gives, for people; empty when its manifest does not say.
+    pub description: String,
+    /// The version in use.
+    pub version: String,
+    /// How many channels it gives.
+    pub channels: usize,
 }
 
 /// Tells when the daily update has put an add-on update in place (D-371): the stamp in the

@@ -7,7 +7,9 @@ use std::path::{Path, PathBuf};
 use std::thread;
 use std::time::Duration;
 
-use egsob_core::{LiveResolve, LoadedAddons, Store, Stream, TestItem, TestSource, channel_list};
+use egsob_core::{
+    AddonSummary, LiveResolve, LoadedAddons, Store, Stream, TestItem, TestSource, channel_list,
+};
 
 /// The add-ons the image ships (Chat Master D-284).
 const SHIPPED: &str = concat!(
@@ -176,5 +178,41 @@ fn with_one_of_two_addons_disabled_one_is_counted() {
     store.set_addon_enabled("test.other", false).unwrap();
     assert_eq!(addons.enabled_count(Some(&store)), 1);
     assert_eq!(addons.enabled_count(None), 2);
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn a_summary_has_the_description_the_version_and_the_number_of_channels() {
+    let dir = temp_dir("summary").unwrap();
+    fs::create_dir_all(dir.join("addons/test.other")).unwrap();
+    let other = r#"
+[addon]
+id = "test.other"
+name = "Other"
+version = "2.3.0"
+api = 1
+description = "One channel of news"
+
+[[channel]]
+name = "HLS"
+url = "https://example.org/live.m3u8"
+"#;
+    fs::write(dir.join("addons/test.other/manifest.toml"), other).unwrap();
+    let addons = LoadedAddons::load(&dir.join("addons"), None);
+    let names: Vec<&str> = addons.names().map(|(_, name)| name).collect();
+    assert_eq!(names, ["Multi", "Other"]);
+    let multi = AddonSummary {
+        description: String::new(),
+        version: "1.0.0".to_owned(),
+        channels: 3,
+    };
+    let other = AddonSummary {
+        description: "One channel of news".to_owned(),
+        version: "2.3.0".to_owned(),
+        channels: 1,
+    };
+    assert_eq!(addons.summary(0), Some(multi));
+    assert_eq!(addons.summary(1), Some(other));
+    assert_eq!(addons.summary(2), None);
     fs::remove_dir_all(dir).unwrap();
 }
