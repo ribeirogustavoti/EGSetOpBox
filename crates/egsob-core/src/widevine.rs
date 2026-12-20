@@ -5,7 +5,7 @@
 use std::path::Path;
 use std::process::Command;
 use std::sync::{Mutex, PoisonError, Weak};
-use std::time::{Duration, SystemTime};
+use std::time::{Duration, Instant, SystemTime};
 use std::{fs, io};
 
 use egsob_widevine::client::Client;
@@ -25,6 +25,9 @@ const MODULE_PATH: &str = "/var/lib/egsob/widevine/libwidevinecdm.so";
 /// Longest wait for a stream to open.
 const OPEN_TIME: Duration = Duration::from_secs(60);
 
+/// The smallest jump of the box's clock after which the helper is replaced.
+const CLOCK_JUMP: Duration = Duration::from_secs(5);
+
 /// The running helper, which stays between streams.
 static HELPER: Mutex<Option<Running>> = Mutex::new(None);
 
@@ -32,6 +35,29 @@ struct Running {
     client: Client,
     /// When its module was put on the box: an update brings another one.
     module: Option<SystemTime>,
+    started: Moment,
+}
+
+/// A moment on the box's clock, which can be put right, and on the steady one.
+#[derive(Debug, Clone, Copy)]
+struct Moment {
+    clock: SystemTime,
+    steady: Instant,
+}
+
+impl Moment {
+    fn now() -> Self {
+        Self {
+            clock: SystemTime::now(),
+            steady: Instant::now(),
+        }
+    }
+
+    /// Whether the box's clock jumped between this moment and the later one `now`.
+    fn jumped(self, now: Self) -> bool {
+        let expected = self.clock + now.steady.duration_since(self.steady);
+        (now.clock.duration_since(expected)).unwrap_or_else(|early| early.duration()) > CLOCK_JUMP
+    }
 }
 
 /// A DASH stream protected by Widevine.
@@ -87,14 +113,19 @@ pub fn start_widevine_helper() {
 }
 
 /// `helper` when it still runs, with the module now at `module`; else a new one, which is
-/// this program started again.
+/// this program started again. Google's module becomes very slow when the clock jumps while
+/// it runs, as it does when a Pi has started (Chat Master D-415), so that takes a new one too.
 fn keep_or_start(helper: Option<Running>, module: &Path) -> Result<Running, CoreError> {
     let installed = fs::metadata(module).and_then(|file| file.modified()).ok();
+    let started = Moment::now();
     if let Some(mut running) = helper
         && running.module == installed
         && running.client.is_running()
     {
-        return Ok(running);
+        if !running.started.jumped(started) {
+            return Ok(running);
+        }
+        log::info("the clock was put right: new Widevine helper");
     }
     let program = std::env::current_exe().map_err(CoreError::service)?;
     let client = Client::start(Command::new(program).arg("--widevine").arg(module))
@@ -102,6 +133,7 @@ fn keep_or_start(helper: Option<Running>, module: &Path) -> Result<Running, Core
     Ok(Running {
         client,
         module: installed,
+        started,
     })
 }
 
