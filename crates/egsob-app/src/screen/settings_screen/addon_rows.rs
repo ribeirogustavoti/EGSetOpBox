@@ -1,12 +1,50 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! The loaded add-ons' rows of Settings' Add-ons category (Chat Master D-289): each one's
-//! state, and turning it on or off.
+//! The rows of the Add-ons section (Chat Master D-289, D-332): the loaded add-ons, then
+//! the Stremio rows; each loaded add-on's state, and turning it on or
+//! off.
 
 use egsob_core::log;
 
 use super::SettingsScreen;
 
+/// A row of the Add-ons section.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AddonRow {
+    /// The loaded add-on at this index.
+    Loaded(usize),
+    /// `Add Stremio add-on`.
+    Add,
+    /// The row at this index of the stored Stremio add-ons.
+    Stremio(usize),
+}
+
+impl AddonRow {
+    /// Row `row` of the section with `loaded` loaded add-ons.
+    pub fn at(row: usize, loaded: usize) -> Self {
+        match row.checked_sub(loaded) {
+            None => Self::Loaded(row),
+            Some(0) => Self::Add,
+            Some(index) => Self::Stremio(index - 1),
+        }
+    }
+}
+
 impl SettingsScreen {
+    /// What row `row` of the section is.
+    pub(super) fn addon_at(&self, row: usize) -> AddonRow {
+        AddonRow::at(row, self.addons.names().count())
+    }
+
+    /// The label of row `row` of the section.
+    pub(super) fn addon_label(&self, row: usize) -> String {
+        match self.addon_at(row) {
+            AddonRow::Loaded(index) => (self.addons.names().nth(index))
+                .map_or_else(String::new, |(_, name)| name.to_owned()),
+            AddonRow::Add => self.stremio.label(0),
+            AddonRow::Stremio(index) => self.stremio.label(index + 1),
+        }
+    }
+
     /// How many add-ons are on: the box's enabled add-ons and the Stremio add-ons turned
     /// on (the Sources box, M11).
     pub fn addons_on(&self) -> usize {
@@ -37,9 +75,10 @@ impl SettingsScreen {
     /// The Add-ons category's row value (D-289, D-332): a loaded add-on's, else a Stremio
     /// row's.
     pub(super) fn addon_value(&self, row: usize) -> String {
-        match row.checked_sub(self.addons.names().count()) {
-            Some(row) => self.stremio.value(row),
-            None => self.enabled_value(row),
+        match self.addon_at(row) {
+            AddonRow::Loaded(index) => self.enabled_value(index),
+            AddonRow::Add => self.stremio.value(0),
+            AddonRow::Stremio(index) => self.stremio.value(index + 1),
         }
     }
 
@@ -59,3 +98,6 @@ impl SettingsScreen {
         }
     }
 }
+
+#[cfg(test)]
+mod tests;
