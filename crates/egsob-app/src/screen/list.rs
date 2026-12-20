@@ -1,23 +1,24 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! The focus and the scroll of the test list (Chat Master D-250, D-257).
-
-/// Rows that fit on the screen (D-257).
-pub const ROWS: usize = 8;
+//! The focus and the scroll of a list: Live TV's channels and the guide grid's (Chat Master
+//! D-250, D-257, D-311).
 
 /// The focused item and the first row on screen; the focus is always on screen.
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
 pub struct ListFocus {
     len: usize,
+    /// The rows that fit on the screen.
+    rows: usize,
     focus: usize,
     top: usize,
 }
 
 impl ListFocus {
-    /// A list of `len` items with the first one focused.
+    /// A list of `len` items, `rows` of them on screen, with the first one focused.
     #[must_use]
-    pub fn new(len: usize) -> Self {
+    pub fn new(len: usize, rows: usize) -> Self {
         Self {
             len,
+            rows,
             focus: 0,
             top: 0,
         }
@@ -46,8 +47,8 @@ impl ListFocus {
         self.focus = index.min(self.len.saturating_sub(1));
         if self.focus < self.top {
             self.top = self.focus;
-        } else if self.focus >= self.top + ROWS {
-            self.top = self.focus + 1 - ROWS;
+        } else if self.focus >= self.top + self.rows {
+            self.top = self.focus + 1 - self.rows;
         }
     }
 }

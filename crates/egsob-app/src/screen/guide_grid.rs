@@ -9,8 +9,11 @@ use egsob_core::{Action, Channel, Programme, Store};
 use slint::{ModelRc, SharedString, VecModel};
 
 use super::State;
-use super::list::{ListFocus, ROWS};
+use super::list::ListFocus;
 use crate::ui::{GuideBlock, Placeholder};
+
+/// The channels that fit on the screen.
+const ROWS: usize = 8;
 
 /// The time across the grid: 3 hours.
 const SPAN: i64 = 3 * 3_600;
@@ -38,7 +41,7 @@ impl GuideGrid {
         row: usize,
         now: i64,
     ) -> Self {
-        let mut focus = ListFocus::new(rows.len());
+        let mut focus = ListFocus::new(rows.len(), ROWS);
         focus.set(row);
         let mut grid = Self {
             from: now - now.rem_euclid(HALF_HOUR),
