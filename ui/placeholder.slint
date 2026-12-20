@@ -18,9 +18,10 @@ import { ZapBox } from "zap.slint";
 import { Shell, FrameView, Frame } from "shell.slint";
 import { Reveal } from "reveal.slint";
 import { ChannelRow } from "channel.slint";
-import { AddonCard, AddonItem } from "addon.slint";
+import { AddonsPage, AddonsView, AddonsMouse } from "addons.slint";
+import { AddonItem } from "addon.slint";
 
-export { SettingsRow, EntryKey, GuideBlock, HomeView, HomeRow, HomePoster, DetailsView, BannerView, LicenceView, LicenceButtons, KeyAction, FrameView, ChannelRow, AddonItem }
+export { SettingsRow, EntryKey, GuideBlock, HomeView, HomeRow, HomePoster, DetailsView, BannerView, LicenceView, LicenceButtons, KeyAction, FrameView, ChannelRow, AddonItem, AddonsView, AddonsMouse }
 
 export component Placeholder inherits Window {
     in property <string> build-line;
@@ -73,6 +74,8 @@ export component Placeholder inherits Window {
     in property <[SettingsRow]> settings-rows;
     in property <bool> settings-in-rows;
     in property <int> settings-row;
+    // The Add-ons page (D-401) instead of the settings' rows, when `addons.visible`.
+    in property <AddonsView> addons;
     // true: the text-entry screen (D-270) over the settings; the error and the video win.
     in property <bool> entry-visible: false;
     in property <string> entry-title;
@@ -196,7 +199,25 @@ export component Placeholder inherits Window {
             }
         }
 
-        if root.settings-screen-visible: SettingsScreen {
+        if root.settings-screen-visible && root.addons.visible: AddonsPage {
+            x: 0;
+            y: 0;
+            width: parent.width;
+            height: parent.height;
+            view: root.addons;
+            away: root.frame.focused;
+            moved => {
+                root.pointer-moved();
+            }
+            ok => {
+                root.action(KeyAction.ok);
+            }
+            back => {
+                root.action(KeyAction.back);
+            }
+        }
+
+        if root.settings-screen-visible && !root.addons.visible: SettingsScreen {
             x: 0;
             y: 0;
             width: parent.width;

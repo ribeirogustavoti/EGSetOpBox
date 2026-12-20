@@ -1,0 +1,73 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// The Add-ons page inside the frame (Chat Master D-384, D-401): its rows on screen, the
+// focused one ringed, or its trash (on grey while the sidebar has the focus). The mouse
+// focuses the row or the trash under it, a left click is OK and a right click Back (D-251).
+
+import { Frame } from "shell.slint";
+import { AddonCard, AddonItem } from "addon.slint";
+
+// What the page shows.
+export struct AddonsView {
+    visible: bool,
+    // The rows on screen: at most 6, the ones that fit.
+    rows: [AddonItem],
+    // Index in `rows` of the focused row, and whether the focus is on its trash.
+    focus: int,
+    on-trash: bool,
+}
+
+// The mouse is over row `row` of the rows on screen, on its trash or not (D-251).
+export global AddonsMouse {
+    callback hovered(int, bool);
+}
+
+export component AddonsPage inherits Rectangle {
+    in property <AddonsView> view;
+    // true: the sidebar has the focus.
+    in property <bool> away;
+
+    // The pointer moved; a left click; a right click.
+    callback moved();
+    callback ok();
+    callback back();
+
+    property <length> step: 132px;
+
+    for item[index] in root.view.rows: AddonCard {
+        x: Frame.content-x;
+        y: Frame.content-y + index * root.step;
+        width: parent.width - 2 * Frame.content-x;
+        addon: item;
+        focused: index == root.view.focus;
+        on-trash: index == root.view.focus && root.view.on-trash;
+        away: root.away;
+    }
+
+    TouchArea {
+        width: parent.width;
+        height: parent.height;
+        changed mouse-x => {
+            root.pointer-at(self.mouse-x, self.mouse-y);
+        }
+        changed mouse-y => {
+            root.pointer-at(self.mouse-x, self.mouse-y);
+        }
+        clicked => {
+            root.ok();
+        }
+        pointer-event(event) => {
+            if event.button == PointerEventButton.right && event.kind == PointerEventKind.up {
+                root.back();
+            }
+        }
+    }
+
+    function pointer-at(x: length, y: length) {
+        root.moved();
+        let row = Math.floor((y - Frame.content-y) / root.step);
+        if x >= Frame.content-x && x <= root.width - Frame.content-x && y >= Frame.content-y
+            && row < root.view.rows.length && y - Frame.content-y - row * root.step <= 120px {
+            AddonsMouse.hovered(row, x >= root.width - Frame.content-x - 110px);
+        }
+    }
+}
