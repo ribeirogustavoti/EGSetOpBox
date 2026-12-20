@@ -25,6 +25,7 @@ mod callbacks;
 mod details;
 mod digits;
 mod entry_screen;
+mod failure;
 mod frame;
 mod groups;
 mod guide;
@@ -200,9 +201,9 @@ fn on_key(state: &mut State, playback: Playback, action: Option<Action>) {
     }
 }
 
-/// One tick: passes the player's events on, stops a failed item, starts the next item when
-/// due (after an error), loads a resolved live stream, shows the screen and the OSD, and
-/// writes the frame statistics.
+/// One tick: passes the player's events on, stops a failed item and writes why it failed
+/// (D-399), starts the next item when due (after an error), loads a resolved live stream,
+/// shows the screen and the OSD, and writes the frame statistics.
 fn step(state: &mut State, playback: Playback, window: &Placeholder) {
     let now = Instant::now();
     while let Some(event) = playback.next_event() {
@@ -215,6 +216,7 @@ fn step(state: &mut State, playback: Playback, window: &Placeholder) {
     }
     let autoplay = &mut state.autoplay;
     if autoplay.take_stop() {
+        failure::log_failure(&autoplay.screen(now));
         state.loader = Loader::default();
         if let Err(error) = playback.stop() {
             log::warn(&format!("stop: {error}"));
