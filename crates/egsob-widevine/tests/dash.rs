@@ -72,8 +72,14 @@ fn a_manifest_without_playable_streams_is_an_error() {
         let error = choose_streams(&manifest(&film()[range]), BASE).unwrap_err();
         error.to_string()
     };
-    assert_eq!(only(0..1), "manifest: no AAC audio that the box plays");
-    assert_eq!(only(1..4), "manifest: no H.264 video that the box plays");
+    assert_eq!(
+        only(0..1),
+        "the channel's stream cannot be read (no AAC audio that the box plays)"
+    );
+    assert_eq!(
+        only(1..4),
+        "the channel's stream cannot be read (no H.264 video that the box plays)"
+    );
     let templates = manifest(&film()).replace("SegmentBase", "SegmentTemplate");
     assert!(choose_streams(&templates, BASE).is_err());
     let damaged = manifest(&film()).replace("101-200", "200-101");

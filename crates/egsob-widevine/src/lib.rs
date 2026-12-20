@@ -47,14 +47,17 @@ pub enum WidevineError {
 impl fmt::Display for WidevineError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Manifest(message) => write!(f, "manifest: {message}"),
+            Self::Manifest(message) | Self::Mp4(message) => {
+                write!(f, "the channel's stream cannot be read ({message})")
+            }
             Self::Module(message) => write!(f, "Widevine module: {message}"),
-            Self::Http { host, message } => write!(f, "{host}: {message}"),
+            Self::Http { host, message } => {
+                write!(f, "{host} did not answer as expected ({message})")
+            }
             Self::Io(error) => write!(f, "{error}"),
             Self::Licence(message) => write!(f, "licence: {message}"),
             Self::Helper(message) => write!(f, "Widevine helper: {message}"),
             Self::Refused(message) => write!(f, "{message}"),
-            Self::Mp4(message) => write!(f, "MP4: {message}"),
         }
     }
 }

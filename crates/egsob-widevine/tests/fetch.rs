@@ -52,7 +52,7 @@ fn a_part_of_another_size_is_an_error() {
         .unwrap_err();
     assert_eq!(
         error.to_string(),
-        "127.0.0.1: a part of a file is incomplete"
+        "127.0.0.1 did not answer as expected (a part of a file is incomplete)"
     );
 }
 
@@ -83,7 +83,10 @@ fn an_error_names_the_host_and_not_the_rest_of_the_url() {
     let error = Fetcher::default()
         .text(&format!("http://{address}/m.mpd?token=secret"))
         .unwrap_err();
-    assert_eq!(error.to_string(), "127.0.0.1: http status: 503");
+    assert_eq!(
+        error.to_string(),
+        "127.0.0.1 did not answer as expected (http status: 503)"
+    );
     let error = Fetcher::default().text("secret url").unwrap_err();
     assert!(!error.to_string().contains("secret"));
 }
