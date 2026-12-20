@@ -5,6 +5,7 @@
 
 use std::path::Path;
 use std::sync::mpsc::{self, Receiver, TryRecvError};
+use std::sync::{Arc, Weak};
 use std::thread;
 use std::time::Duration;
 
@@ -48,6 +49,8 @@ pub struct AddonScript {
 /// A live channel being resolved on its own thread. Dropping it abandons the result.
 pub struct LiveResolve {
     receiver: Receiver<Result<Stream, CoreError>>,
+    /// Goes with the resolve, so its thread can tell that nobody waits any more.
+    _wanted: Arc<()>,
 }
 
 impl LiveResolve {
@@ -79,13 +82,24 @@ impl LiveResolve {
 
     /// Resolves `page` with the tools in `state_dir` on its own thread.
     fn spawn(state_dir: &Path, page: Page) -> Self {
-        let (sender, receiver) = mpsc::channel();
         let paths = ToolPaths::new(state_dir);
+        Self::run(move |_| resolve(&paths, &page))
+    }
+
+    /// Runs `work` on its own thread; what it is given has no owner left once the resolve is
+    /// abandoned.
+    fn run(work: impl FnOnce(&Weak<()>) -> Result<Stream, CoreError> + Send + 'static) -> Self {
+        let (sender, receiver) = mpsc::channel();
+        let wanted = Arc::new(());
+        let seen = Arc::downgrade(&wanted);
         thread::spawn(move || {
             // The receiver is gone when the resolve was abandoned; the result is not needed.
-            sender.send(resolve(&paths, &page)).ok();
+            sender.send(work(&seen)).ok();
         });
-        Self { receiver }
+        Self {
+            receiver,
+            _wanted: wanted,
+        }
     }
 
     /// Starts running the add-on script of `script`; a `yt:` result is then resolved with
@@ -98,13 +112,8 @@ impl LiveResolve {
     /// Like [`LiveResolve::start_script`], with the tools and the accounts in `state_dir`.
     #[must_use]
     pub fn start_script_in(state_dir: &Path, script: &AddonScript) -> Self {
-        let (sender, receiver) = mpsc::channel();
         let (state_dir, script) = (state_dir.to_owned(), script.clone());
-        thread::spawn(move || {
-            // The receiver is gone when the resolve was abandoned; the result is not needed.
-            sender.send(resolve_script(&state_dir, &script)).ok();
-        });
-        Self { receiver }
+        Self::run(move |wanted| resolve_script(&state_dir, &script, wanted))
     }
 
     /// Whether `url` is checked for DRM before it plays: an `http(s)` URL ending in `.m3u8`
@@ -119,17 +128,14 @@ impl LiveResolve {
     /// the player reports its own error (D-309).
     #[must_use]
     pub fn start_url(url: &str) -> Self {
-        let (sender, receiver) = mpsc::channel();
         let url = url.to_owned();
-        thread::spawn(move || {
-            let result = check_drm(&url).map(|()| Stream {
+        Self::run(move |_| {
+            check_drm(&url)?;
+            Ok(Stream {
                 video: url,
                 audio: None,
-            });
-            // The receiver is gone when the resolve was abandoned; the result is not needed.
-            sender.send(result).ok();
-        });
-        Self { receiver }
+            })
+        })
     }
 
     /// Starts opening the Widevine stream `stream` with the box's module (D-354).
@@ -141,13 +147,8 @@ impl LiveResolve {
     /// Like [`LiveResolve::start_widevine`], with the module at `module`.
     #[must_use]
     pub fn start_widevine_with(module: &Path, stream: &WidevineStream) -> Self {
-        let (sender, receiver) = mpsc::channel();
         let (module, stream) = (module.to_owned(), stream.clone());
-        thread::spawn(move || {
-            // The receiver is gone when the resolve was abandoned; the result is not needed.
-            sender.send(widevine::open(&module, &stream)).ok();
-        });
-        Self { receiver }
+        Self::run(move |wanted| widevine::open(&module, &stream, wanted))
     }
 
     /// The result once the resolve has finished, without waiting; `None` while it runs.
@@ -189,11 +190,15 @@ fn resolve(paths: &ToolPaths, page: &Page) -> Result<Stream, CoreError> {
 
 /// Runs `script`; a URL plays as it is, a video channel goes through yt-dlp and a protected
 /// stream through the Widevine helper.
-fn resolve_script(state_dir: &Path, script: &AddonScript) -> Result<Stream, CoreError> {
+fn resolve_script(
+    state_dir: &Path,
+    script: &AddonScript,
+    wanted: &Weak<()>,
+) -> Result<Stream, CoreError> {
     match account::run(state_dir, script)? {
         (ScriptStream::Url(manifest), Some(licence)) => {
             let stream = WidevineStream { manifest, licence };
-            widevine::open(widevine::module_path(), &stream)
+            widevine::open(widevine::module_path(), &stream, wanted)
         }
         (ScriptStream::Url(video), None) => {
             check_drm(&video)?;

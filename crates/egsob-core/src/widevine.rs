@@ -4,7 +4,7 @@
 
 use std::path::Path;
 use std::process::Command;
-use std::sync::{Mutex, PoisonError};
+use std::sync::{Mutex, PoisonError, Weak};
 use std::time::{Duration, SystemTime};
 use std::{fs, io};
 
@@ -44,12 +44,20 @@ pub struct WidevineStream {
 }
 
 /// Opens `stream` with the module at `module`, which takes seconds; the Widevine stream
-/// open before ends.
-pub(crate) fn open(module: &Path, stream: &WidevineStream) -> Result<Stream, CoreError> {
+/// open before ends. Nothing is opened once `wanted` has no owner left: the viewer has gone on,
+/// and the stream open by then may be the one that plays.
+pub(crate) fn open(
+    module: &Path,
+    stream: &WidevineStream,
+    wanted: &Weak<()>,
+) -> Result<Stream, CoreError> {
     if !module.exists() {
         return Err(CoreError::message("Widevine is not installed"));
     }
     let mut helper = HELPER.lock().unwrap_or_else(PoisonError::into_inner);
+    if wanted.strong_count() == 0 {
+        return Err(CoreError::message("the channel is no longer wanted"));
+    }
     let mut running = keep_or_start(helper.take(), module)?;
     let result = (running.client).play(&stream.manifest, &stream.licence, OPEN_TIME);
     // After any other error the helper is of no use: it stops here, and the next stream
@@ -111,3 +119,6 @@ pub(crate) fn module_path() -> &'static Path {
 pub fn run_widevine(path: &Path) -> Result<(), CoreError> {
     helper::run(path, io::stdin().lock(), io::stdout().lock()).map_err(CoreError::service)
 }
+
+#[cfg(test)]
+mod tests;
