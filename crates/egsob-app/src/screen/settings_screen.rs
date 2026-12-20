@@ -249,9 +249,8 @@ impl SettingsScreen {
             .collect();
         let category = focus.category();
         let labels: Vec<String> = match category {
-            Category::Addons => (self.addons.names())
-                .map(|(_, name)| name.to_owned())
-                .chain((0..self.stremio.len()).map(|row| self.stremio.label(row)))
+            Category::Addons => (0..self.addon_rows())
+                .map(|row| self.addon_label(row))
                 .collect(),
             category => category
                 .labels()

@@ -9,6 +9,7 @@ use egsob_core::{
 };
 
 use super::SettingsScreen;
+use super::addon_rows::AddonRow;
 use crate::screen::entry_screen::EntryScreen;
 
 /// The text-entry screen's name for a Stremio add-on's URL (it is not a secret).
@@ -152,13 +153,14 @@ impl SettingsScreen {
     /// page and Left and Right enable or disable it (true when it changed, D-372); OK on a
     /// Stremio row acts on it (D-332).
     pub(super) fn on_addon_row(&mut self, row: usize, action: Action) -> bool {
-        let loaded = self.addons.names().count();
-        let (Some(row), Ok(store)) = (row.checked_sub(loaded), &self.store) else {
-            return self.on_loaded_row(row, action);
+        let row = match self.addon_at(row) {
+            AddonRow::Loaded(index) => return self.on_loaded_row(index, action),
+            AddonRow::Add => 0,
+            AddonRow::Stremio(index) => index + 1,
         };
-        if action != Action::Ok {
+        let (Action::Ok, Ok(store)) = (action, &self.store) else {
             return false;
-        }
+        };
         match self.stremio.ok(row, store) {
             StremioOk::Entry => self.entry = Some(EntryScreen::new(STREMIO_URL, URL_TITLE, false)),
             StremioOk::Changed => self.update_rows(),
