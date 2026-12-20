@@ -15,6 +15,10 @@ use super::{State, guide_grid, sections};
 use crate::autoplay::Screen;
 use crate::ui::Placeholder;
 
+mod row;
+
+use row::row;
+
 /// Rows that fit on the screen (D-257).
 pub(super) const ROWS: usize = 8;
 
@@ -198,12 +202,3 @@ pub(super) fn now_on(store: Option<&Store>, channel: &Channel, at: i64) -> Strin
         .and_then(|programmes| programmes.into_iter().next())
         .map_or_else(String::new, |programme| programme.title)
 }
-
-/// A channel's row: its number and name; the window draws a favourite's star after it
-/// (D-340).
-fn row(channel: &Channel) -> String {
-    format!("{}  {}", channel.number, channel.name)
-}
-
-#[cfg(test)]
-mod tests;

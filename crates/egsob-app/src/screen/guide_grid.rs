@@ -220,7 +220,7 @@ fn show_info(window: &Placeholder, programme: Option<&Programme>) {
 }
 
 /// `HH:MM` in the box's time zone.
-fn clock(at: i64) -> String {
+pub(super) fn clock(at: i64) -> String {
     Local
         .timestamp_opt(at, 0)
         .single()
