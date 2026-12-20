@@ -14,6 +14,12 @@ pub const SPLASH_TIME: Duration = Duration::from_secs(3);
 /// How long an error stays on screen before the next item.
 pub const ERROR_TIME: Duration = Duration::from_secs(10);
 
+/// How long after a protected channel was opened again it may be opened again once more.
+pub const REOPEN_AGAIN: Duration = Duration::from_mins(5);
+
+/// Why a protected channel that stops by itself failed.
+const BROKEN_OFF: &str = "the channel's stream stopped";
+
 /// What the TV shows.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Screen {
@@ -62,6 +68,9 @@ pub struct AutoPlay {
     stop: bool,
     /// The item played on its own, if one is.
     once: Option<TestItem>,
+    /// When the current item was opened again, and whether that is still to be told.
+    reopened: Option<Instant>,
+    reopening: bool,
 }
 
 impl AutoPlay {
@@ -77,6 +86,8 @@ impl AutoPlay {
             pending: None,
             stop: false,
             once: None,
+            reopened: None,
+            reopening: false,
         }
     }
 
@@ -87,6 +98,7 @@ impl AutoPlay {
         self.pending = Some(item.source.clone());
         self.stop = false;
         self.once = Some(item);
+        self.reopened = None;
     }
 
     /// Plays item `index` (OK on the list, D-250); the last item when past the end.
@@ -144,14 +156,25 @@ impl AutoPlay {
 
     /// Records what the player reported at `now`. Failures reported while the error shows are
     /// ignored, so the error stays [`ERROR_TIME`] from the first one (D-205); reports on the
-    /// list (a stopped item ending) are ignored too.
+    /// list (a stopped item ending) are ignored too. A protected channel has no end: when it
+    /// stops while it plays it is opened again, once in [`REOPEN_AGAIN`], else it failed
+    /// (D-409).
     pub fn report(&mut self, report: Report, now: Instant) {
+        let report = match report {
+            Report::Ended if self.is_protected() => Report::Failed(BROKEN_OFF.to_owned()),
+            report => report,
+        };
         match report {
             _ if self.phase == Phase::Listing => {}
             Report::Started if self.phase == Phase::Loading => self.phase = Phase::Playing,
             Report::Started => {}
             Report::Ended => self.advance(),
             Report::Failed(_) if matches!(self.phase, Phase::Failed { .. }) => {}
+            Report::Failed(_) if self.can_reopen(now) => {
+                self.load_current();
+                self.reopened = Some(now);
+                self.reopening = true;
+            }
             Report::Failed(reason) => {
                 self.phase = Phase::Failed {
                     until: now + ERROR_TIME,
@@ -160,6 +183,23 @@ impl AutoPlay {
                 self.stop = true;
             }
         }
+    }
+
+    /// Whether the current item is a protected channel (RTBF Auvio's).
+    fn is_protected(&self) -> bool {
+        let item = self.once.as_ref().or_else(|| self.items.get(self.index));
+        item.is_some_and(|item| item.source.uses_widevine())
+    }
+
+    /// Whether the current item is opened again when it stops at `now`.
+    fn can_reopen(&self, now: Instant) -> bool {
+        let rested = (self.reopened).is_none_or(|at| now >= at + REOPEN_AGAIN);
+        self.phase == Phase::Playing && self.once.is_none() && self.is_protected() && rested
+    }
+
+    /// Whether the current item is being opened again, told once.
+    pub fn take_reopening(&mut self) -> bool {
+        std::mem::take(&mut self.reopening)
     }
 
     /// Moves to the next item once an error has been shown for [`ERROR_TIME`]. A playing item,
@@ -238,6 +278,7 @@ impl AutoPlay {
         self.phase = Phase::Loading;
         self.pending = Some(item.source.clone());
         self.stop = false;
+        self.reopened = None;
     }
 }
 

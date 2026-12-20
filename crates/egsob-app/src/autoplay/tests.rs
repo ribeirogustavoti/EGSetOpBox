@@ -7,6 +7,8 @@ use egsob_core::{TestItem, TestSource};
 
 use super::{AutoPlay, ERROR_TIME, Report, SPLASH_TIME, Screen};
 
+mod protected;
+
 fn items() -> Vec<TestItem> {
     ["a", "b", "c"]
         .iter()
