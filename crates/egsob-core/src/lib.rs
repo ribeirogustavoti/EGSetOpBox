@@ -30,7 +30,7 @@ pub use catalog::{Answer, CatalogQueries, EpisodeInfo, Query, SeasonInfo, TitleD
 pub use catalog_stremio::StreamChoice;
 pub use channels::{Channel, channel_list};
 pub use error::CoreError;
-pub use guide::{GUIDE_URL, GuideChannel, GuideUpdates, Programme, update_guide};
+pub use guide::{GUIDE_URL, GuideChannel, GuideUpdates, OnAir, Programme, update_guide};
 pub use home::{HomeFeed, HomeRow, HomeRows, MediaKind, Poster, StremioTitle, TMDB_KEY};
 pub use library::{CONTINUE_WATCHING, Left, SAVE_EVERY, Saved, Watch, episode_id, movie_id};
 pub use live::{AddonScript, DRM_REASON, LiveResolve, Stream};

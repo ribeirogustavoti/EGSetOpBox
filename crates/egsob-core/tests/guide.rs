@@ -10,7 +10,7 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use egsob_core::{
-    CoreError, GuideUpdates, LoadedAddons, Programme, Store, channel_list, update_guide,
+    CoreError, GuideUpdates, LoadedAddons, OnAir, Programme, Store, channel_list, update_guide,
 };
 
 /// A gzip guide (stored, not compressed) with one programme for `News.a@SD` and one for an
@@ -147,4 +147,67 @@ fn the_updates_run_on_their_own_thread() {
     }
     assert!(!updates.updated());
     assert_eq!(titles(&store, &addons).unwrap()[0], ["Morning"]);
+}
+
+/// Two programmes of `News.a@SD` on 2026-12-14, 05:00 to 06:00 and 06:30 to 07:00 UTC.
+const TWO: &str = r#"<tv>
+<programme start="20261214050000 +0000" stop="20261214060000 +0000" channel="News.a@SD"><title>Morning</title></programme>
+<programme start="20261214063000 +0000" stop="20261214070000 +0000" channel="News.a@SD"><title>Weather</title></programme>
+</tv>"#;
+
+/// When `Morning` of [`TWO`] starts.
+const MORNING: i64 = 1_797_224_400;
+
+/// The titles of the programme on and of the next one.
+fn both(on_air: &OnAir) -> (Option<&str>, Option<&str>) {
+    (
+        on_air.now.as_ref().map(|now| now.title.as_str()),
+        on_air.next.as_ref().map(|next| next.title.as_str()),
+    )
+}
+
+#[test]
+fn on_air_gives_the_programme_on_and_the_next_one() {
+    let (addons, state) = dirs("on-air").unwrap();
+    let store = Store::open_in(&state).unwrap();
+    let loaded = LoadedAddons::load(&addons, Some(&store));
+    let channels = channel_list(&loaded, Some(&store));
+    let url = serve(gzip(TWO)).unwrap();
+    assert_eq!(
+        update_guide(&store, &url, &loaded.guide_channels()).unwrap(),
+        2
+    );
+    let cases = [
+        (MORNING - 25 * 3_600, (None, None)),
+        (MORNING - 60, (None, Some("Morning"))),
+        (MORNING, (Some("Morning"), Some("Weather"))),
+        (MORNING + 1_800, (Some("Morning"), Some("Weather"))),
+        (MORNING + 4_000, (None, Some("Weather"))),
+        (MORNING + 5_400, (Some("Weather"), None)),
+        (MORNING + 7_200, (None, None)),
+    ];
+    for (at, expected) in cases {
+        let on_air = store.on_air(&channels[0], at).unwrap();
+        assert_eq!(both(&on_air), expected, "at {at}");
+    }
+    let without_guide = store.on_air(&channels[1], MORNING).unwrap();
+    assert_eq!(without_guide, OnAir::default());
+}
+
+#[test]
+fn a_programme_tells_how_much_has_gone_by() {
+    let programme = |start, stop| Programme {
+        start,
+        stop,
+        title: "Morning".to_owned(),
+        description: None,
+    };
+    let share = |at| programme(1_000, 2_000).share(at);
+    let near = |got: f64, expected: f64| (got - expected).abs() < 1e-9;
+    assert!(near(share(1_000), 0.0));
+    assert!(near(share(1_250), 0.25));
+    assert!(near(share(2_000), 1.0));
+    assert!(near(share(900), 0.0));
+    assert!(near(share(2_100), 1.0));
+    assert!(near(programme(1_000, 1_000).share(1_000), 0.0));
 }

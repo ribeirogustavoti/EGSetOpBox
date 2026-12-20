@@ -11,6 +11,7 @@ use std::time::Duration;
 use egsob_data::{ChannelGuide, GuideProgramme};
 use egsob_epg::download_guide;
 
+use crate::channels::Channel;
 use crate::error::CoreError;
 use crate::log;
 use crate::store::Store;
@@ -26,6 +27,9 @@ const DOWNLOAD_TIMEOUT: Duration = Duration::from_mins(1);
 /// Time between two guide downloads.
 const REFRESH: Duration = Duration::from_hours(24);
 
+/// How far ahead the next programme is looked for: a day, in seconds.
+const AHEAD: i64 = 24 * 3_600;
+
 /// One programme of a channel; times are Unix seconds.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Programme {
@@ -37,6 +41,48 @@ pub struct Programme {
     pub title: String,
     /// Its description, if any.
     pub description: Option<String>,
+}
+
+impl Programme {
+    /// How much of it has gone by at `at` (Unix seconds), from 0 to 1.
+    #[must_use]
+    #[expect(
+        clippy::cast_precision_loss,
+        reason = "a programme's length in seconds fits in f64"
+    )]
+    pub fn share(&self, at: i64) -> f64 {
+        let length = (self.stop - self.start).max(1);
+        ((at - self.start) as f64 / length as f64).clamp(0.0, 1.0)
+    }
+}
+
+/// What the stored guide has on a channel at a moment (M11).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct OnAir {
+    /// The programme on.
+    pub now: Option<Programme>,
+    /// The first one that starts later, within a day.
+    pub next: Option<Programme>,
+}
+
+impl Store {
+    /// The programme on `channel` at `at` (Unix seconds) and the next one, from the stored
+    /// guide (M11).
+    ///
+    /// # Errors
+    ///
+    /// When the database cannot be read.
+    pub fn on_air(&self, channel: &Channel, at: i64) -> Result<OnAir, CoreError> {
+        let mut on_air = OnAir::default();
+        for programme in self.programmes(channel, at, at + AHEAD)? {
+            if programme.start > at {
+                on_air.next = Some(programme);
+                break;
+            }
+            on_air.now.get_or_insert(programme);
+        }
+        Ok(on_air)
+    }
 }
 
 /// An add-on channel whose manifest gives its id in the guide feed.
