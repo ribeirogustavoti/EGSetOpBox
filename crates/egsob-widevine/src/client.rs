@@ -61,6 +61,21 @@ impl Client {
         matches!(self.process.try_wait(), Ok(None))
     }
 
+    /// Has the helper log at the box's `level` from now on (Chat Master D-434); it does not
+    /// answer.
+    ///
+    /// # Errors
+    ///
+    /// [`WidevineError::Refused`] when `level` is not one word, [`WidevineError::Io`] when
+    /// the helper has stopped.
+    pub fn set_log_level(&mut self, level: &str) -> Result<(), WidevineError> {
+        if level.is_empty() || level.contains(char::is_whitespace) {
+            return Err(WidevineError::Refused("not a log level".to_owned()));
+        }
+        writeln!(self.commands, "level\t{level}")?;
+        Ok(())
+    }
+
     /// Opens the DASH stream at `manifest`, with licences from the server at `licence`,
     /// within `timeout`. The stream open before ends.
     ///
