@@ -8,6 +8,7 @@ mod addons;
 mod catalog;
 mod catalog_stremio;
 mod channels;
+mod clock;
 mod error;
 mod guide;
 mod home;
@@ -30,6 +31,7 @@ pub use addons::{ADDONS_DIR, AddonFacts, AddonSummary, AddonUpdates, LoadedAddon
 pub use catalog::{Answer, CatalogQueries, EpisodeInfo, Query, SeasonInfo, TitleDetails};
 pub use catalog_stremio::StreamChoice;
 pub use channels::{Channel, channel_list};
+pub use clock::clock_synchronised;
 pub use error::CoreError;
 pub use guide::{GUIDE_URL, GuideChannel, GuideUpdates, OnAir, Programme, update_guide};
 pub use home::{HomeFeed, HomeRow, HomeRows, MediaKind, Poster, StremioTitle, TMDB_KEY};
@@ -51,5 +53,5 @@ pub use torrent::{
 };
 pub use widevine::{
     WidevineStream, fetch_widevine_licence, install_widevine, run_widevine, set_widevine_log_level,
-    start_widevine_helper, widevine_needs_licence,
+    start_widevine_helper, widevine_needs_licence, widevine_waits_for_clock,
 };
