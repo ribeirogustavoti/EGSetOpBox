@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! Moving on the guide grid and the programmes' blocks.
 
-use egsob_core::Programme;
+use egsob_core::{Picture, Programme};
 
-use super::{GuideGrid, block};
+use super::{GuideGrid, block, picture};
 
 fn programme(start: i64, stop: i64, title: &str) -> Programme {
     Programme {
@@ -23,7 +23,12 @@ fn grid(row: usize, now: i64) -> GuideGrid {
         programme(14_400, 30_000, "Day"),
     ];
     let second = vec![programme(0, 40_000, "All day")];
-    GuideGrid::new(vec![4, 7, 9], vec![first, second, Vec::new()], row, now)
+    GuideGrid::new(
+        vec![4, 7, 9],
+        vec![first, second, Vec::new()],
+        (row, 8),
+        now,
+    )
 }
 
 fn title(grid: &GuideGrid) -> Option<&str> {
@@ -73,4 +78,16 @@ fn blocks_are_clipped_to_the_three_hours() {
     let late = block(12_600, 0, &programme(20_700, 40_000, "Late"));
     assert!((late.start - 0.75).abs() < 1e-6);
     assert!((late.width - 0.25).abs() < 1e-6);
+}
+
+#[test]
+fn the_picture_is_at_the_top_right() {
+    let at = |x, y, width, height| Picture {
+        x,
+        y,
+        width,
+        height,
+    };
+    assert_eq!(picture(1920, 1.0), at(1400, 40, 480, 270));
+    assert_eq!(picture(3840, 2.0), at(2800, 80, 960, 540));
 }
