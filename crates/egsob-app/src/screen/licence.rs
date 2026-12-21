@@ -145,6 +145,14 @@ pub(super) fn tick(state: &mut State, playback: Playback, now: Instant) {
     state.autoplay.report(Report::Failed(failure), now);
 }
 
+/// Whether the question shows: it is open and its text is there.
+pub(super) fn is_shown(licence: Option<&Licence>) -> bool {
+    matches!(
+        licence.map(|licence| &licence.step),
+        Some(Step::Asking(_) | Step::Installing(..))
+    )
+}
+
 /// Shows the question, if it is open and its text is there.
 pub(super) fn show(window: &Placeholder, state: &State) {
     let view = match state.licence.as_ref().map(|licence| &licence.step) {
