@@ -52,6 +52,7 @@ pub struct Engine {
     runtime: Runtime,
     session: Arc<Session>,
     cache_bytes: u64,
+    memory: MemoryFactory,
 }
 
 /// A file of a torrent being downloaded; [`Engine::close`] stops it and frees its memory.
@@ -76,6 +77,7 @@ impl Engine {
             .enable_all()
             .build()
             .map_err(|error| TorrentError::Session(error.to_string()))?;
+        let memory = MemoryFactory::new(config.cache_bytes);
         let options = SessionOptions {
             dht: Some(DhtSessionConfig {
                 persistence: None,
@@ -87,7 +89,7 @@ impl Engine {
                 upload_bps: NonZeroU32::new(config.upload_bytes_per_second),
                 download_bps: None,
             },
-            default_storage_factory: Some(MemoryFactory::new(config.cache_bytes).boxed()),
+            default_storage_factory: Some(memory.clone().boxed()),
             ..SessionOptions::default()
         };
         let session = runtime
@@ -97,6 +99,7 @@ impl Engine {
             runtime,
             session,
             cache_bytes: config.cache_bytes,
+            memory,
         })
     }
 
@@ -104,6 +107,12 @@ impl Engine {
     #[must_use]
     pub fn cache_bytes(&self) -> u64 {
         self.cache_bytes
+    }
+
+    /// The bytes of pieces held in memory now.
+    #[must_use]
+    pub fn cache_in_use(&self) -> u64 {
+        self.memory.in_use()
     }
 
     pub(crate) fn runtime(&self) -> &Runtime {

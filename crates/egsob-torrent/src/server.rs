@@ -31,11 +31,34 @@ pub struct TorrentStream {
     server: JoinHandle<()>,
 }
 
+/// What the torrent of a file that plays is doing (Chat Master D-436).
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct Activity {
+    /// The peers connected.
+    pub peers: u32,
+    /// KiB a second downloaded and uploaded.
+    pub down_kib: f64,
+    pub up_kib: f64,
+}
+
 impl TorrentStream {
     /// The file's name in the torrent.
     #[must_use]
     pub fn name(&self) -> &str {
         &self.opened.name
+    }
+
+    /// What its torrent is doing now; nothing before it is live.
+    #[must_use]
+    pub fn activity(&self) -> Activity {
+        let Some(live) = self.opened.handle.stats().live else {
+            return Activity::default();
+        };
+        Activity {
+            peers: live.snapshot.peer_stats.live,
+            down_kib: live.download_speed.mbps * 1024.0,
+            up_kib: live.upload_speed.mbps * 1024.0,
+        }
     }
 }
 
