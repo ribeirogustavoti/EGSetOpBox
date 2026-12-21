@@ -19,6 +19,7 @@ mod addon_page;
 mod addon_rows;
 mod secrets;
 mod stremio;
+mod torrents;
 
 /// The secret shown without its last characters (D-269).
 const PASSWORD: &str = ".password";
@@ -126,6 +127,11 @@ impl SettingsScreen {
                 action,
                 ..
             } => self.step_level(action == Action::Left),
+            Outcome::Row {
+                category: Category::Torrents,
+                row,
+                action,
+            } => self.step_torrent(row, action == Action::Left),
             Outcome::Row {
                 category: Category::Addons,
                 row,
@@ -285,6 +291,7 @@ impl SettingsScreen {
     fn value(&self, window: &Placeholder, category: Category, row: usize) -> String {
         match (category, row) {
             (Category::Logging, _) => self.logging.level().name().to_owned(),
+            (Category::Torrents, row) => self.torrent_value(row),
             (Category::About, 0) => {
                 format!("{} ({})", env!("CARGO_PKG_VERSION"), env!("EGSOB_GIT_HASH"))
             }
