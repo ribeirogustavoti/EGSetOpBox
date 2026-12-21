@@ -14,6 +14,8 @@ pub enum Category {
     /// The loaded add-ons, each with its page and its account (D-372), then the Stremio
     /// add-ons: the Add-ons section's only category.
     Addons,
+    /// The torrent engine's memory and upload (D-418, D-419).
+    Torrents,
     /// The log level.
     Logging,
     /// Facts about the box.
@@ -27,9 +29,10 @@ const TMDB_KEY: Option<&str> = Some("tmdb.api_key");
 const OPENSUBTITLES_KEY: Option<&str> = Some("opensubtitles.api_key");
 
 /// The settings' categories, top to bottom.
-pub const CATEGORIES: [Category; 4] = [
+pub const CATEGORIES: [Category; 5] = [
     Category::ApiKeys,
     Category::OpenSubtitles,
+    Category::Torrents,
     Category::Logging,
     Category::About,
 ];
@@ -47,6 +50,7 @@ impl Category {
             Self::ApiKeys => "API keys",
             Self::OpenSubtitles => "OpenSubtitles account",
             Self::Addons => "Add-ons",
+            Self::Torrents => "Torrents",
             Self::Logging => "Logging",
             Self::About => "About",
         }
@@ -64,6 +68,7 @@ impl Category {
             ],
             Self::OpenSubtitles => &["Username", "Password"],
             Self::Addons => &[],
+            Self::Torrents => &["Memory for pieces", "Upload limit"],
             Self::Logging => &["Log level"],
             Self::About => &["Version", "Address", "Database", "Secret key"],
         }
@@ -77,7 +82,7 @@ impl Category {
                 Some("opensubtitles.username"),
                 Some("opensubtitles.password"),
             ],
-            Self::Addons | Self::Logging | Self::About => &[],
+            Self::Addons | Self::Torrents | Self::Logging | Self::About => &[],
         };
         names.get(row).copied().flatten()
     }
@@ -86,7 +91,9 @@ impl Category {
     pub fn cleared(self, row: usize) -> Option<&'static str> {
         let names: &[Option<&str>] = match self {
             Self::ApiKeys => &[None, TMDB_KEY, None, OPENSUBTITLES_KEY],
-            Self::OpenSubtitles | Self::Addons | Self::Logging | Self::About => &[],
+            Self::OpenSubtitles | Self::Addons | Self::Torrents | Self::Logging | Self::About => {
+                &[]
+            }
         };
         names.get(row).copied().flatten()
     }
