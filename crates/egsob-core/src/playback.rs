@@ -152,6 +152,13 @@ impl Playback {
         self.player.is_live()
     }
 
+    /// How full the buffer is, 0 to 100 %, while playback waits for data; `None` while it
+    /// plays or nothing is loaded (D-422).
+    #[must_use]
+    pub fn buffering(self) -> Option<u8> {
+        self.player.buffering()
+    }
+
     /// Stops playback and clears the current item.
     ///
     /// # Errors
