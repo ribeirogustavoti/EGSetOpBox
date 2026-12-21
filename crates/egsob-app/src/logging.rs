@@ -2,12 +2,12 @@
 //! Logging through `tracing` on stderr, which journald keeps with the tag `egsob` (Chat
 //! Master D-37, D-268). Each event is one line: `egsob: <message>`, with `warning: ` or
 //! `error: ` after `egsob: ` for those levels. The level comes from the setting `log.level`,
-//! and mpv's messages follow it (D-426).
+//! and mpv's messages and the Widevine helper follow it (D-426, D-434).
 
 use std::fmt;
 use std::sync::{Arc, OnceLock};
 
-use egsob_core::{Playback, log};
+use egsob_core::{Playback, log, set_widevine_log_level};
 
 use tracing::level_filters::LevelFilter;
 use tracing::{Event, Level, Subscriber};
@@ -101,6 +101,12 @@ impl Logging {
         {
             eprintln!("egsob: error: logging: {error}");
         }
+        let handle = level.clone();
+        log::on_level(move |name| {
+            if let Some(level) = LogLevel::parse(name) {
+                handle.modify(|filter| *filter = level.filter()).ok();
+            }
+        });
         Self {
             level,
             player: Arc::default(),
@@ -122,12 +128,13 @@ impl Logging {
             .unwrap_or_default()
     }
 
-    /// Logs at `level` from now on.
+    /// Logs at `level` from now on, as do mpv and the Widevine helper.
     pub fn set_level(&self, level: LogLevel) {
         if let Err(error) = self.level.modify(|filter| *filter = level.filter()) {
             eprintln!("egsob: error: logging: {error}");
         }
         self.set_player_level(level);
+        set_widevine_log_level(level.name());
     }
 
     /// Writes mpv's messages at `level`, once it follows the logger.
