@@ -11,7 +11,7 @@ mod video;
 
 pub use error::PlayerError;
 pub use events::PlayerEvent;
-pub use player::{Player, PlayerConfig};
+pub use player::{Margins, Player, PlayerConfig};
 pub use stats::FrameStats;
 pub use tracks::{Track, TrackKind};
 pub use video::VideoRenderer;
