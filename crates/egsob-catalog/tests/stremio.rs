@@ -3,7 +3,7 @@
 
 mod server;
 
-use egsob_catalog::{StreamTarget, Stremio};
+use egsob_catalog::{StreamTarget, Stremio, TorrentTarget};
 
 const MANIFEST: &str = r#"{"id":"org.example","version":"1.0.0","name":"Example",
  "resources":["catalog",{"name":"meta","types":["series"],"idPrefixes":["tt"]},"stream"],
@@ -20,7 +20,7 @@ const META: &str = r#"{"meta":{"id":"tt3","type":"series","name":"Three","releas
  "videos":[{"id":"tt3:1:1","title":"Pilot","season":1,"episode":1},{"id":"tt3:1:2","name":"Next","season":1,"number":2}]}}"#;
 
 const STREAMS: &str = r#"{"streams":[{"name":"Ex","title":"1080p","url":"https://v/1.mp4"},
- {"name":"Ex","ytId":"abc"},{"infoHash":"0123","description":"Torrent"},
+ {"name":"Ex","ytId":"abc"},{"infoHash":"0123","fileIdx":2,"sources":["tracker:udp://t.example:80/announce","dht:0123"],"description":"Torrent"},
  {"externalUrl":"https://site"},{"name":"nothing"}]}"#;
 
 #[test]
@@ -120,7 +120,11 @@ fn catalogs_meta_and_streams_are_read() {
         [
             &StreamTarget::Url("https://v/1.mp4".to_owned()),
             &StreamTarget::YouTube("abc".to_owned()),
-            &StreamTarget::Torrent("0123".to_owned()),
+            &StreamTarget::Torrent(TorrentTarget {
+                info_hash: "0123".to_owned(),
+                file_index: Some(2),
+                trackers: vec!["udp://t.example:80/announce".to_owned()],
+            }),
             &StreamTarget::External("https://site".to_owned()),
         ]
     );
