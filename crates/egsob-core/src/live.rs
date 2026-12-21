@@ -7,7 +7,7 @@ use std::path::Path;
 use std::sync::mpsc::{self, Receiver, TryRecvError};
 use std::sync::{Arc, Weak};
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use egsob_addons::{ScriptCall, ScriptStream};
 use egsob_resolver::{Manifest, Tool, ToolPaths, has_drm, resolve_live, resolve_video};
@@ -196,14 +196,18 @@ fn resolve(paths: &ToolPaths, page: &Page) -> Result<Stream, CoreError> {
     })
 }
 
-/// Runs `script`; a URL plays as it is, a video channel goes through yt-dlp and a protected
+/// Runs `script`, writing how long it took; a URL plays as it is, a video channel goes through yt-dlp and a protected
 /// stream through the Widevine helper.
 fn resolve_script(
     state_dir: &Path,
     script: &AddonScript,
     wanted: &Weak<()>,
 ) -> Result<Stream, CoreError> {
-    match account::run(state_dir, script)? {
+    let start = Instant::now();
+    let result = account::run(state_dir, script);
+    let ScriptCall { id, function, .. } = &script.call;
+    log::info(&format!("add-on {id}: {function} {}", log::took(start)));
+    match result? {
         (ScriptStream::Url(manifest), Some(licence)) => {
             let stream = WidevineStream { manifest, licence };
             widevine::open(widevine::module_path(), &stream, wanted)
