@@ -38,7 +38,7 @@ pub use home::{HomeFeed, HomeRow, HomeRows, MediaKind, Poster, StremioTitle, TMD
 pub use library::{CONTINUE_WATCHING, Left, SAVE_EVERY, Saved, Watch, episode_id, movie_id};
 pub use live::{AddonScript, DRM_REASON, LiveResolve, Stream};
 pub use network::local_ipv4;
-pub use playback::{FrameStats, Playback, PlaybackEvent, VideoSurface};
+pub use playback::{FrameStats, Picture, Playback, PlaybackEvent, VideoSurface};
 pub use remote::{CEC_DEVICE, Remote, RemoteEvent};
 pub use store::{SecretStatus, Store};
 pub use stremio::{
