@@ -3,7 +3,7 @@
 
 use std::time::{Duration, Instant};
 
-use super::{OSD_TIME, Osd, clock, content};
+use super::{OSD_TIME, Osd, buffering_text, clock, content};
 
 #[test]
 fn shows_for_three_seconds_after_the_last_key_and_hides_at_once() {
@@ -44,4 +44,11 @@ fn clock_uses_hours_only_from_one_hour() {
     assert_eq!(clock(Duration::from_secs(59)), "0:59");
     assert_eq!(clock(Duration::from_secs(754)), "12:34");
     assert_eq!(clock(Duration::from_secs(5_025)), "1:23:45");
+}
+
+#[test]
+fn buffering_shows_the_percent_and_nothing_while_playing() {
+    assert_eq!(buffering_text(Some(42)), "Buffering… 42 %");
+    assert_eq!(buffering_text(Some(0)), "Buffering… 0 %");
+    assert_eq!(buffering_text(None), "");
 }

@@ -43,6 +43,7 @@ export component Placeholder inherits Window {
     in property <bool> pause-icon-visible: false;
     // The channel number being typed, or `No channel <n>` (D-307); shown when not empty.
     in property <string> zap-text;
+    in property <string> buffering-text;
     // true: the test list (D-250); the error and the video win over it.
     in property <bool> list-visible: false;
     in property <[ChannelRow]> list-rows;
@@ -338,6 +339,12 @@ export component Placeholder inherits Window {
         paused: true;
         x: (parent.width - self.width) / 2;
         y: (parent.height - self.height) / 2;
+    }
+
+    if root.playing-visible && root.buffering-text != "": ZapBox {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        text: root.buffering-text;
     }
 
     if root.zap-text != "": ZapBox {

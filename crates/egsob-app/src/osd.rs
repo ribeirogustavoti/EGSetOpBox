@@ -92,3 +92,10 @@ fn fraction(played: Duration, total: Duration) -> f32 {
 
 #[cfg(test)]
 mod tests;
+
+/// The text over the video while playback waits for data, e.g. `Buffering… 42 %`; empty
+/// while it plays (Chat Master D-422).
+#[must_use]
+pub fn buffering_text(percent: Option<u8>) -> String {
+    percent.map_or_else(String::new, |percent| format!("Buffering… {percent} %"))
+}
