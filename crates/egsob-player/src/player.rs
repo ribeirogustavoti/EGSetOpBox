@@ -182,6 +182,18 @@ impl Player {
         self.mpv.get_property::<bool>("seekable") == Ok(false)
     }
 
+    /// How full the buffer is, 0 to 100 %, while playback waits for data (mpv's
+    /// `paused-for-cache` and `cache-buffering-state`); `None` while it plays or nothing is
+    /// loaded (Chat Master D-422).
+    #[must_use]
+    pub fn buffering(&self) -> Option<u8> {
+        if self.mpv.get_property::<bool>("paused-for-cache") != Ok(true) {
+            return None;
+        }
+        let percent: i64 = self.mpv.get_property("cache-buffering-state").unwrap_or(0);
+        u8::try_from(percent.clamp(0, 100)).ok()
+    }
+
     /// Whether playback is paused.
     ///
     /// # Errors
