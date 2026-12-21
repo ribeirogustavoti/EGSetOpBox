@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! The CEC key map (Chat Master D-248, D-308, D-311) and the actions' names (D-436).
+//! The CEC key map (Chat Master D-248, D-308, D-311, D-437) and the actions' names (D-436).
 
 use egsob_core::Action;
 
@@ -60,4 +60,11 @@ fn names_are_lowercase_words() {
     assert_eq!(Action::FastForward.name(), "fast forward");
     assert_eq!(Action::Digit(4).name(), "digit 4");
     assert_eq!(Action::Guide.name(), "guide");
+}
+
+#[test]
+fn live_keys() {
+    assert_eq!(Action::from_cec_key(0x32), Some(Action::PreviousChannel));
+    assert_eq!(Action::from_cec_key(0x35), Some(Action::Info));
+    assert_eq!(Action::PreviousChannel.name(), "previous channel");
 }
