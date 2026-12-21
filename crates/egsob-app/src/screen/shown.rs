@@ -12,6 +12,7 @@ use crate::autoplay::Screen;
 pub(super) fn name(state: &State, screen: &Screen) -> &'static str {
     match screen {
         Screen::Splash => "splash",
+        Screen::Video if state.guide_grid.is_some() => "guide",
         Screen::Video => "video",
         Screen::Error { .. } => "error",
         Screen::List => over_list(state),

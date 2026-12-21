@@ -99,6 +99,8 @@ struct State {
     /// What the journal last said the screen shows (D-436).
     shown: Option<&'static str>,
     zapped: previous::Zapped,
+    /// Whether the video shows in the guide's picture (D-438).
+    in_corner: bool,
 }
 
 /// Starts auto-play of the add-ons' channels on `playback`, handles the keys of `window` and the
@@ -147,6 +149,7 @@ pub fn start(
         frames: FrameLog::default(),
         shown: None,
         zapped: previous::Zapped::default(),
+        in_corner: false,
     }));
     callbacks::connect(window, &state, playback, remote);
     let weak = window.as_weak();
@@ -182,7 +185,8 @@ fn on_key(state: &mut State, playback: Playback, action: Option<Action>) {
     if previous::ignores(state, &screen, action) {
         return;
     }
-    if screen == Screen::List && guide_grid::act(state, action, list_screen::unix_now()) {
+    let (on_list, on_video) = (screen == Screen::List, screen == Screen::Video);
+    if (on_list || on_video) && guide_grid::act(state, action, list_screen::unix_now(), on_video) {
         return;
     }
     if screen == Screen::List && sections::on_sections(state, action) {
@@ -259,7 +263,9 @@ fn step(state: &mut State, playback: Playback, window: &Placeholder) {
     splash::show(window, &state.autoplay);
     licence::show(window, state);
     home_screen::show(window, state, &screen);
-    guide_grid::show(window, state, screen == Screen::List);
+    let on_video = screen == Screen::Video;
+    guide_grid::show(window, state, screen == Screen::List || on_video);
+    guide_grid::place_video(window, state, playback, on_video);
     list_screen::show_list(window, state, &screen);
     frame::show(window, state, &screen);
     if state.settings.poll_stremio() {
@@ -302,7 +308,8 @@ fn refresh(window: &Weak<Placeholder>, state: &mut State) {
         splash::show(&window, &state.autoplay);
         licence::show(&window, state);
         home_screen::show(&window, state, &screen);
-        guide_grid::show(&window, state, screen == Screen::List);
+        let shown = matches!(screen, Screen::List | Screen::Video);
+        guide_grid::show(&window, state, shown);
         list_screen::show_list(&window, state, &screen);
         frame::show(&window, state, &screen);
         state.settings.show(&window, screen == Screen::List);

@@ -2,18 +2,25 @@
 //! The guide grid (Chat Master D-311, D-396): the Guide key opens it over any section, and
 //! over a title's details, for the channels of the group Live TV shows, 3 hours across from
 //! the current half hour. Up/Down move between channels, Left/Right between programmes, OK
-//! plays the channel, Back or Guide closes it.
+//! plays the channel, Back or Guide closes it. While a live channel plays it opens over the
+//! video, which goes to a picture at the top right, with 6 rows (D-438).
 
 use chrono::{Local, TimeZone};
-use egsob_core::{Action, Channel, Programme, Store};
-use slint::{ModelRc, SharedString, VecModel};
+use egsob_core::{Action, Channel, Picture, Playback, Programme, Store, log};
+use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 
 use super::State;
 use super::list::ListFocus;
 use crate::ui::{GuideBlock, Placeholder};
 
-/// The channels that fit on the screen.
+/// The channels that fit on the screen, and below the picture over the video.
 const ROWS: usize = 8;
+const ROWS_OVER_VIDEO: usize = 6;
+
+/// The picture over the video, in logical pixels: its size and its space from the top and
+/// right edges (D-438).
+const PICTURE: (u32, u32) = (480, 270);
+const PICTURE_EDGE: u32 = 40;
 
 /// The time across the grid: 3 hours.
 const SPAN: i64 = 3 * 3_600;
@@ -30,18 +37,20 @@ pub(super) struct GuideGrid {
     programmes: Vec<Vec<Programme>>,
     focus: ListFocus,
     column: usize,
+    /// The rows shown at once.
+    page: usize,
 }
 
 impl GuideGrid {
     /// A grid from the half hour of `now` (Unix seconds) with `rows` and their `programmes`,
-    /// focused on row `row` and the programme on at `now`.
+    /// `page` of them at once, focused on row `row` and the programme on at `now`.
     pub(super) fn new(
         rows: Vec<usize>,
         programmes: Vec<Vec<Programme>>,
-        row: usize,
+        (row, page): (usize, usize),
         now: i64,
     ) -> Self {
-        let mut focus = ListFocus::new(rows.len(), ROWS);
+        let mut focus = ListFocus::new(rows.len(), page);
         focus.set(row);
         let mut grid = Self {
             from: now - now.rem_euclid(HALF_HOUR),
@@ -49,6 +58,7 @@ impl GuideGrid {
             programmes,
             focus,
             column: 0,
+            page,
         };
         grid.column = grid.column_at(now);
         grid
@@ -93,12 +103,15 @@ impl GuideGrid {
     }
 }
 
-/// What `action` does with the grid: Guide opens it, but not over a text-entry screen
-/// (D-396); while it is open it takes every action. True when the grid took the action.
-pub(super) fn act(state: &mut State, action: Action, now: i64) -> bool {
+/// What `action` does with the grid on the list, or over the video (`on_video`): Guide opens
+/// it, but not over a text-entry screen (D-396), nor over an item that is not a channel
+/// (D-438); while it is open it takes every action. True when the grid took the action.
+pub(super) fn act(state: &mut State, action: Action, now: i64, on_video: bool) -> bool {
     let Some(grid) = &mut state.guide_grid else {
-        if action == Action::Guide && !state.settings.is_typing() && !state.home.is_typing() {
-            open(state, now);
+        let typing = state.settings.is_typing() || state.home.is_typing();
+        let channel = state.autoplay.channel().filter(|_| on_video);
+        if action == Action::Guide && !typing && (channel.is_some() || !on_video) {
+            open(state, now, channel);
             return true;
         }
         return false;
@@ -120,16 +133,24 @@ pub(super) fn act(state: &mut State, action: Action, now: i64) -> bool {
     true
 }
 
-/// Opens the grid on the channels of the group shown, focused on the list's channel.
-fn open(state: &mut State, now: i64) {
+/// Opens the grid on the channels of the group shown, focused on the list's channel, or over
+/// the video of `playing`, focused on it when the group has it.
+fn open(state: &mut State, now: i64, playing: Option<usize>) {
     let rows = state.groups.visible(&state.channels);
     let from = now - now.rem_euclid(HALF_HOUR);
     let store = state.settings.store();
     let programmes = (rows.iter())
         .map(|index| programmes(store, &state.channels[*index], from))
         .collect();
-    let row = state.list.focus().min(rows.len().saturating_sub(1));
-    state.guide_grid = Some(GuideGrid::new(rows, programmes, row, now));
+    let row = (playing.and_then(|index| rows.iter().position(|row| *row == index)))
+        .unwrap_or_else(|| state.list.focus())
+        .min(rows.len().saturating_sub(1));
+    let page = if playing.is_some() {
+        ROWS_OVER_VIDEO
+    } else {
+        ROWS
+    };
+    state.guide_grid = Some(GuideGrid::new(rows, programmes, (row, page), now));
 }
 
 /// The programmes of `channel` in the 3 hours from `from`; none without a store.
@@ -139,9 +160,10 @@ fn programmes(store: Option<&Store>, channel: &Channel, from: i64) -> Vec<Progra
         .unwrap_or_default()
 }
 
-/// Shows the grid when it is open over a section (`on_list`); closes it elsewhere.
-pub(super) fn show(window: &Placeholder, state: &mut State, on_list: bool) {
-    if !on_list {
+/// Shows the grid when it is open over a section or the video (`shown`); closes it
+/// elsewhere.
+pub(super) fn show(window: &Placeholder, state: &mut State, shown: bool) {
+    if !shown {
         state.guide_grid = None;
     }
     window.set_guide_visible(state.guide_grid.is_some());
@@ -154,7 +176,7 @@ pub(super) fn show(window: &Placeholder, state: &mut State, on_list: bool) {
         .map(|step| clock(grid.from + step * HALF_HOUR).into())
         .collect();
     window.set_guide_times(ModelRc::new(VecModel::from(times)));
-    let channels: Vec<SharedString> = (grid.rows.iter().skip(top).take(ROWS))
+    let channels: Vec<SharedString> = (grid.rows.iter().skip(top).take(grid.page))
         .map(|index| {
             let channel = &state.channels[*index];
             format!("{}  {}", channel.number, channel.name).into()
@@ -173,7 +195,7 @@ fn blocks(grid: &GuideGrid) -> (Vec<GuideBlock>, i32) {
     let top = grid.focus.top();
     let mut blocks = Vec::new();
     let mut focused = -1;
-    for (row, programmes) in grid.programmes.iter().enumerate().skip(top).take(ROWS) {
+    for (row, programmes) in grid.programmes.iter().enumerate().skip(top).take(grid.page) {
         for (column, programme) in programmes.iter().enumerate() {
             if row == grid.focus.focus() && column == grid.column {
                 focused = i32::try_from(blocks.len()).unwrap_or(-1);
@@ -197,6 +219,44 @@ pub(super) fn block(from: i64, row: usize, programme: &Programme) -> GuideBlock 
         start: (start - from) as f32 / SPAN as f32,
         width: (stop - start) as f32 / SPAN as f32,
         title: programme.title.as_str().into(),
+    }
+}
+
+/// Puts the video in the picture while the grid shows over it (`on_video`), and back in the
+/// whole window once it closes.
+pub(super) fn place_video(
+    window: &Placeholder,
+    state: &mut State,
+    playback: Playback,
+    on_video: bool,
+) {
+    let wanted = on_video && state.guide_grid.is_some();
+    if wanted == state.in_corner {
+        return;
+    }
+    state.in_corner = wanted;
+    let size = window.window().size();
+    let picture = wanted.then(|| picture(size.width, window.window().scale_factor()));
+    if let Err(error) = playback.show_in(picture, (size.width, size.height)) {
+        log::warn(&format!("guide picture: {error}"));
+    }
+}
+
+/// The picture at the top right of a window `width` pixels wide, at `scale` pixels to a
+/// logical pixel.
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    reason = "a picture of a few hundred pixels at a small scale fits in u32"
+)]
+pub(super) fn picture(width: u32, scale: f32) -> Picture {
+    let pixels = |logical: u32| (f64::from(logical) * f64::from(scale)).round() as u32;
+    let (picture_width, edge) = (pixels(PICTURE.0), pixels(PICTURE_EDGE));
+    Picture {
+        x: width.saturating_sub(picture_width + edge),
+        y: edge,
+        width: picture_width,
+        height: pixels(PICTURE.1),
     }
 }
 
