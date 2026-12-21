@@ -122,6 +122,17 @@ pub struct StremioStream {
     pub target: StreamTarget,
 }
 
+/// A torrent stream: its info hash, which of its files plays, and where its peers are.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TorrentTarget {
+    /// The info hash (`infoHash`).
+    pub info_hash: String,
+    /// The file that plays (`fileIdx`); the largest one when not given.
+    pub file_index: Option<usize>,
+    /// The tracker URLs among the stream's `sources` (`tracker:<url>`).
+    pub trackers: Vec<String>,
+}
+
 /// What plays a stream.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum StreamTarget {
@@ -129,8 +140,8 @@ pub enum StreamTarget {
     Url(String),
     /// A video of the video site (`ytId`), by id.
     YouTube(String),
-    /// A torrent, by info hash.
-    Torrent(String),
+    /// A torrent (D-420).
+    Torrent(TorrentTarget),
     /// A page to open elsewhere.
     External(String),
 }

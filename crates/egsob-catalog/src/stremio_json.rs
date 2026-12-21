@@ -6,7 +6,7 @@ use serde::Deserialize;
 
 use crate::stremio::{
     Meta, MetaPreview, StreamTarget, StremioCatalog, StremioManifest, StremioResource,
-    StremioStream, Video,
+    StremioStream, TorrentTarget, Video,
 };
 
 /// A manifest as an add-on sends it; `id`, `name`, `resources` and `types` are required.
@@ -212,6 +212,9 @@ pub(crate) struct RawStream {
     url: Option<String>,
     yt_id: Option<String>,
     info_hash: Option<String>,
+    file_idx: Option<usize>,
+    #[serde(default)]
+    sources: Vec<String>,
     external_url: Option<String>,
 }
 
@@ -221,7 +224,14 @@ impl RawStream {
         let target = match (self.url, self.yt_id, self.info_hash, self.external_url) {
             (Some(url), ..) => StreamTarget::Url(url),
             (None, Some(id), ..) => StreamTarget::YouTube(id),
-            (None, None, Some(hash), _) => StreamTarget::Torrent(hash),
+            (None, None, Some(info_hash), _) => StreamTarget::Torrent(TorrentTarget {
+                info_hash,
+                file_index: self.file_idx,
+                trackers: (self.sources.iter())
+                    .filter_map(|source| source.strip_prefix("tracker:"))
+                    .map(str::to_owned)
+                    .collect(),
+            }),
             (None, None, None, Some(url)) => StreamTarget::External(url),
             (None, None, None, None) => return None,
         };
