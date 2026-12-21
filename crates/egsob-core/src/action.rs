@@ -42,6 +42,25 @@ pub enum Action {
 }
 
 impl Action {
+    /// The action's name for the journal (Chat Master D-436), in lowercase words:
+    /// `ok`, `channel up`, `digit 4`.
+    #[must_use]
+    pub fn name(self) -> String {
+        let mut name = String::new();
+        for letter in format!("{self:?}").chars() {
+            match letter {
+                '(' => name.push(' '),
+                ')' => {}
+                letter if letter.is_uppercase() && !name.is_empty() => {
+                    name.push(' ');
+                    name.extend(letter.to_lowercase());
+                }
+                letter => name.extend(letter.to_lowercase()),
+            }
+        }
+        name
+    }
+
     /// The action of a remote key's CEC user control code, or `None` for a key the box does
     /// not use (D-248).
     #[must_use]
