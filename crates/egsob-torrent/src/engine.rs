@@ -57,6 +57,7 @@ pub struct Engine {
 /// A file of a torrent being downloaded; [`Engine::close`] stops it and frees its memory.
 pub struct Opened {
     pub(crate) handle: Arc<ManagedTorrent>,
+    pub(crate) file: usize,
     /// The file's name.
     pub name: String,
     /// The file's size in bytes.
@@ -105,6 +106,10 @@ impl Engine {
         self.cache_bytes
     }
 
+    pub(crate) fn runtime(&self) -> &Runtime {
+        &self.runtime
+    }
+
     /// Opens `request`'s file: reads the torrent's file list from its peers, then starts
     /// downloading that file only. Blocks until the file list is known.
     ///
@@ -151,6 +156,7 @@ impl Engine {
         let handle = added.into_handle().ok_or(TorrentError::NoPeers)?;
         Ok(Opened {
             handle,
+            file,
             name,
             length,
         })
