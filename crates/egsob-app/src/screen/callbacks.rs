@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! The window's callbacks: keys, the TV remote, number keys, the mouse and typing, each
 //! acting on the shared state and showing the result at once (Chat Master D-248, D-251,
-//! D-269, D-270, D-307).
+//! D-269, D-270, D-307); each key's action is written to the journal with where it came from
+//! (D-436).
 
 use std::cell::RefCell;
 use std::rc::Rc;
 use std::time::Instant;
 
-use egsob_core::{Action, Playback, Remote};
+use egsob_core::{Action, Playback, Remote, RemoteEvent};
 use slint::ComponentHandle;
 
 use super::{State, home_screen, keys, licence, list_screen, on_key, on_remote, refresh, sections};
@@ -24,14 +25,26 @@ pub(super) fn connect(
     let key_window = window.as_weak();
     window.on_action(move |key| {
         let state = &mut key_state.borrow_mut();
+        keys::log_key(keys::action(key), "keyboard");
         on_key(state, playback, keys::action(key));
         refresh(&key_window, state);
+    });
+    let click_state = Rc::clone(state);
+    let click_window = window.as_weak();
+    window.on_click(move |key| {
+        let state = &mut click_state.borrow_mut();
+        keys::log_key(keys::action(key), "mouse");
+        on_key(state, playback, keys::action(key));
+        refresh(&click_window, state);
     });
     let remote_state = Rc::clone(state);
     let remote_window = window.as_weak();
     window.on_remote(move || {
         let state = &mut remote_state.borrow_mut();
         while let Some(event) = remote.try_next() {
+            if let RemoteEvent::Action(action) = event {
+                keys::log_key(Some(action), "remote");
+            }
             on_remote(state, playback, event);
         }
         refresh(&remote_window, state);
@@ -41,6 +54,7 @@ pub(super) fn connect(
     window.on_digit(move |digit| {
         let state = &mut digit_state.borrow_mut();
         let digit = u8::try_from(digit).unwrap_or_default();
+        keys::log_key(Some(Action::Digit(digit)), "keyboard");
         on_key(state, playback, Some(Action::Digit(digit)));
         refresh(&digit_window, state);
     });
@@ -75,6 +89,7 @@ pub(super) fn connect(
     buttons.on_picked(move |index| {
         let state = &mut pick_state.borrow_mut();
         licence::hover(&mut state.licence, index);
+        keys::log_key(Some(Action::Ok), "mouse");
         on_key(state, playback, Some(Action::Ok));
         refresh(&pick_window, state);
     });

@@ -84,6 +84,8 @@ export component Placeholder inherits Window {
 
     // Called for every key press, with the key's action.
     callback action(KeyAction);
+    // A mouse click: the left button is OK, the right one Back (D-251).
+    callback click(KeyAction);
     // A number key 0–9 on a USB keyboard, outside the text-entry screen (D-307).
     callback digit(int);
     // Called on the UI thread when the TV remote has events to take (Chat Master D-247).
@@ -152,11 +154,11 @@ export component Placeholder inherits Window {
             root.pointer-moved();
         }
         clicked => {
-            root.action(KeyAction.ok);
+            root.click(KeyAction.ok);
         }
         pointer-event(event) => {
             if event.button == PointerEventButton.right && event.kind == PointerEventKind.up {
-                root.action(KeyAction.back);
+                root.click(KeyAction.back);
             }
         }
     }
@@ -192,10 +194,10 @@ export component Placeholder inherits Window {
                 root.pointer-moved();
             }
             ok => {
-                root.action(KeyAction.ok);
+                root.click(KeyAction.ok);
             }
             back => {
-                root.action(KeyAction.back);
+                root.click(KeyAction.back);
             }
         }
 
@@ -210,10 +212,10 @@ export component Placeholder inherits Window {
                 root.pointer-moved();
             }
             ok => {
-                root.action(KeyAction.ok);
+                root.click(KeyAction.ok);
             }
             back => {
-                root.action(KeyAction.back);
+                root.click(KeyAction.back);
             }
         }
 
@@ -239,10 +241,10 @@ export component Placeholder inherits Window {
                 root.pointer-moved();
             }
             ok => {
-                root.action(KeyAction.ok);
+                root.click(KeyAction.ok);
             }
             back => {
-                root.action(KeyAction.back);
+                root.click(KeyAction.back);
             }
         }
     }
@@ -262,10 +264,10 @@ export component Placeholder inherits Window {
             root.pointer-moved();
         }
         ok => {
-            root.action(KeyAction.ok);
+            root.click(KeyAction.ok);
         }
         back => {
-            root.action(KeyAction.back);
+            root.click(KeyAction.back);
         }
     }
 
@@ -314,10 +316,10 @@ export component Placeholder inherits Window {
             root.pointer-moved();
         }
         ok => {
-            root.action(KeyAction.ok);
+            root.click(KeyAction.ok);
         }
         back => {
-            root.action(KeyAction.back);
+            root.click(KeyAction.back);
         }
     }
 

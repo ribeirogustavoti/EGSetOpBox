@@ -24,6 +24,13 @@ pub fn action(key: KeyAction) -> Option<Action> {
     }
 }
 
+/// Writes `key: <action> (<source>)` for a key with an action (Chat Master D-436).
+pub fn log_key(action: Option<Action>, source: &str) {
+    if let Some(action) = action {
+        log::info(&format!("key: {} ({source})", action.name()));
+    }
+}
+
 /// Does `action` on the video: OK and play/pause toggle the pause, play and pause set it,
 /// the arrows, fast forward and rewind seek; other actions do nothing.
 pub fn play(playback: Playback, action: Action) {
