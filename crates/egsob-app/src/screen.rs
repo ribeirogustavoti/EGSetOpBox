@@ -40,6 +40,7 @@ mod list;
 mod list_screen;
 mod overlay;
 mod pointer;
+mod previous;
 mod relist;
 mod reload;
 mod sections;
@@ -97,6 +98,7 @@ struct State {
     frames: FrameLog,
     /// What the journal last said the screen shows (D-436).
     shown: Option<&'static str>,
+    zapped: previous::Zapped,
 }
 
 /// Starts auto-play of the add-ons' channels on `playback`, handles the keys of `window` and the
@@ -144,6 +146,7 @@ pub fn start(
         osd: Osd::default(),
         frames: FrameLog::default(),
         shown: None,
+        zapped: previous::Zapped::default(),
     }));
     callbacks::connect(window, &state, playback, remote);
     let weak = window.as_weak();
@@ -165,8 +168,9 @@ fn on_remote(state: &mut State, playback: Playback, event: RemoteEvent) {
 }
 
 /// What a key or remote action does (Chat Master D-248, D-250, D-327): on the sidebar
-/// (M11), Home and the list, the focus moves and OK picks; elsewhere channel up/down move on
-/// and Back or Stop return to Home or the list; the player actions only on the video, where
+/// (M11), Home and the list, the focus moves and OK picks; elsewhere channel up/down move on,
+/// Previous channel goes back to the one before (D-437) and Back or Stop return to Home or
+/// the list; the player actions only on the video, where
 /// any key shows the OSD. No key acts on the start splash. `None` is a key without an
 /// action.
 fn on_key(state: &mut State, playback: Playback, action: Option<Action>) {
@@ -175,6 +179,9 @@ fn on_key(state: &mut State, playback: Playback, action: Option<Action>) {
     let Some(action) = action.and_then(|action| licence::act(&mut state.licence, action)) else {
         return;
     };
+    if previous::ignores(state, &screen, action) {
+        return;
+    }
     if screen == Screen::List && guide_grid::act(state, action, list_screen::unix_now()) {
         return;
     }
@@ -194,6 +201,7 @@ fn on_key(state: &mut State, playback: Playback, action: Option<Action>) {
     match action {
         Action::ChannelUp => list_screen::zap(state, 1),
         Action::ChannelDown => list_screen::zap(state, -1),
+        Action::PreviousChannel => previous::go_back(state, now),
         Action::Back | Action::Stop => {
             state.sidebar.clear();
             watching::stop(state, playback);
@@ -273,7 +281,11 @@ fn load_next(state: &mut State, playback: Playback, now: Instant) {
         return;
     };
     let channel = state.autoplay.channel();
-    loader::log_zap(channel.and_then(|index| state.channels.get(index)));
+    let channel = channel.and_then(|index| state.channels.get(index));
+    loader::log_zap(channel);
+    if let Some(channel) = channel {
+        state.zapped.played(channel.number);
+    }
     if let Some(source) = licence::ask_first(state, playback, source)
         && let Err(reason) = (state.loader).start(state.autoplay.title(), source, playback)
     {
