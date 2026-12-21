@@ -189,7 +189,8 @@ impl LiveTrack {
         })
     }
 
-    /// The segment at `url`, clear; `pace` tells when it took longer than it `lasts`.
+    /// The segment at `url`, clear; `pace` tells when it took longer than it `lasts`, and
+    /// sums the pieces up every 10 s.
     fn segment(
         &self,
         fetcher: &Fetcher,
@@ -204,9 +205,7 @@ impl LiveTrack {
         let came = Instant::now();
         decrypt(module, &self.protection, video, &mut segment)?;
         let ready = Instant::now();
-        if let Some(slow) = pace.warning(ready, lasts, came - asked, ready - came) {
-            tracing::warn!("Widevine live: {slow} (video: {video})");
-        }
+        pace.note(ready, lasts, (came - asked, ready - came), video);
         Ok(segment)
     }
 }
