@@ -130,3 +130,44 @@ fn a_live_stream_has_small_buffers_and_the_film_after_it_large_ones() {
     assert!(!player.is_live());
     assert_eq!(player.buffers(), Some([150 * MIB, 50 * MIB]));
 }
+
+/// Serves one raw video that sends `frames` frames, then nothing more without closing.
+fn serve_stalling(frames: usize) -> String {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap_or_else(|e| panic!("{e}"));
+    let port = listener.local_addr().map_or(0, |address| address.port());
+    thread::spawn(move || {
+        for mut connection in listener.incoming().flatten() {
+            thread::spawn(move || {
+                let request = BufReader::new(&connection).lines();
+                let lines = request.map_while(Result::ok);
+                lines.take_while(|line| !line.is_empty()).for_each(drop);
+                let head = b"HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n\
+                    YUV4MPEG2 W64 H48 F25:1 Ip A1:1 C420jpeg\n";
+                let frame = [&b"FRAME\n"[..], &[128; 64 * 48 * 3 / 2]].concat();
+                let _ = connection.write_all(head);
+                for _ in 0..frames {
+                    let _ = connection.write_all(&frame);
+                }
+                // Holds the connection open, sending nothing, until the test ends.
+                thread::sleep(std::time::Duration::from_secs(60));
+            });
+        }
+    });
+    format!("http://127.0.0.1:{port}/stall.y4m")
+}
+
+#[test]
+fn nothing_loaded_is_not_buffering() {
+    assert_eq!(common::headless().buffering(), None);
+}
+
+#[test]
+fn a_stream_that_stops_sending_is_buffering() {
+    let player = common::headless();
+    player.load(&serve_stalling(25)).unwrap();
+    let () = common::wait_for(|| {
+        matches!(player.next_event(), Some(PlayerEvent::Started)).then_some(())
+    });
+    let percent = common::wait_for(|| player.buffering());
+    assert!(percent <= 100);
+}
