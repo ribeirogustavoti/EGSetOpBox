@@ -4,13 +4,16 @@
 
 use std::path::Path;
 use std::process::Command;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, PoisonError, Weak};
+use std::thread;
 use std::time::{Duration, Instant, SystemTime};
 use std::{fs, io};
 
 use egsob_widevine::client::Client;
 use egsob_widevine::{WidevineError, helper};
 
+use crate::clock;
 use crate::error::CoreError;
 use crate::live::Stream;
 use crate::log;
@@ -30,6 +33,9 @@ const CLOCK_JUMP: Duration = Duration::from_secs(5);
 
 /// The running helper, which stays between streams.
 static HELPER: Mutex<Option<Running>> = Mutex::new(None);
+
+/// Whether a stream waits for the box's clock (D-435).
+static WAITING: AtomicBool = AtomicBool::new(false);
 
 /// The box's log level, for the helper (D-434); `None` until it is known.
 static LOG_LEVEL: Mutex<Option<String>> = Mutex::new(None);
@@ -85,6 +91,12 @@ pub(crate) fn open(
     if !module.exists() {
         return Err(CoreError::message("Widevine is not installed"));
     }
+    WAITING.store(!clock::clock_synchronised(), Ordering::Release);
+    let synchronised = clock::wait(|| wanted.strong_count() > 0);
+    WAITING.store(false, Ordering::Release);
+    if !synchronised {
+        return Err(CoreError::message("the channel is no longer wanted"));
+    }
     let mut helper = HELPER.lock().unwrap_or_else(PoisonError::into_inner);
     if wanted.strong_count() == 0 {
         return Err(CoreError::message("the channel is no longer wanted"));
@@ -104,9 +116,24 @@ pub(crate) fn open(
     })
 }
 
+/// Whether a protected stream waits for the box's clock to be synchronised before it opens
+/// (D-435).
+#[must_use]
+pub fn widevine_waits_for_clock() -> bool {
+    WAITING.load(Ordering::Acquire)
+}
+
 /// Starts the helper when the box has the module, so that the first stream does not wait
-/// for it (D-353).
+/// for it (D-353), once the box's clock is synchronised (D-435): on its own thread, at once.
 pub fn start_widevine_helper() {
+    thread::spawn(|| {
+        if clock::wait(|| true) {
+            start_helper();
+        }
+    });
+}
+
+fn start_helper() {
     let module = module_path();
     if !module.exists() {
         return;
