@@ -14,7 +14,10 @@ use std::sync::{LazyLock, Mutex, PoisonError};
 use std::thread;
 use std::time::Duration;
 
-use egsob_widevine::helper::run;
+use egsob_widevine::helper::run_with;
+
+/// The levels of the `level` commands the helper was given.
+static LEVELS: Mutex<Vec<String>> = Mutex::new(Vec::new());
 
 /// The helper's input and output. A process has one module, so the tests take turns.
 static HELPER: LazyLock<Mutex<(PipeWriter, BufReader<PipeReader>)>> = LazyLock::new(|| {
@@ -30,7 +33,15 @@ static HELPER: LazyLock<Mutex<(PipeWriter, BufReader<PipeReader>)>> = LazyLock::
     assert!(built.is_ok_and(|status| status.success()));
     let (input, commands) = io::pipe().unwrap_or_else(|e| panic!("{e}"));
     let (answers, output) = io::pipe().unwrap_or_else(|e| panic!("{e}"));
-    thread::spawn(move || run(&module, BufReader::new(input), output).map_err(|e| panic!("{e}")));
+    thread::spawn(move || {
+        let on_level = |level: &str| {
+            LEVELS
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .push(level.to_owned());
+        };
+        run_with(&module, BufReader::new(input), output, on_level).map_err(|e| panic!("{e}"))
+    });
     Mutex::new((commands, BufReader::new(answers)))
 });
 
@@ -131,4 +142,16 @@ fn the_helper_plays_protected_films() {
         let (sent, ended) = read(url);
         assert!(!ended && !has(&sent, b"film!from"), "{url}");
     }
+}
+
+#[test]
+fn the_helper_takes_the_log_level_and_goes_on() {
+    {
+        let mut helper = HELPER.lock().unwrap_or_else(PoisonError::into_inner);
+        writeln!(helper.0, "level\tdebug").ok();
+    }
+    let answer = play_at("http://127.0.0.1:9", "/none.mpd", "/licence");
+    assert_eq!(answer.first().map(String::as_str), Some("error"));
+    let levels = LEVELS.lock().unwrap_or_else(PoisonError::into_inner);
+    assert_eq!(*levels, ["debug"]);
 }

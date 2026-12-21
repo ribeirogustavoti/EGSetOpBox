@@ -66,3 +66,17 @@ fn a_helper_that_ended_does_not_run() {
     });
     assert!(gone);
 }
+
+#[test]
+fn the_level_is_sent_without_an_answer() {
+    let script =
+        r#"read -r level; read -r command; printf 'error\t%s\n' "$(echo "$level" | tr '\t' ' ')""#;
+    let mut client = Client::start(Command::new("sh").args(["-c", script])).unwrap();
+    client.set_log_level("debug").unwrap();
+    let error = client
+        .play("https://a/m.mpd", "https://a/l", TIME)
+        .unwrap_err();
+    assert_eq!(error.to_string(), "level debug");
+    assert!(client.set_log_level("de bug").is_err());
+    assert!(client.set_log_level("").is_err());
+}

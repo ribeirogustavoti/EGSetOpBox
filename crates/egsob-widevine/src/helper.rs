@@ -4,6 +4,7 @@
 //! their fields separated by tabs:
 //!
 //! - `play`, manifest URL, licence server URL → `streams`, video URL, audio URL
+//! - `level`, the box's log level → no answer (Chat Master D-434)
 //! - any failure → `error`, reason
 
 use std::fs::File;
@@ -41,13 +42,27 @@ struct Helper {
 }
 
 /// Runs the helper with the module at `path`: answers the commands of `input` on `output`
-/// until `input` ends.
+/// until `input` ends. The `level` command is left aside.
+///
+/// # Errors
+///
+/// As [`run_with`].
+pub fn run(path: &Path, input: impl BufRead, output: impl Write) -> Result<(), WidevineError> {
+    run_with(path, input, output, |_| {})
+}
+
+/// Like [`run`]; `on_level` gets the level of each `level` command.
 ///
 /// # Errors
 ///
 /// [`WidevineError::Module`] when the module does not start, [`WidevineError::Io`] when the
 /// server cannot start or `output` is closed.
-pub fn run(path: &Path, input: impl BufRead, mut output: impl Write) -> Result<(), WidevineError> {
+pub fn run_with(
+    path: &Path,
+    input: impl BufRead,
+    mut output: impl Write,
+    on_level: impl Fn(&str),
+) -> Result<(), WidevineError> {
     let fetcher = Fetcher::default();
     let helper = Arc::new(Helper {
         licences: Licences::start(Module::open(path)?, fetcher.clone()),
@@ -75,6 +90,10 @@ pub fn run(path: &Path, input: impl BufRead, mut output: impl Write) -> Result<(
         let fields = line?;
         let answer = match fields.split('\t').collect::<Vec<_>>()[..] {
             ["play", manifest, licence] => helper.play(manifest, licence),
+            ["level", level] => {
+                on_level(level);
+                continue;
+            }
             _ => Err(WidevineError::Manifest("unknown command".to_owned())),
         };
         match answer {
