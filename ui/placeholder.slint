@@ -48,7 +48,7 @@ export component Placeholder inherits Window {
     in property <bool> list-visible: false;
     in property <[ChannelRow]> list-rows;
     in property <int> list-focus;
-    // true: the guide grid (D-311) over the section shown.
+    // true: the guide grid (D-311) over the section shown, or over the video (D-438).
     in property <bool> guide-visible: false;
     in property <string> guide-heading;
     in property <[string]> guide-times;
@@ -113,7 +113,7 @@ export component Placeholder inherits Window {
     property <bool> home-visible: !root.error-visible && !root.video-visible && root.home.visible && !root.guide-grid-visible;
     property <bool> details-visible: root.home-visible && root.home.details.visible;
     property <bool> licence-visible: !root.error-visible && !root.video-visible && root.licence.visible;
-    property <bool> guide-grid-visible: !root.error-visible && !root.video-visible && root.guide-visible;
+    property <bool> guide-grid-visible: !root.error-visible && root.guide-visible;
     // The frame shows around Home, the list and the settings unless a screen covers it.
     property <bool> frame-visible: (root.home-visible || root.test-list-visible || root.settings-screen-visible)
         && !root.details-visible && !root.licence-visible && !root.entry-visible;
@@ -290,6 +290,7 @@ export component Placeholder inherits Window {
         info-time: root.guide-info-time;
         info-title: root.guide-info-title;
         info-text: root.guide-info-text;
+        over-video: root.video-visible;
     }
 
     if root.licence-visible: Licence {
@@ -330,14 +331,14 @@ export component Placeholder inherits Window {
         reason: root.error-reason;
     }
 
-    if root.playing-visible && root.osd.visible: Osd {
+    if root.playing-visible && root.osd.visible && !root.guide-grid-visible: Osd {
         width: parent.width;
         height: parent.height;
         view: root.osd;
         clock: root.clock;
     }
 
-    if root.playing-visible && root.pause-icon-visible && !root.osd.visible: CentreIcon {
+    if root.playing-visible && root.pause-icon-visible && !root.osd.visible && !root.guide-grid-visible: CentreIcon {
         paused: true;
         x: (parent.width - self.width) / 2;
         y: (parent.height - self.height) / 2;
