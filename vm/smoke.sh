@@ -4,7 +4,7 @@
 # VM smoke test against the libvirt VM "egsob" (Chat Master D-51, D-134).
 # Run on the laptop (image host), as a member of the libvirt group, from the
 # copied repository files (M1 checks: Chat Master D-169, D-212, D-237; M2: D-252;
-# M3: D-271; M4: D-291; M5: D-313; M6: D-336, D-337; M10: D-369, D-411):
+# M3: D-271; M4: D-291; M5: D-313; M6: D-336, D-337; M10: D-369, D-411; M7: D-423):
 #   vm/smoke.sh
 # Needs the VM from docs/vm-libvirt.md with initial-setup done. Starts the VM
 # if it is off, runs the checks (no screenshot: QEMU cannot capture the 3D
@@ -194,6 +194,25 @@ check_addresses() {
 	fi
 }
 
+# From the video, Back twice and Up go to Home's menu, Right to its first row and Down
+# EGSOB_SMOKE_DOWNS times (default 2: under Popular movies and Popular series) to the test
+# add-on's row, whose first title is Big Buck Bunny; OK opens it, OK asks its streams, and
+# the third, its torrent, plays (D-423). The details and the streams come without a journal
+# line, hence the pauses.
+check_torrent() {
+	local downs="${EGSOB_SMOKE_DOWNS:-2}" moves=() i
+	since="@$(vm_ssh date +%s)"
+	for ((i = 0; i < downs; i++)); do moves+=(down); done
+	vivid send exit exit up right "${moves[@]}" select
+	sleep 5
+	vivid send select
+	sleep 10
+	vivid send down down select
+	check_journal torrent-pick "egsob: stremio stream: Big Buck Bunny"
+	check_journal torrent "egsob: torrent: Big Buck Bunny.mp4 ready"
+	check_journal torrent-playing "egsob: playing: Big Buck Bunny"
+}
+
 collect() {
 	vm_ssh journalctl -b --no-pager > "${out}/journal.txt" 2>&1 || true
 	vm_ssh journalctl -b -t egsob --no-pager > "${out}/journal-egsob.txt" 2>&1 || true
@@ -223,6 +242,7 @@ main() {
 	check_addon_update
 	check_journal playing "egsob: playing: ${first_item}"
 	check_addresses
+	check_torrent
 	collect
 	echo "Failures: ${failures}"
 	((failures == 0))
