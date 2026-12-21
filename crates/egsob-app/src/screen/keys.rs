@@ -20,6 +20,8 @@ pub fn action(key: KeyAction) -> Option<Action> {
         KeyAction::ChannelDown => Some(Action::ChannelDown),
         KeyAction::Favourite => Some(Action::Favourite),
         KeyAction::Guide => Some(Action::Guide),
+        KeyAction::PreviousChannel => Some(Action::PreviousChannel),
+        KeyAction::Info => Some(Action::Info),
         KeyAction::Other => None,
     }
 }

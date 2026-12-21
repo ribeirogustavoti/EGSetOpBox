@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // The keyboard and the TV remote's keys as actions (Chat Master D-190, D-248, D-270, D-307,
-// D-308, D-311): on the text-entry screen every key but the arrows is typed text; a number key
+// D-308, D-311, D-437): on the text-entry screen every key but the arrows is typed text; a number key
 // is a digit; every other key is an action.
 
 // What a key asks for; `other` is any other key.
-export enum KeyAction { up, down, left, right, ok, back, play-pause, channel-up, channel-down, favourite, guide, other }
+export enum KeyAction { up, down, left, right, ok, back, play-pause, channel-up, channel-down, favourite, guide, previous-channel, info, other }
 
 export component KeyInput inherits FocusScope {
     // true: the text-entry screen shows, so keys type.
@@ -39,11 +39,18 @@ export component KeyInput inherits FocusScope {
             : event.text == Key.Return ? KeyAction.ok
             : (event.text == Key.Escape || event.text == Key.Backspace) ? KeyAction.back
             : event.text == Key.Space ? KeyAction.play-pause
-            : (event.text == "n" || event.text == "N") ? KeyAction.channel-up
-            : (event.text == "p" || event.text == "P") ? KeyAction.channel-down
-            : (event.text == "f" || event.text == "F") ? KeyAction.favourite
-            : (event.text == "g" || event.text == "G") ? KeyAction.guide
-            : KeyAction.other);
+            : root.letter-action(event.text.to-lowercase()));
         accept
+    }
+
+    // The action of letter key `letter`, in lowercase.
+    pure function letter-action(letter: string) -> KeyAction {
+        letter == "n" ? KeyAction.channel-up
+            : letter == "p" ? KeyAction.channel-down
+            : letter == "f" ? KeyAction.favourite
+            : letter == "g" ? KeyAction.guide
+            : letter == "l" ? KeyAction.previous-channel
+            : letter == "i" ? KeyAction.info
+            : KeyAction.other
     }
 }
