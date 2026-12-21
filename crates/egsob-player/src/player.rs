@@ -32,12 +32,13 @@ const MESSAGE_OPTIONS: [(&str, &str); 5] = [
     ("msg-module", "yes"),
 ];
 
-/// mpv's `msg-level` for `level`. At `warn`, the box's own level, the demuxer writes errors
-/// only: its warnings about live streams hold whole addresses, which stay out of the journal
-/// (Chat Master D-399, D-411).
+/// mpv's `msg-level` for the box's `level` (Chat Master D-426): `debug` is mpv's `v`, and below
+/// it the demuxer writes errors only, since its warnings about live streams hold whole
+/// addresses, which stay out of the journal (D-399, D-411). Any other level is mpv's own.
 fn message_level(level: &str) -> String {
     match level {
-        "warn" => "all=warn,ffmpeg/demuxer=error".to_owned(),
+        "warn" | "info" => format!("all={level},ffmpeg/demuxer=error"),
+        "debug" => "all=v".to_owned(),
         level => format!("all={level}"),
     }
 }
@@ -49,8 +50,8 @@ pub struct PlayerConfig {
     pub video_output: String,
     /// mpv `ao` value, e.g. `alsa` or `null`.
     pub audio_output: String,
-    /// Lowest level of mpv's messages written to stderr: `no`, `fatal`, `error`, `warn`,
-    /// `info`, `status`, `v`, `debug` or `trace`.
+    /// Lowest level of mpv's messages written to stderr: the box's `error`, `warn`, `info` or
+    /// `debug` (D-426), or another of mpv's levels: `no`, `fatal`, `status`, `v` or `trace`.
     pub log_level: String,
 }
 
@@ -126,6 +127,21 @@ impl Player {
             self.command("change-list", &["audio-files", "append", audio])?;
         }
         self.command("loadfile", &[url])
+    }
+
+    /// Writes mpv's messages from `level` on, at once, as [`PlayerConfig::log_level`] does
+    /// at the start (Chat Master D-426).
+    ///
+    /// # Errors
+    ///
+    /// [`PlayerError::Property`] when libmpv rejects the level.
+    pub fn set_log_level(&self, level: &str) -> Result<(), PlayerError> {
+        self.mpv
+            .set_property("msg-level", message_level(level))
+            .map_err(|source| PlayerError::Property {
+                name: "msg-level".to_owned(),
+                source,
+            })
     }
 
     /// Pauses (`true`) or resumes (`false`) playback.
