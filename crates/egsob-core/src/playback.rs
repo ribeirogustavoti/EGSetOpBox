@@ -5,6 +5,7 @@ use egsob_player::{Player, PlayerConfig, PlayerEvent, VideoRenderer};
 
 use crate::error::CoreError;
 use crate::live::Stream;
+use crate::torrent;
 
 /// Environment variable with the lowest level of mpv's messages written to the journal
 /// (Chat Master D-203).
@@ -67,6 +68,7 @@ impl Playback {
     ///
     /// When libmpv rejects the command.
     pub fn load(self, url: &str) -> Result<(), CoreError> {
+        torrent::release_unless(Some(url));
         self.player.load(url).map_err(CoreError::service)
     }
 
@@ -77,6 +79,7 @@ impl Playback {
     ///
     /// When libmpv rejects the command.
     pub fn load_stream(self, stream: &Stream) -> Result<(), CoreError> {
+        torrent::release_unless(Some(&stream.video));
         self.player
             .load_with_audio(&stream.video, stream.audio.as_deref())
             .map_err(CoreError::service)
@@ -155,6 +158,7 @@ impl Playback {
     ///
     /// When libmpv rejects the command.
     pub fn stop(self) -> Result<(), CoreError> {
+        torrent::release_unless(None);
         self.player.stop().map_err(CoreError::service)
     }
 

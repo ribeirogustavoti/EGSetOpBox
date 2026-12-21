@@ -16,6 +16,7 @@ use crate::account;
 use crate::error::CoreError;
 use crate::log;
 use crate::tools::STATE_DIR;
+use crate::torrent::{self, TorrentSource};
 use crate::widevine::{self, WidevineStream};
 
 /// Limit for one yt-dlp run (D-198).
@@ -149,6 +150,13 @@ impl LiveResolve {
     pub fn start_widevine_with(module: &Path, stream: &WidevineStream) -> Self {
         let (module, stream) = (module.to_owned(), stream.clone());
         Self::run(move |wanted| widevine::open(&module, &stream, wanted))
+    }
+
+    /// Starts opening the torrent `source` (D-420); the stream is its local address.
+    #[must_use]
+    pub fn start_torrent(source: &TorrentSource) -> Self {
+        let source = source.clone();
+        Self::run(move |wanted| torrent::open(&source, wanted))
     }
 
     /// The result once the resolve has finished, without waiting; `None` while it runs.

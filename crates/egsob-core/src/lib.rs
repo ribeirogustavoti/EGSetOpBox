@@ -22,6 +22,7 @@ mod stremio;
 mod task;
 mod test_media;
 mod tools;
+mod torrent;
 mod widevine;
 
 pub use action::Action;
@@ -45,6 +46,9 @@ pub use stremio::{
 pub use task::Task;
 pub use test_media::{TestItem, TestSource};
 pub use tools::{STATE_DIR, ToolReport, update_tools};
+pub use torrent::{
+    CACHE_SETTING, DEFAULT_CACHE_MB, DEFAULT_UPLOAD_KB, TorrentSource, UPLOAD_SETTING,
+};
 pub use widevine::{
     WidevineStream, fetch_widevine_licence, install_widevine, run_widevine, start_widevine_helper,
     widevine_needs_licence,
