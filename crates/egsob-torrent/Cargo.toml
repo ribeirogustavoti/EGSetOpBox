@@ -10,3 +10,9 @@ publish.workspace = true
 
 [lints]
 workspace = true
+
+[dependencies]
+anyhow = "1"
+# librqbit 9.1.0 with the patch that lets a storage drop pieces (Chat Master D-417).
+librqbit = { git = "https://github.com/ribeirogustavoti/rqbit", rev = "2cc66f8e39812d0839a8015d1484232ea0913a23", default-features = false, features = ["rust-tls"] }
+tokio = { version = "1", features = ["io-util", "net", "rt-multi-thread", "time"] }
