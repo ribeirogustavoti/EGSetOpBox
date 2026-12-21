@@ -2,6 +2,7 @@
 //! What the player plays: a title and where its stream comes from.
 
 use crate::live::AddonScript;
+use crate::torrent::TorrentSource;
 use crate::widevine::WidevineStream;
 
 /// Where an item's stream comes from.
@@ -18,6 +19,8 @@ pub enum TestSource {
     Widevine(WidevineStream),
     /// A video, by id (a Stremio stream's `ytId`, D-334), resolved each time it plays.
     Video(String),
+    /// A torrent (a Stremio stream's `infoHash`, D-420), opened each time it plays.
+    Torrent(TorrentSource),
 }
 
 impl TestSource {

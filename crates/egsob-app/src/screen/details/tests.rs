@@ -97,7 +97,7 @@ fn play_asks_the_streams_and_lists_them_over_the_details() {
     movie.take_streams("tt1", vec![stream(Some("https://v/1.mp4")), stream(None)]);
     let lines = vec![
         "Add-on · Name · 1080p file".to_owned(),
-        "Add-on · Torrent – needs the torrent engine (M7)".to_owned(),
+        "Add-on · Name · 1080p file".to_owned(),
     ];
     assert_eq!(movie.streams(), Some((lines, 0, 0)));
     movie.act(Action::Down);

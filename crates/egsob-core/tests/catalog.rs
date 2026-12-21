@@ -11,7 +11,7 @@ use std::time::{Duration, Instant};
 
 use egsob_core::{
     Answer, CatalogQueries, MediaKind, Poster, Query, Store, StremioAdd, StremioTitle, TMDB_KEY,
-    TestSource,
+    TestSource, TorrentSource,
 };
 
 const ROUTES: &[(&str, &str)] = &[
@@ -285,7 +285,11 @@ fn without_a_key_a_stremio_title_has_its_details_and_streams() {
         [
             Some(&TestSource::Url("https://v/9.mp4".to_owned())),
             Some(&TestSource::Video("abc".to_owned())),
-            None,
+            Some(&TestSource::Torrent(TorrentSource {
+                info_hash: "0123".to_owned(),
+                file_index: None,
+                trackers: Vec::new(),
+            })),
         ]
     );
     assert_eq!(

@@ -11,6 +11,7 @@ use crate::catalog::{EpisodeInfo, SeasonInfo, TitleDetails};
 use crate::home::{MediaKind, Poster, fetch_image};
 use crate::log;
 use crate::test_media::TestSource;
+use crate::torrent::TorrentSource;
 
 /// A stream of a title, from one add-on.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -21,7 +22,7 @@ pub struct StreamChoice {
     pub name: String,
     /// The stream's title.
     pub title: String,
-    /// What plays it; `None` for a torrent, which needs the torrent engine (M7).
+    /// What plays it.
     pub source: Option<TestSource>,
 }
 
@@ -149,7 +150,11 @@ fn addon_streams(url: &str, name: &str, kind: &str, id: &str) -> Vec<StreamChoic
             let source = match stream.target {
                 StreamTarget::Url(url) => Some(TestSource::Url(url)),
                 StreamTarget::YouTube(id) => Some(TestSource::Video(id)),
-                StreamTarget::Torrent(_) => None,
+                StreamTarget::Torrent(target) => Some(TestSource::Torrent(TorrentSource {
+                    info_hash: target.info_hash,
+                    file_index: target.file_index,
+                    trackers: target.trackers,
+                })),
                 StreamTarget::External(_) => return None,
             };
             Some(StreamChoice {

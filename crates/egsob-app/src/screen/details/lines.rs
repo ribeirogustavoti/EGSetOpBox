@@ -35,20 +35,13 @@ pub fn episode_line(episode: &EpisodeInfo) -> String {
     }
 }
 
-/// A stream's line, e.g. `Torrentio · 1080p · Big Buck Bunny`; a torrent's says it needs
-/// the torrent engine (M7).
+/// A stream's line, e.g. `Torrentio · 1080p · Big Buck Bunny`.
 pub fn stream_line(stream: &StreamChoice) -> String {
-    let parts = match stream.source {
-        Some(_) => vec![
-            stream.addon.as_str(),
-            stream.name.as_str(),
-            stream.title.as_str(),
-        ],
-        None => vec![
-            stream.addon.as_str(),
-            "Torrent – needs the torrent engine (M7)",
-        ],
-    };
+    let parts = [
+        stream.addon.as_str(),
+        stream.name.as_str(),
+        stream.title.as_str(),
+    ];
     (parts.iter())
         .map(|part| part.split_whitespace().collect::<Vec<_>>().join(" "))
         .filter(|part| !part.is_empty())
