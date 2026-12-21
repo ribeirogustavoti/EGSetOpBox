@@ -3,6 +3,7 @@
 //! simple; the app installs the subscriber that writes them and filters them by level.
 
 use std::sync::OnceLock;
+use std::time::{Duration, Instant};
 
 /// A way to change the level of this process.
 type SetLevel = Box<dyn Fn(&str) + Send + Sync>;
@@ -42,4 +43,16 @@ pub fn info(message: &str) {
 /// Logs `message` for debugging.
 pub fn debug(message: &str) {
     tracing::debug!("{message}");
+}
+
+/// `in 1.23 s`: how long a step took since `start`, for its line (Chat Master D-436).
+#[must_use]
+pub fn took(start: Instant) -> String {
+    took_for(start.elapsed())
+}
+
+/// `in 1.23 s` for `time`.
+#[must_use]
+pub fn took_for(time: Duration) -> String {
+    format!("in {:.2} s", time.as_secs_f64())
 }
