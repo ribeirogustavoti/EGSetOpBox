@@ -7,12 +7,9 @@ use crate::error::CoreError;
 use crate::live::Stream;
 use crate::torrent;
 
-/// Environment variable with the lowest level of mpv's messages written to the journal
-/// (Chat Master D-203).
-const MPV_LOG_ENV: &str = "EGSOB_MPV_LOG";
-
-/// mpv's message level when [`MPV_LOG_ENV`] is not set.
-const DEFAULT_MPV_LOG: &str = "warn";
+/// mpv's message level until the box's own is known: the box's default, info (Chat Master
+/// D-268, D-426).
+const START_LOG_LEVEL: &str = "info";
 
 /// What happened to the item that is playing (Chat Master D-187).
 #[derive(Debug)]
@@ -45,15 +42,15 @@ pub struct Playback {
 
 impl Playback {
     /// Creates the TV player (`vo=libmpv`, `ao=alsa`, `hwdec=no`), with mpv's messages at the
-    /// level in `EGSOB_MPV_LOG` (`warn` when it is not set). Call it once per process: the
-    /// player is never dropped, so that video surfaces can borrow it.
+    /// box's default level, info, until [`Playback::set_log_level`] changes it. Call it once
+    /// per process: the player is never dropped, so that video surfaces can borrow it.
     ///
     /// # Errors
     ///
-    /// When libmpv cannot be created, e.g. because `EGSOB_MPV_LOG` holds an unknown level.
+    /// When libmpv cannot be created.
     pub fn start() -> Result<Self, CoreError> {
         let config = PlayerConfig {
-            log_level: std::env::var(MPV_LOG_ENV).unwrap_or_else(|_| DEFAULT_MPV_LOG.to_owned()),
+            log_level: START_LOG_LEVEL.to_owned(),
             ..PlayerConfig::tv()
         };
         let player = Player::new(&config).map_err(CoreError::service)?;
@@ -93,6 +90,16 @@ impl Playback {
             PlayerEvent::Ended => PlaybackEvent::Ended,
             PlayerEvent::Failed(error) => PlaybackEvent::Failed(CoreError::service(error)),
         })
+    }
+
+    /// Writes mpv's messages at the box's log `level` (`error`, `warn`, `info` or `debug`)
+    /// from now on (Chat Master D-426).
+    ///
+    /// # Errors
+    ///
+    /// When libmpv rejects the level.
+    pub fn set_log_level(self, level: &str) -> Result<(), CoreError> {
+        self.player.set_log_level(level).map_err(CoreError::service)
     }
 
     /// Pauses (`true`) or resumes (`false`) playback.

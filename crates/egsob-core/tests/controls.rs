@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! Pause, seek, position, duration, live state, stop and frame statistics through core (TV
-//! player, nothing loaded).
+//! Pause, seek, position, duration, live state, stop, frame statistics and mpv's log level
+//! through core (TV player, nothing loaded).
 
 use egsob_core::Playback;
 
@@ -38,4 +38,13 @@ fn stop_without_media_succeeds() {
 fn nothing_loaded_has_no_frame_stats() {
     let playback = Playback::start().unwrap();
     assert_eq!(playback.frame_stats(), None);
+}
+
+#[test]
+fn the_box_levels_set_mpvs_level() {
+    let playback = Playback::start().unwrap();
+    for level in ["error", "warn", "info", "debug"] {
+        playback.set_log_level(level).unwrap();
+    }
+    assert!(playback.set_log_level("loud").is_err());
 }
