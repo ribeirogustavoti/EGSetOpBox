@@ -1,14 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! Where a torrent's pieces are kept: in memory only, up to a limit (Chat Master D-418).
 //! When a new piece would pass the limit, the piece used longest ago is dropped; reading it
-//! later gives librqbit's `PieceDropped`, so it is downloaded again.
+//! later gives librqbit's `PieceDropped`, so it is downloaded again. The bytes held by all
+//! the storages of a factory are counted, for the journal (D-436).
 
 #[cfg(test)]
 mod tests;
 
 use std::collections::HashMap;
 use std::path::Path;
-use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use anyhow::Context;
 use librqbit::storage::{
@@ -20,16 +22,26 @@ use librqbit::{ManagedTorrentShared, TorrentMetadata};
 const MIN_PIECES: usize = 4;
 
 /// Makes a [`Memory`] storage for each torrent, with the same limit.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone)]
 pub struct MemoryFactory {
     limit: u64,
+    used: Arc<AtomicU64>,
 }
 
 impl MemoryFactory {
     /// Storages that keep at most `limit` bytes of pieces (at least four pieces).
     #[must_use]
     pub fn new(limit: u64) -> Self {
-        Self { limit }
+        Self {
+            limit,
+            used: Arc::default(),
+        }
+    }
+
+    /// The bytes of pieces its storages hold now.
+    #[must_use]
+    pub fn in_use(&self) -> u64 {
+        self.used.load(Ordering::Relaxed)
     }
 }
 
@@ -43,11 +55,17 @@ impl StorageFactory for MemoryFactory {
     ) -> anyhow::Result<Memory> {
         let offsets = (metadata.file_infos.iter()).map(|file| file.offset_in_torrent);
         let piece_length = metadata.lengths().default_piece_length();
-        Ok(Memory::new(self.limit, piece_length, offsets.collect()))
+        let used = Arc::clone(&self.used);
+        Ok(Memory::sharing(
+            self.limit,
+            piece_length,
+            offsets.collect(),
+            used,
+        ))
     }
 
     fn clone_box(&self) -> BoxStorageFactory {
-        self.boxed()
+        self.clone().boxed()
     }
 }
 
@@ -57,6 +75,8 @@ pub struct Memory {
     max_pieces: usize,
     offsets: Vec<u64>,
     pieces: Mutex<Pieces>,
+    /// The bytes held, added to those of the factory's other storages.
+    used: Arc<AtomicU64>,
 }
 
 /// The pieces held, each with when it was last used.
@@ -76,15 +96,17 @@ impl Pieces {
         Some(bytes)
     }
 
-    /// Drops the pieces used longest ago until at most `max` are held.
-    fn trim(&mut self, max: usize) {
+    /// Drops the pieces used longest ago until at most `max` are held; how many it dropped.
+    fn trim(&mut self, max: usize) -> u64 {
+        let before = self.held.len();
         while self.held.len() > max {
             let oldest = self.held.iter().min_by_key(|(_, (_, used))| *used);
             let Some(index) = oldest.map(|(index, _)| *index) else {
-                return;
+                break;
             };
             self.held.remove(&index);
         }
+        (before - self.held.len()) as u64
     }
 }
 
@@ -93,6 +115,16 @@ impl Memory {
     /// start at `offsets` in the torrent.
     #[must_use]
     pub fn new(limit: u64, piece_length: u32, offsets: Vec<u64>) -> Self {
+        Self::sharing(limit, piece_length, offsets, Arc::default())
+    }
+
+    /// Like [`Memory::new`], counting the bytes it holds in `used`.
+    pub(crate) fn sharing(
+        limit: u64,
+        piece_length: u32,
+        offsets: Vec<u64>,
+        used: Arc<AtomicU64>,
+    ) -> Self {
         let piece_length = u64::from(piece_length).max(1);
         let fit = usize::try_from(limit / piece_length).unwrap_or(usize::MAX);
         Self {
@@ -100,6 +132,7 @@ impl Memory {
             max_pieces: fit.max(MIN_PIECES),
             offsets,
             pieces: Mutex::new(Pieces::default()),
+            used,
         }
     }
 
@@ -159,12 +192,15 @@ impl TorrentStorage for Memory {
         for (index, at, range) in spans {
             if pieces.get(index).is_none() {
                 pieces.held.insert(index, (vec![0; length].into(), 0));
+                self.used.fetch_add(self.piece_length, Ordering::Relaxed);
             }
             let piece = pieces.get(index).context("piece just added")?;
             let len = range.len();
             piece[at..at + len].copy_from_slice(&buf[range]);
         }
-        pieces.trim(self.max_pieces);
+        let dropped = pieces.trim(self.max_pieces);
+        self.used
+            .fetch_sub(dropped * self.piece_length, Ordering::Relaxed);
         Ok(())
     }
 
@@ -187,6 +223,16 @@ impl TorrentStorage for Memory {
             max_pieces: self.max_pieces,
             offsets: self.offsets.clone(),
             pieces: Mutex::new(pieces),
+            used: Arc::clone(&self.used),
         }))
+    }
+}
+
+impl Drop for Memory {
+    /// Its pieces are freed: they no longer count.
+    fn drop(&mut self) {
+        let held = self.held() as u64;
+        self.used
+            .fetch_sub(held * self.piece_length, Ordering::Relaxed);
     }
 }

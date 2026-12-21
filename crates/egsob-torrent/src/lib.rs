@@ -8,5 +8,5 @@ mod storage;
 
 pub use engine::{Engine, EngineConfig, Opened, TorrentRequest};
 pub use error::TorrentError;
-pub use server::TorrentStream;
+pub use server::{Activity, TorrentStream};
 pub use storage::{Memory, MemoryFactory};

@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
+use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
+
 use librqbit::storage::{TorrentStorage, is_piece_dropped};
 
 use super::Memory;
@@ -73,4 +76,17 @@ fn take_moves_the_pieces_to_the_new_storage() {
     moved.pread_exact(0, 0, &mut buf).unwrap();
     assert_eq!(&buf, b"abcd");
     assert_eq!(memory.held(), 0);
+}
+
+#[test]
+fn the_bytes_held_are_counted_until_the_storage_goes() {
+    let used = Arc::new(AtomicU64::new(0));
+    let memory = Memory::sharing(8, 4, vec![0], Arc::clone(&used));
+    memory.pwrite_all(0, 0, b"abcdef").unwrap();
+    assert_eq!(used.load(Ordering::Relaxed), 8);
+    // Past the limit (at least four pieces), the oldest are dropped and no longer count.
+    memory.pwrite_all(0, 6, b"ghijklmnopqrst").unwrap();
+    assert_eq!(used.load(Ordering::Relaxed), 16);
+    drop(memory);
+    assert_eq!(used.load(Ordering::Relaxed), 0);
 }
