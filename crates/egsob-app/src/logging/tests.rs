@@ -4,8 +4,10 @@
 use std::io;
 use std::sync::{Arc, Mutex};
 
-use egsob_core::log;
+use egsob_core::{Playback, log};
+use tracing::level_filters::LevelFilter;
 use tracing_subscriber::fmt::MakeWriter;
+use tracing_subscriber::{Registry, reload};
 
 use super::{Line, LogLevel, Logging};
 
@@ -41,6 +43,26 @@ fn the_logger_tells_its_level() {
     assert_eq!(logging.level(), LogLevel::Info);
     logging.set_level(LogLevel::Debug);
     assert_eq!(logging.clone().level(), LogLevel::Debug);
+}
+
+/// Every level reaches mpv. A test process installs one logger only, in the test above.
+#[test]
+fn the_player_follows_every_level() {
+    let (filter, level) = reload::Layer::<LevelFilter, Registry>::new(LevelFilter::INFO);
+    drop(filter);
+    let logging = Logging {
+        level,
+        player: Arc::default(),
+    };
+    logging.follow(Playback::start().unwrap());
+    for level in [
+        LogLevel::Debug,
+        LogLevel::Error,
+        LogLevel::Warn,
+        LogLevel::Info,
+    ] {
+        logging.set_level(level);
+    }
 }
 
 /// Collects what the formatter writes.

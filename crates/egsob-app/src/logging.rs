@@ -1,9 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! Logging through `tracing` on stderr, which journald keeps with the tag `egsob` (Chat
 //! Master D-37, D-268). Each event is one line: `egsob: <message>`, with `warning: ` or
-//! `error: ` after `egsob: ` for those levels. The level comes from the setting `log.level`.
+//! `error: ` after `egsob: ` for those levels. The level comes from the setting `log.level`,
+//! and mpv's messages follow it (D-426).
 
 use std::fmt;
+use std::sync::{Arc, OnceLock};
+
+use egsob_core::{Playback, log};
 
 use tracing::level_filters::LevelFilter;
 use tracing::{Event, Level, Subscriber};
@@ -76,10 +80,11 @@ impl LogLevel {
     }
 }
 
-/// The installed logger; its level can change while egsob runs.
+/// The installed logger; its level can change while egsob runs, and the player's follows it.
 #[derive(Clone)]
 pub struct Logging {
     level: reload::Handle<LevelFilter, Registry>,
+    player: Arc<OnceLock<Playback>>,
 }
 
 impl Logging {
@@ -96,7 +101,17 @@ impl Logging {
         {
             eprintln!("egsob: error: logging: {error}");
         }
-        Self { level }
+        Self {
+            level,
+            player: Arc::default(),
+        }
+    }
+
+    /// Makes mpv's messages follow the level from now on, starting with the current one.
+    pub fn follow(&self, playback: Playback) {
+        if self.player.set(playback).is_ok() {
+            self.set_player_level(self.level());
+        }
     }
 
     /// The level it logs at; [`LogLevel::Info`] when the logger is not installed.
@@ -111,6 +126,16 @@ impl Logging {
     pub fn set_level(&self, level: LogLevel) {
         if let Err(error) = self.level.modify(|filter| *filter = level.filter()) {
             eprintln!("egsob: error: logging: {error}");
+        }
+        self.set_player_level(level);
+    }
+
+    /// Writes mpv's messages at `level`, once it follows the logger.
+    fn set_player_level(&self, level: LogLevel) {
+        if let Some(playback) = self.player.get()
+            && let Err(error) = playback.set_log_level(level.name())
+        {
+            log::warn(&format!("mpv log level: {error}"));
         }
     }
 }
