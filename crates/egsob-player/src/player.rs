@@ -6,6 +6,15 @@ use libmpv2::Mpv;
 use crate::error::PlayerError;
 use crate::tracks::{self, Track};
 
+/// Space kept free around the video, each side a share of the window, from 0 to 1.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct Margins {
+    pub left: f64,
+    pub top: f64,
+    pub right: f64,
+    pub bottom: f64,
+}
+
 /// mpv options that load mpv's built-in Lua scripts. All are off: Lua 5.4, loaded by libinput,
 /// exports the same symbols as mpv's Lua 5.1 and crashes its script threads.
 const LUA_SCRIPT_OPTIONS: [&str; 11] = [
@@ -142,6 +151,32 @@ impl Player {
                 name: "msg-level".to_owned(),
                 source,
             })
+    }
+
+    /// Draws the video inside `margins`, each a share of the window (Chat Master D-438): the
+    /// picture in a corner while the guide shows; [`Margins::default`] fills the window again.
+    ///
+    /// # Errors
+    ///
+    /// [`PlayerError::Property`] when libmpv rejects a margin: each is from 0 to 1.
+    pub fn set_margins(&self, margins: Margins) -> Result<(), PlayerError> {
+        let Margins {
+            left,
+            top,
+            right,
+            bottom,
+        } = margins;
+        for (side, share) in [
+            ("left", left),
+            ("top", top),
+            ("right", right),
+            ("bottom", bottom),
+        ] {
+            let name = format!("video-margin-ratio-{side}");
+            (self.mpv.set_property(&name, share))
+                .map_err(|source| PlayerError::Property { name, source })?;
+        }
+        Ok(())
     }
 
     /// Pauses (`true`) or resumes (`false`) playback.
