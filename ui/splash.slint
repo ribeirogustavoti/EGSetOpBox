@@ -5,15 +5,17 @@
 import { Theme } from "theme.slint";
 import { InitialsTile } from "tile.slint";
 
-// What loads, with its tile (`InitialsTile`); without a title the box is starting.
+// What loads, with its tile (`InitialsTile`) and whether it waits for the box's clock
+// (D-435); without a title the box is starting.
 export struct SplashView {
     title: string,
     initials: string,
     hue: int,
+    waits-for-clock: bool,
 }
 
 // At start: the logo, the name and the build line. While an item loads: its tile, its title
-// and `Loading…`. The clock is at the top right on both.
+// and `Loading…`, or `Waiting for the clock…`. The clock is at the top right on both.
 export component Splash {
     in property <SplashView> view;
     in property <string> build-line;
@@ -67,7 +69,8 @@ export component Splash {
         width: parent.width - 160px;
         horizontal-alignment: center;
         overflow: elide;
-        text: root.starting ? root.build-line : "Loading…";
+        text: root.starting ? root.build-line
+            : root.view.waits-for-clock ? "Waiting for the clock…" : "Loading…";
         color: Theme.text-mid;
         font-size: 40px;
     }
