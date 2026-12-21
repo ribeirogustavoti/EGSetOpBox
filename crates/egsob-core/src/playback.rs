@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! Playback service: the box's one player and its video surface (Chat Master D-181).
 
-use egsob_player::{Player, PlayerConfig, PlayerEvent, VideoRenderer};
+#[cfg(test)]
+mod tests;
+
+use egsob_player::{Margins, Player, PlayerConfig, PlayerEvent, VideoRenderer};
 
 use crate::error::CoreError;
 use crate::live::Stream;
@@ -10,6 +13,16 @@ use crate::torrent;
 /// mpv's message level until the box's own is known: the box's default, info (Chat Master
 /// D-268, D-426).
 const START_LOG_LEVEL: &str = "info";
+
+/// Where the video shows in the window, in pixels: a picture in a corner (D-438).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Picture {
+    /// Its left and top edges.
+    pub x: u32,
+    pub y: u32,
+    pub width: u32,
+    pub height: u32,
+}
 
 /// What happened to the item that is playing (Chat Master D-187).
 #[derive(Debug)]
@@ -100,6 +113,20 @@ impl Playback {
     /// When libmpv rejects the level.
     pub fn set_log_level(self, level: &str) -> Result<(), CoreError> {
         self.player.set_log_level(level).map_err(CoreError::service)
+    }
+
+    /// Shows the video in `picture` of a window of `window` pixels (width, height), or in the
+    /// whole window with `None` (D-438).
+    ///
+    /// # Errors
+    ///
+    /// When the picture is not inside the window, or libmpv rejects it.
+    pub fn show_in(self, picture: Option<Picture>, window: (u32, u32)) -> Result<(), CoreError> {
+        let margins = match picture {
+            Some(picture) => margins(picture, window)?,
+            None => Margins::default(),
+        };
+        self.player.set_margins(margins).map_err(CoreError::service)
     }
 
     /// Pauses (`true`) or resumes (`false`) playback.
@@ -227,4 +254,28 @@ impl VideoSurface {
     pub fn report_swap(&self) {
         self.renderer.report_swap();
     }
+}
+
+/// The space around `picture` in a window of `window` pixels, as shares of the window.
+fn margins(picture: Picture, window: (u32, u32)) -> Result<Margins, CoreError> {
+    let Picture {
+        x,
+        y,
+        width,
+        height,
+    } = picture;
+    let (right, bottom) = (x.checked_add(width), y.checked_add(height));
+    let (Some(right), Some(bottom)) = (right, bottom) else {
+        return Err(CoreError::message("the picture is not inside the window"));
+    };
+    if right > window.0 || bottom > window.1 || window.0 == 0 || window.1 == 0 {
+        return Err(CoreError::message("the picture is not inside the window"));
+    }
+    let share = |pixels: u32, of: u32| f64::from(pixels) / f64::from(of);
+    Ok(Margins {
+        left: share(x, window.0),
+        top: share(y, window.1),
+        right: share(window.0 - right, window.0),
+        bottom: share(window.1 - bottom, window.1),
+    })
 }
