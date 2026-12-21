@@ -18,6 +18,7 @@ pub(super) fn show(window: &Placeholder, state: &State, playback: Playback, now:
     let visible = state.osd.is_visible(now);
     let paused = playback.is_paused().unwrap_or(false);
     window.set_pause_icon_visible(paused && !visible);
+    window.set_buffering_text(osd::buffering_text(playback.buffering()).into());
     if !visible {
         window.set_osd(OsdView::default());
         return;
