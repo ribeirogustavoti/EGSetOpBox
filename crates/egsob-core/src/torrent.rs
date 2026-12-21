@@ -1,15 +1,18 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! Torrents through the torrent engine (Chat Master D-417…D-421). One plays at a time: it
 //! stops, and its memory is freed, when the player stops or loads anything else (D-419). The
-//! engine starts with the first torrent, with the limits in the settings.
+//! engine starts with the first torrent, with the limits in the settings. While one plays,
+//! the journal says every 10 s how it goes (D-436).
 
 #[cfg(test)]
 mod tests;
 
 use std::path::Path;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
+use std::thread;
+use std::time::Duration;
 
-use egsob_torrent::{Engine, EngineConfig, TorrentRequest, TorrentStream};
+use egsob_torrent::{Activity, Engine, EngineConfig, TorrentRequest, TorrentStream};
 
 use crate::live::Stream;
 use crate::tools::STATE_DIR;
@@ -26,6 +29,9 @@ pub const DEFAULT_CACHE_MB: u64 = 256;
 
 /// D-419's default upload, in KiB a second.
 pub const DEFAULT_UPLOAD_KB: u32 = 1024;
+
+/// The time between two lines on the torrent that plays.
+const EVERY: Duration = Duration::from_secs(10);
 
 /// A torrent stream to play: a Stremio `infoHash` stream (D-420).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -114,6 +120,7 @@ pub(crate) fn open(source: &TorrentSource, wanted: &Weak<()>) -> Result<Stream, 
     }
     log::info(&format!("torrent: {} ready", stream.name()));
     let video = stream.url.clone();
+    watch(video.clone());
     let ended = torrents().playing.replace((engine, stream));
     if let Some((engine, stream)) = ended {
         engine.stop(stream);
@@ -131,4 +138,36 @@ pub(crate) fn release_unless(url: Option<&str>) {
     if let Some((engine, stream)) = ended {
         engine.stop(stream);
     }
+}
+
+/// Writes every 10 s how the torrent at `url` goes, until it no longer plays.
+fn watch(url: String) {
+    thread::spawn(move || {
+        loop {
+            thread::sleep(EVERY);
+            let torrents = torrents();
+            let Some((engine, stream)) = (torrents.playing.as_ref()).filter(|(_, s)| s.url == url)
+            else {
+                return;
+            };
+            let line = line(stream.name(), stream.activity(), engine.cache_in_use());
+            drop(torrents);
+            log::info(&line);
+        }
+    });
+}
+
+/// `torrent: <file>: <n> peers, down <x> KB/s, up <y> KB/s, cache <m> MB`, with
+/// `cache_bytes` of pieces held.
+fn line(name: &str, activity: Activity, cache_bytes: u64) -> String {
+    let Activity {
+        peers,
+        down_kib,
+        up_kib,
+    } = activity;
+    let cache_mb = cache_bytes / (1024 * 1024);
+    format!(
+        "torrent: {name}: {peers} peers, down {down_kib:.0} KB/s, up {up_kib:.0} KB/s, \
+         cache {cache_mb} MB"
+    )
 }

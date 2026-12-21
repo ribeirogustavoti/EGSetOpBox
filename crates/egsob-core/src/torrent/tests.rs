@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
-use super::{DEFAULT_CACHE_MB, DEFAULT_UPLOAD_KB, config};
+use egsob_torrent::Activity;
+
+use super::{DEFAULT_CACHE_MB, DEFAULT_UPLOAD_KB, config, line};
 
 #[test]
 fn the_settings_give_the_limits() {
@@ -21,4 +23,17 @@ fn the_defaults_are_256_mib_and_1_mib_a_second() {
     let config = config(None, None);
     assert_eq!(config.cache_bytes, 256 * 1024 * 1024);
     assert_eq!(config.upload_bytes_per_second, 1024 * 1024);
+}
+
+#[test]
+fn the_line_says_how_the_torrent_goes() {
+    let activity = Activity {
+        peers: 12,
+        down_kib: 2048.4,
+        up_kib: 99.6,
+    };
+    assert_eq!(
+        line("Big Buck Bunny.mp4", activity, 96 * 1024 * 1024),
+        "torrent: Big Buck Bunny.mp4: 12 peers, down 2048 KB/s, up 100 KB/s, cache 96 MB"
+    );
 }
