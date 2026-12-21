@@ -69,8 +69,10 @@ fn run_ui(logging: &Logging) -> Result<(), slint::PlatformError> {
     let store = open_store(logging);
     let window = Placeholder::new()?;
     let remote = Remote::start(remote_notify(&window));
-    let _autoplay = start_video(&window)
-        .map(|playback| screen::start(&window, playback, remote, store, logging.clone()));
+    let _autoplay = start_video(&window).map(|playback| {
+        logging.follow(playback);
+        screen::start(&window, playback, remote, store, logging.clone())
+    });
     window.set_build_line(build_line().into());
     window.set_clock(clock_text().into());
     window.set_date(clock::date_text().into());
