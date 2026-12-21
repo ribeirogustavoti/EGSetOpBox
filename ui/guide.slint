@@ -2,7 +2,9 @@
 // The guide grid (Chat Master D-311, D-397), over the section shown: the group shown and the clock at the
 // top, the half hours of the 3 hours shown across, one row per channel with its programmes
 // as blocks and the focused one ringed, and the focused programme's time, title and
-// description at the bottom.
+// description at the bottom. Over the video of a live channel (D-438) the channel plays in a
+// 480×270 picture 40 px from the top and right edges, the clock moves left of it, and the grid
+// starts below it, with 6 rows.
 
 import { Theme, FocusRing } from "theme.slint";
 
@@ -21,7 +23,7 @@ export component GuideGrid inherits Rectangle {
     in property <string> clock;
     // The half hours across, from the left edge of the grid.
     in property <[string]> times;
-    // The channels down, at most 8: number and name.
+    // The channels down, at most 8 (6 over the video): number and name.
     in property <[string]> channels;
     in property <[GuideBlock]> blocks;
     // Index in `channels` of the focused row.
@@ -32,16 +34,52 @@ export component GuideGrid inherits Rectangle {
     in property <string> info-time;
     in property <string> info-title;
     in property <string> info-text;
+    // true: over the video, which shows in the picture at the top right.
+    in property <bool> over-video;
 
     property <length> grid-x: 480px;
     property <length> grid-width: root.width - 560px;
+    // The picture, the clock's right edge and the first row, over the video or not.
+    property <length> picture-x: root.width - 520px;
+    property <length> picture-bottom: 310px;
+    property <length> clock-right: root.over-video ? root.picture-x - 40px : root.width - 80px;
+    property <length> rows-y: root.over-video ? 380px : 220px;
 
-    background: Theme.background;
+    background: root.over-video ? transparent : Theme.background;
+
+    // Over the video, the background leaves the picture clear.
+    if root.over-video: Rectangle {
+        width: parent.width;
+        height: 40px;
+        background: Theme.background;
+    }
+
+    if root.over-video: Rectangle {
+        y: 40px;
+        width: root.picture-x;
+        height: root.picture-bottom - 40px;
+        background: Theme.background;
+    }
+
+    if root.over-video: Rectangle {
+        x: parent.width - 40px;
+        y: 40px;
+        width: 40px;
+        height: root.picture-bottom - 40px;
+        background: Theme.background;
+    }
+
+    if root.over-video: Rectangle {
+        y: root.picture-bottom;
+        width: parent.width;
+        height: parent.height - root.picture-bottom;
+        background: Theme.background;
+    }
 
     Text {
         x: 80px;
         y: 48px;
-        width: parent.width - 520px;
+        width: root.clock-right - 440px;
         overflow: elide;
         text: root.heading;
         color: Theme.text;
@@ -52,7 +90,7 @@ export component GuideGrid inherits Rectangle {
     Text {
         x: 0;
         y: 40px;
-        width: parent.width - 80px;
+        width: root.clock-right;
         horizontal-alignment: right;
         text: root.clock;
         color: Theme.text;
@@ -61,7 +99,7 @@ export component GuideGrid inherits Rectangle {
 
     for time[index] in root.times: Text {
         x: root.grid-x + index * root.grid-width / 6;
-        y: 170px;
+        y: root.rows-y - 50px;
         text: time;
         color: Theme.text-low;
         font-size: 32px;
@@ -69,7 +107,7 @@ export component GuideGrid inherits Rectangle {
 
     for name[index] in root.channels: Rectangle {
         x: 80px;
-        y: 220px + index * 80px;
+        y: root.rows-y + index * 80px;
         width: 380px;
         height: 70px;
         border-radius: Theme.radius;
@@ -89,7 +127,7 @@ export component GuideGrid inherits Rectangle {
 
     for block[index] in root.blocks: Rectangle {
         x: root.grid-x + block.start * root.grid-width;
-        y: 220px + block.row * 80px;
+        y: root.rows-y + block.row * 80px;
         width: max(4px, block.width * root.grid-width - 4px);
         height: 70px;
         border-radius: Theme.radius;
