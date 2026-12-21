@@ -1,15 +1,27 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! Starts the player on an item's source: at once for a URL, after a background resolve for a
 //! live channel, a video or an add-on script (Chat Master D-235, D-287, D-334), after a DRM
-//! check for an HLS or DASH manifest (D-309).
+//! check for an HLS or DASH manifest (D-309). The journal says which channel was picked, and
+//! how long its stream took to resolve and to play (D-436).
 
-use egsob_core::{DRM_REASON, LiveResolve, Playback, TestSource, log};
+use std::time::Instant;
 
-/// The resolve of the current live item, while it runs, and the item's title.
+use egsob_core::{Channel, DRM_REASON, LiveResolve, Playback, TestSource, log};
+
+/// The resolve of the current live item, while it runs, the item's title and when it was
+/// started.
 #[derive(Default)]
 pub struct Loader {
     resolving: Option<LiveResolve>,
     title: String,
+    started: Option<Instant>,
+}
+
+/// Writes `zap: <number> <name>` for a channel picked, before it loads (D-436).
+pub fn log_zap(channel: Option<&Channel>) {
+    if let Some(Channel { number, name, .. }) = channel {
+        log::info(&format!("zap: {number} {name}"));
+    }
 }
 
 impl Loader {
@@ -24,6 +36,7 @@ impl Loader {
     ) -> Result<(), String> {
         self.resolving = None;
         title.clone_into(&mut self.title);
+        self.started = Some(Instant::now());
         match source {
             TestSource::Url(url) if LiveResolve::checks(&url) => {
                 self.resolving = Some(LiveResolve::start_url(&url));
@@ -62,6 +75,9 @@ impl Loader {
             return Ok(());
         };
         self.resolving = None;
+        if result.is_ok() {
+            log::info(&format!("stream resolved: {} {}", self.title, self.took()));
+        }
         let result = result
             .and_then(|stream| playback.load_stream(&stream))
             .map_err(|error| error.to_string());
@@ -69,5 +85,10 @@ impl Loader {
             log::warn(&format!("{}: DRM-protected", self.title));
         }
         result
+    }
+
+    /// `in 1.23 s` since the item was started; empty before any was.
+    pub fn took(&self) -> String {
+        self.started.map_or_else(String::new, log::took)
     }
 }

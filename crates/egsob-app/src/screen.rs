@@ -16,7 +16,7 @@ use slint::{ComponentHandle, Timer, TimerMode, Weak};
 
 use crate::autoplay::{AutoPlay, Report, Screen};
 use crate::frames::FrameLog;
-use crate::loader::Loader;
+use crate::loader::{self, Loader};
 use crate::logging::Logging;
 use crate::osd::Osd;
 use crate::ui::Placeholder;
@@ -217,7 +217,7 @@ fn step(state: &mut State, playback: Playback, window: &Placeholder) {
     while let Some(event) = playback.next_event() {
         let report = report(event);
         if report == Report::Started {
-            log::info(&playing_line(state.autoplay.title()));
+            log::info(&playing_line(state.autoplay.title(), &state.loader.took()));
         }
         watching::report(state, &report);
         state.autoplay.report(report, now);
@@ -232,12 +232,7 @@ fn step(state: &mut State, playback: Playback, window: &Placeholder) {
         }
     }
     autoplay.tick(now);
-    if let Some(source) = autoplay.take_load()
-        && let Some(source) = licence::ask_first(state, playback, source)
-        && let Err(reason) = (state.loader).start(state.autoplay.title(), source, playback)
-    {
-        state.autoplay.report(Report::Failed(reason), now);
-    }
+    load_next(state, playback, now);
     licence::tick(state, playback, now);
     if let Err(reason) = state.loader.poll(playback) {
         state.autoplay.report(Report::Failed(reason), now);
@@ -271,6 +266,21 @@ fn step(state: &mut State, playback: Playback, window: &Placeholder) {
     tick::log_frames(state, playback, &screen, now);
 }
 
+/// Starts the item auto-play asks for, once Google's licence was asked when it needs it
+/// (D-356), writing the channel picked (D-436).
+fn load_next(state: &mut State, playback: Playback, now: Instant) {
+    let Some(source) = state.autoplay.take_load() else {
+        return;
+    };
+    let channel = state.autoplay.channel();
+    loader::log_zap(channel.and_then(|index| state.channels.get(index)));
+    if let Some(source) = licence::ask_first(state, playback, source)
+        && let Err(reason) = (state.loader).start(state.autoplay.title(), source, playback)
+    {
+        state.autoplay.report(Report::Failed(reason), now);
+    }
+}
+
 /// Shows the screen and the list at once after a key, so the focus does not wait for the
 /// next tick, and the settings screen, which only a key or the mouse changes (D-269).
 fn refresh(window: &Weak<Placeholder>, state: &mut State) {
@@ -287,9 +297,10 @@ fn refresh(window: &Weak<Placeholder>, state: &mut State) {
     }
 }
 
-/// The journal line for an item that starts playing (Chat Master D-236).
-fn playing_line(title: &str) -> String {
-    format!("playing: {title}")
+/// The journal line for an item that starts playing (Chat Master D-236), with how long it
+/// took since it was started (D-436).
+fn playing_line(title: &str, took: &str) -> String {
+    format!("playing: {title} {took}").trim_end().to_owned()
 }
 
 /// Turns core's event into auto-play's report; failures also go to stderr (journald).
