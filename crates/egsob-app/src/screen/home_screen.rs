@@ -98,6 +98,11 @@ impl HomeScreen {
         self.open && self.entry.is_some()
     }
 
+    /// Whether a title's details show over Home.
+    pub(super) fn shows_details(&self) -> bool {
+        self.details.is_some()
+    }
+
     /// Closes Home (Live TV from the menu).
     pub(super) fn close(&mut self) {
         self.open = false;

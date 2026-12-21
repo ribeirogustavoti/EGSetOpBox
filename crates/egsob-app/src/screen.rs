@@ -45,6 +45,7 @@ mod reload;
 mod sections;
 mod settings;
 mod settings_screen;
+mod shown;
 mod sidebar;
 mod splash;
 mod tick;
@@ -94,6 +95,8 @@ struct State {
     reload: Reload,
     osd: Osd,
     frames: FrameLog,
+    /// What the journal last said the screen shows (D-436).
+    shown: Option<&'static str>,
 }
 
 /// Starts auto-play of the add-ons' channels on `playback`, handles the keys of `window` and the
@@ -140,6 +143,7 @@ pub fn start(
         reload: Reload::default(),
         osd: Osd::default(),
         frames: FrameLog::default(),
+        shown: None,
     }));
     callbacks::connect(window, &state, playback, remote);
     let weak = window.as_weak();
@@ -247,6 +251,8 @@ fn step(state: &mut State, playback: Playback, window: &Placeholder) {
         state.osd.hide();
     }
     show(window, &screen);
+    let shown = shown::name(state, &screen);
+    shown::log(&mut state.shown, shown);
     splash::show(window, &state.autoplay);
     licence::show(window, state);
     home_screen::show(window, state, &screen);
