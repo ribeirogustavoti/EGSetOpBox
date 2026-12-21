@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! A protected channel that the viewer has left (Chat Master D-410), and the helper after a
-//! jump of the box's clock (D-415), without Google's module.
+//! jump of the box's clock (D-415), and its log level (D-434), without Google's module.
 
 use std::fs;
 use std::path::Path;
@@ -10,7 +10,7 @@ use std::time::Duration;
 
 use egsob_widevine::client::Client;
 
-use super::{HELPER, Moment, Running, WidevineStream, keep_or_start, open};
+use super::{HELPER, Moment, Running, WidevineStream, give_level, keep_or_start, open};
 
 #[test]
 fn a_channel_that_nobody_waits_for_is_not_opened() {
@@ -39,6 +39,7 @@ fn is_kept(started: Moment) -> bool {
         client: Client::start(Command::new("sh").args(["-c", script])).unwrap(),
         module: fs::metadata(&module).and_then(|file| file.modified()).ok(),
         started,
+        level: None,
     };
     let mut running = keep_or_start(Some(helper), &module).unwrap();
     let time = Duration::from_secs(10);
@@ -76,4 +77,29 @@ fn passing_time_and_small_corrections_are_no_jump() {
         let backwards = Moment { clock, ..later };
         assert_eq!(start.jumped(backwards), jumped, "{seconds} s backwards");
     }
+}
+
+#[test]
+fn a_helper_gets_each_new_level_once() {
+    // It answers the next play with the levels it was given.
+    let script =
+        r#"read -r a; read -r b; read -r c; printf 'error\t%s\n' "$(echo $a $b $c | tr '\t' ' ')""#;
+    let mut running = Running {
+        client: Client::start(Command::new("sh").args(["-c", script])).unwrap(),
+        module: None,
+        started: Moment::now(),
+        level: None,
+    };
+    for level in [None, Some("debug"), Some("debug"), Some("warn")] {
+        give_level(&mut running, level);
+    }
+    assert_eq!(running.level.as_deref(), Some("warn"));
+    let time = Duration::from_secs(10);
+    let error = (running.client)
+        .play("https://a/m.mpd", "https://a/licence", time)
+        .unwrap_err();
+    assert_eq!(
+        error.to_string(),
+        "level debug level warn play https://a/m.mpd https://a/licence"
+    );
 }
