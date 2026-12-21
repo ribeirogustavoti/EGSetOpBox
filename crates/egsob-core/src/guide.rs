@@ -6,7 +6,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{self, Receiver};
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use egsob_data::{ChannelGuide, GuideProgramme};
 use egsob_epg::download_guide;
@@ -107,7 +107,7 @@ impl GuideUpdates {
     }
 
     /// Like [`GuideUpdates::start`], from `url` into the store in `state_dir`. Each update
-    /// writes `guide ready (<count> programmes)` or `warning: guide: <reason>`.
+    /// writes `guide ready (<count> programmes) in 3.21 s` (D-436) or `warning: guide: <reason>`.
     #[must_use]
     pub fn start_from(url: &str, state_dir: &Path, channels: Vec<GuideChannel>) -> Self {
         let (sender, receiver) = mpsc::channel();
@@ -115,11 +115,13 @@ impl GuideUpdates {
         let state_dir: PathBuf = state_dir.to_owned();
         thread::spawn(move || {
             loop {
+                let start = Instant::now();
                 let result = Store::open_in(&state_dir)
                     .and_then(|store| update_guide(&store, &url, &channels));
                 match result {
                     Ok(count) => {
-                        log::info(&format!("guide ready ({count} programmes)"));
+                        let took = log::took(start);
+                        log::info(&format!("guide ready ({count} programmes) {took}"));
                         if sender.send(count).is_err() {
                             return;
                         }
