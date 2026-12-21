@@ -46,6 +46,10 @@ impl Loader {
                 self.resolving = Some(LiveResolve::start_video(&id));
                 playback.stop()
             }
+            TestSource::Torrent(torrent) => {
+                self.resolving = Some(LiveResolve::start_torrent(&torrent));
+                playback.stop()
+            }
         }
         .map_err(|error| error.to_string())
     }

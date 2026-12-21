@@ -120,6 +120,7 @@ fn source(source: &TestSource) -> String {
         TestSource::Script(script) => format!("resolve:{}", script.call.function),
         TestSource::Widevine(stream) => format!("widevine:{}", stream.manifest),
         TestSource::Video(id) => format!("video:{id}"),
+        TestSource::Torrent(torrent) => format!("torrent:{}", torrent.info_hash),
     }
 }
 
