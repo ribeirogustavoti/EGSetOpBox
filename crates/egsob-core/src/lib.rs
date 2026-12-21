@@ -50,6 +50,6 @@ pub use torrent::{
     CACHE_SETTING, DEFAULT_CACHE_MB, DEFAULT_UPLOAD_KB, TorrentSource, UPLOAD_SETTING,
 };
 pub use widevine::{
-    WidevineStream, fetch_widevine_licence, install_widevine, run_widevine, start_widevine_helper,
-    widevine_needs_licence,
+    WidevineStream, fetch_widevine_licence, install_widevine, run_widevine, set_widevine_log_level,
+    start_widevine_helper, widevine_needs_licence,
 };

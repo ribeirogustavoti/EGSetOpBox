@@ -31,11 +31,16 @@ const CLOCK_JUMP: Duration = Duration::from_secs(5);
 /// The running helper, which stays between streams.
 static HELPER: Mutex<Option<Running>> = Mutex::new(None);
 
+/// The box's log level, for the helper (D-434); `None` until it is known.
+static LOG_LEVEL: Mutex<Option<String>> = Mutex::new(None);
+
 struct Running {
     client: Client,
     /// When its module was put on the box: an update brings another one.
     module: Option<SystemTime>,
     started: Moment,
+    /// The log level it was given.
+    level: Option<String>,
 }
 
 /// A moment on the box's clock, which can be put right, and on the steady one.
@@ -85,6 +90,7 @@ pub(crate) fn open(
         return Err(CoreError::message("the channel is no longer wanted"));
     }
     let mut running = keep_or_start(helper.take(), module)?;
+    give_level(&mut running, box_level().as_deref());
     let result = (running.client).play(&stream.manifest, &stream.licence, OPEN_TIME);
     // After any other error the helper is of no use: it stops here, and the next stream
     // starts a new one.
@@ -107,8 +113,40 @@ pub fn start_widevine_helper() {
     }
     let mut helper = HELPER.lock().unwrap_or_else(PoisonError::into_inner);
     match keep_or_start(helper.take(), module) {
-        Ok(running) => *helper = Some(running),
+        Ok(mut running) => {
+            give_level(&mut running, box_level().as_deref());
+            *helper = Some(running);
+        }
         Err(error) => log::warn(&format!("Widevine helper: {error}")),
+    }
+}
+
+/// Has the helper log at the box's `level` (`error`, `warn`, `info` or `debug`) from now on
+/// (D-434); a helper that is busy opening a stream gets it before its next one.
+pub fn set_widevine_log_level(level: &str) {
+    *LOG_LEVEL.lock().unwrap_or_else(PoisonError::into_inner) = Some(level.to_owned());
+    if let Ok(mut helper) = HELPER.try_lock()
+        && let Some(running) = helper.as_mut()
+    {
+        give_level(running, Some(level));
+    }
+}
+
+fn box_level() -> Option<String> {
+    LOG_LEVEL
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .clone()
+}
+
+/// Sends `level` to the helper unless it has it already.
+fn give_level(running: &mut Running, level: Option<&str>) {
+    let Some(level) = level.filter(|level| running.level.as_deref() != Some(*level)) else {
+        return;
+    };
+    match running.client.set_log_level(level) {
+        Ok(()) => running.level = Some(level.to_owned()),
+        Err(error) => log::warn(&format!("Widevine helper: log level: {error}")),
     }
 }
 
@@ -134,6 +172,7 @@ fn keep_or_start(helper: Option<Running>, module: &Path) -> Result<Running, Core
         client,
         module: installed,
         started,
+        level: None,
     })
 }
 
@@ -143,13 +182,20 @@ pub(crate) fn module_path() -> &'static Path {
 }
 
 /// Runs this process as the helper, with the module at `path`, until its standard input
-/// ends: commands come there and answers go to the standard output.
+/// ends: commands come there and answers go to the standard output; it logs at the level
+/// egsob gives it (D-434).
 ///
 /// # Errors
 ///
 /// When the module does not start, or the standard output is closed.
 pub fn run_widevine(path: &Path) -> Result<(), CoreError> {
-    helper::run(path, io::stdin().lock(), io::stdout().lock()).map_err(CoreError::service)
+    helper::run_with(
+        path,
+        io::stdin().lock(),
+        io::stdout().lock(),
+        log::set_level,
+    )
+    .map_err(CoreError::service)
 }
 
 #[cfg(test)]
