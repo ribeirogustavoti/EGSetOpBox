@@ -37,21 +37,21 @@ fn right_or_ok_enters_and_back_goes_up_then_closes() {
 #[test]
 fn the_mouse_focuses_categories_and_rows_on_screen_only() {
     let mut focus = SettingsFocus::default();
-    focus.hover_category(3);
+    focus.hover_category(4);
     focus.hover_row(2);
     assert_eq!((focus.category(), focus.row()), (Category::About, Some(2)));
     focus.hover_row(4);
     assert_eq!(focus.row(), Some(2));
-    focus.hover_category(4);
-    assert_eq!((focus.category_index(), focus.row()), (3, Some(2)));
-    focus.hover_category(2);
+    focus.hover_category(5);
+    assert_eq!((focus.category_index(), focus.row()), (4, Some(2)));
+    focus.hover_category(3);
     assert_eq!((focus.category(), focus.row()), (Category::Logging, None));
 }
 
 #[test]
 fn ok_left_and_right_on_a_row_are_for_the_app() {
     let mut focus = SettingsFocus::default();
-    for _ in 0..2 {
+    for _ in 0..3 {
         focus.act(Action::Down);
     }
     assert_eq!(focus.act(Action::Left), Outcome::Stay);
@@ -71,7 +71,13 @@ fn the_settings_have_fixed_rows_and_no_addons_category() {
     let names: Vec<&str> = CATEGORIES.iter().map(|category| category.name()).collect();
     assert_eq!(
         names,
-        ["API keys", "OpenSubtitles account", "Logging", "About"]
+        [
+            "API keys",
+            "OpenSubtitles account",
+            "Torrents",
+            "Logging",
+            "About"
+        ]
     );
     assert!(
         CATEGORIES
