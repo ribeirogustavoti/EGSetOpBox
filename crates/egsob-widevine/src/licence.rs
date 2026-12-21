@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! Licences: the module's messages go to the stream's licence server and the answers back,
-//! also later on, when the module renews a licence.
+//! also later on, when the module renews a licence. The journal says how long each took
+//! (Chat Master D-436).
 
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use crate::WidevineError;
 use crate::fetch::Fetcher;
@@ -81,6 +82,7 @@ impl Licences {
     /// [`WidevineError::Licence`] when a licence is refused, gives no usable key, or does
     /// not come in time.
     pub fn acquire(&self, server: &str, boxes: &[&[u8]]) -> Result<(), WidevineError> {
+        let start = Instant::now();
         let mut state = self.lock();
         let before = std::mem::take(&mut *state);
         for (session, _) in before.sessions {
@@ -104,7 +106,10 @@ impl Licences {
             None if ready < boxes.len() => {
                 Err(WidevineError::Licence("it did not come in time".to_owned()))
             }
-            None => Ok(()),
+            None => {
+                tracing::info!("widevine: licence {}", took(start));
+                Ok(())
+            }
         }
     }
 
@@ -130,18 +135,24 @@ impl Licences {
         }
     }
 
-    /// Sends the session's message to the licence server, and its answer to the session.
+    /// Sends the session's message to the licence server, and its answer to the session; a
+    /// message for a session that has its keys renews its licence.
     fn ask(&self, session: &[u8], message: &[u8]) {
-        let server = {
+        let (server, renewal) = {
             let state = self.lock();
             if !state.has(session) {
                 return;
             }
-            state.server.clone()
+            let usable = (state.sessions.iter()).any(|(id, usable)| id == session && *usable);
+            (state.server.clone(), usable)
         };
+        let start = Instant::now();
         match self.fetcher.post(&server, message) {
             Ok(answer) => {
                 self.module.update_session(session, &answer);
+                if renewal {
+                    tracing::info!("widevine: licence renewed {}", took(start));
+                }
             }
             Err(error) => self.fail(&error.to_string(), |state| state.has(session)),
         }
@@ -176,4 +187,9 @@ impl Licences {
     fn lock(&self) -> MutexGuard<'_, State> {
         self.state.lock().unwrap_or_else(PoisonError::into_inner)
     }
+}
+
+/// `in 1.23 s` since `start`.
+fn took(start: Instant) -> String {
+    format!("in {:.2} s", start.elapsed().as_secs_f64())
 }
