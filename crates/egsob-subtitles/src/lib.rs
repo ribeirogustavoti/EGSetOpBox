@@ -5,7 +5,9 @@ mod opensubtitles;
 
 use std::fmt;
 
-pub use opensubtitles::{Found, OPENSUBTITLES_API, Query, search_answer, search_path};
+pub use opensubtitles::{
+    Found, OPENSUBTITLES_API, OpenSubtitles, Query, search_answer, search_path,
+};
 
 /// A failure while asking for subtitles. It never carries an API key, a password or a token.
 #[derive(Debug)]

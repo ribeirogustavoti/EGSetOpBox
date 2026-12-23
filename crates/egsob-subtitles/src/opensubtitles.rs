@@ -2,12 +2,20 @@
 //! `OpenSubtitles`' REST API (Chat Master D-40): subtitles found for a movie or an episode
 //! by its IMDB id, in the box's languages.
 
+use std::time::Duration;
+
 use serde::Deserialize;
 
 use crate::SubtitlesError;
 
 /// The API's address.
 pub const OPENSUBTITLES_API: &str = "https://api.opensubtitles.com/api/v1";
+
+/// How long a request may take.
+const TIMEOUT: Duration = Duration::from_secs(10);
+
+/// The most of an answer that is read: 4 MiB.
+const MAX_ANSWER: u64 = 4 * 1024 * 1024;
 
 /// What is searched: a movie, or an episode of a series, by IMDB id (`tt` and leading zeros
 /// left out, e.g. 1254207).
@@ -32,6 +40,60 @@ pub struct Found {
     pub downloads: u64,
     /// Whether it describes sounds for the deaf.
     pub hearing_impaired: bool,
+}
+
+/// The `OpenSubtitles` API with the box's key.
+pub struct OpenSubtitles {
+    base: String,
+    key: String,
+    agent: ureq::Agent,
+}
+
+impl OpenSubtitles {
+    /// The API at `base` (normally [`OPENSUBTITLES_API`]) with API key `key`, telling it
+    /// `user_agent` (e.g. `EGSetOpBox v0.11.0`).
+    #[must_use]
+    pub fn new(base: &str, key: &str, user_agent: &str) -> Self {
+        let agent = ureq::Agent::config_builder()
+            .timeout_global(Some(TIMEOUT))
+            .user_agent(user_agent)
+            .build()
+            .into();
+        Self {
+            base: base.trim_end_matches('/').to_owned(),
+            key: key.to_owned(),
+            agent,
+        }
+    }
+
+    /// The subtitle files of `query` in `languages` (e.g. `pt-br`, `en`), most downloaded
+    /// first; machine-translated ones are left out by the API.
+    ///
+    /// # Errors
+    ///
+    /// [`SubtitlesError::Http`] when the API cannot be asked, [`SubtitlesError::Json`] when
+    /// its answer is not the one expected.
+    pub fn search(&self, query: &Query, languages: &[&str]) -> Result<Vec<Found>, SubtitlesError> {
+        search_answer(&self.get(&search_path(query, languages))?)
+    }
+
+    /// The text answer of `path` under the base.
+    fn get(&self, path: &str) -> Result<String, SubtitlesError> {
+        let what = path.split('?').next().unwrap_or(path).to_owned();
+        let http = |error: ureq::Error| SubtitlesError::Http {
+            what: what.clone(),
+            message: error.to_string(),
+        };
+        let mut response = (self.agent.get(format!("{}/{path}", self.base)))
+            .header("Api-Key", &self.key)
+            .header("Accept", "application/json")
+            .call()
+            .map_err(http)?;
+        (response.body_mut().with_config())
+            .limit(MAX_ANSWER)
+            .read_to_string()
+            .map_err(http)
+    }
 }
 
 /// The search's path under the API's address for `query` in `languages` (e.g. `pt-BR`,
