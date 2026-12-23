@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! Bluetooth: the speakers the box can play its sound on, through `BlueZ`.
 
+mod connect;
 mod speakers;
 
 use std::fmt;
