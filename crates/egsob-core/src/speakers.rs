@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! Bluetooth speakers (M8): searched, paired, connected, disconnected and forgotten on a
-//! thread of their own, as each takes seconds; the list is sent again whenever it changes,
-//! and checked every 5 s so that a speaker switched off is seen.
+//! thread of their own, as each takes seconds; the list is sent again after each of them
+//! and whenever it changes, and checked every 5 s so that a speaker switched off is seen.
 
 #[cfg(test)]
 mod tests;
@@ -36,7 +36,7 @@ pub struct Speaker {
 /// What the speakers' thread sends.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SpeakersEvent {
-    /// The speakers, after a change.
+    /// The speakers: at the start, after a change, and after each command.
     List(Vec<Speaker>),
     /// Searching for new speakers.
     Searching,
@@ -119,6 +119,7 @@ fn run(inbox: &Receiver<Command>, outbox: &Sender<SpeakersEvent>) {
             Err(RecvTimeoutError::Timeout) => None,
             Err(RecvTimeoutError::Disconnected) => return,
         };
+        let asked = command.is_some();
         if let Some(command) = command
             && let Err(error) = act(&bluetooth, command, outbox)
         {
@@ -129,7 +130,7 @@ fn run(inbox: &Receiver<Command>, outbox: &Sender<SpeakersEvent>) {
             .speakers()
             .map(|list| list.into_iter().map(speaker).collect());
         if let Ok(list) = list
-            && sent.as_ref() != Some(&list)
+            && (asked || sent.as_ref() != Some(&list))
         {
             outbox.send(SpeakersEvent::List(list.clone())).ok();
             sent = Some(list);
