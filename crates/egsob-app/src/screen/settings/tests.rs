@@ -37,21 +37,21 @@ fn right_or_ok_enters_and_back_goes_up_then_closes() {
 #[test]
 fn the_mouse_focuses_categories_and_rows_on_screen_only() {
     let mut focus = SettingsFocus::default();
-    focus.hover_category(5);
+    focus.hover_category(6);
     focus.hover_row(2);
     assert_eq!((focus.category(), focus.row()), (Category::About, Some(2)));
     focus.hover_row(4);
     assert_eq!(focus.row(), Some(2));
-    focus.hover_category(6);
-    assert_eq!((focus.category_index(), focus.row()), (5, Some(2)));
-    focus.hover_category(4);
+    focus.hover_category(7);
+    assert_eq!((focus.category_index(), focus.row()), (6, Some(2)));
+    focus.hover_category(5);
     assert_eq!((focus.category(), focus.row()), (Category::Logging, None));
 }
 
 #[test]
 fn ok_left_and_right_on_a_row_are_for_the_app() {
     let mut focus = SettingsFocus::default();
-    for _ in 0..4 {
+    for _ in 0..5 {
         focus.act(Action::Down);
     }
     assert_eq!(focus.act(Action::Left), Outcome::Stay);
@@ -76,6 +76,7 @@ fn the_settings_have_fixed_rows_and_no_addons_category() {
             "OpenSubtitles account",
             "Subtitles",
             "Torrents",
+            "Bluetooth",
             "Logging",
             "About"
         ]
@@ -293,4 +294,21 @@ fn no_place_is_empty_under_the_last_row_after_rows_go_away() {
     focus.hover_row(1);
     focus.set_addon_rows(8);
     assert_eq!((focus.row(), focus.top()), (Some(4), 2));
+}
+
+#[test]
+fn bluetooth_has_its_search_then_its_speakers() {
+    let mut focus = SettingsFocus::default();
+    for _ in 0..4 {
+        focus.act(Action::Down);
+    }
+    assert_eq!((focus.category(), focus.rows()), (Category::Bluetooth, 1));
+    focus.set_speaker_rows(2);
+    focus.act(Action::Ok);
+    for _ in 0..3 {
+        focus.act(Action::Down);
+    }
+    assert_eq!((focus.rows(), focus.row()), (3, Some(2)));
+    focus.set_speaker_rows(1);
+    assert_eq!(focus.row(), Some(1));
 }

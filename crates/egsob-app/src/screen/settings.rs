@@ -18,6 +18,8 @@ pub enum Category {
     Addons,
     /// The torrent engine's memory and upload (D-418, D-419).
     Torrents,
+    /// The Bluetooth speakers: a search, then the speakers found (M8).
+    Bluetooth,
     /// The log level.
     Logging,
     /// Facts about the box.
@@ -31,11 +33,12 @@ const TMDB_KEY: Option<&str> = Some("tmdb.api_key");
 const OPENSUBTITLES_KEY: Option<&str> = Some("opensubtitles.api_key");
 
 /// The settings' categories, top to bottom.
-pub const CATEGORIES: [Category; 6] = [
+pub const CATEGORIES: [Category; 7] = [
     Category::ApiKeys,
     Category::OpenSubtitles,
     Category::Subtitles,
     Category::Torrents,
+    Category::Bluetooth,
     Category::Logging,
     Category::About,
 ];
@@ -55,6 +58,7 @@ impl Category {
             Self::Subtitles => "Subtitles",
             Self::Addons => "Add-ons",
             Self::Torrents => "Torrents",
+            Self::Bluetooth => "Bluetooth",
             Self::Logging => "Logging",
             Self::About => "About",
         }
@@ -74,6 +78,7 @@ impl Category {
             Self::Subtitles => &["Size"],
             Self::Addons => &[],
             Self::Torrents => &["Memory for pieces", "Upload limit"],
+            Self::Bluetooth => &["Search for speakers"],
             Self::Logging => &["Log level"],
             Self::About => &["Version", "Address", "Database", "Secret key"],
         }
@@ -87,7 +92,12 @@ impl Category {
                 Some("opensubtitles.username"),
                 Some("opensubtitles.password"),
             ],
-            Self::Subtitles | Self::Addons | Self::Torrents | Self::Logging | Self::About => &[],
+            Self::Subtitles
+            | Self::Addons
+            | Self::Torrents
+            | Self::Bluetooth
+            | Self::Logging
+            | Self::About => &[],
         };
         names.get(row).copied().flatten()
     }
@@ -100,6 +110,7 @@ impl Category {
             | Self::Subtitles
             | Self::Addons
             | Self::Torrents
+            | Self::Bluetooth
             | Self::Logging
             | Self::About => &[],
         };
@@ -139,6 +150,8 @@ pub struct SettingsFocus {
     on_trash: bool,
     /// How many rows [`Category::Addons`] has.
     addons: usize,
+    /// How many speakers [`Category::Bluetooth`] lists under its search.
+    speakers: usize,
 }
 
 impl Default for SettingsFocus {
@@ -157,6 +170,7 @@ impl SettingsFocus {
             top: 0,
             on_trash: false,
             addons,
+            speakers: 0,
         }
     }
 
@@ -192,10 +206,22 @@ impl SettingsFocus {
         }
     }
 
+    /// Sets how many speakers [`Category::Bluetooth`] lists; a focused row past the end
+    /// moves to the last one.
+    pub fn set_speaker_rows(&mut self, speakers: usize) {
+        self.speakers = speakers;
+        if self.category() == Category::Bluetooth
+            && let Some(row) = self.row
+        {
+            self.focus_row(row.min(speakers));
+        }
+    }
+
     /// How many rows the focused category has.
     pub fn rows(&self) -> usize {
         match self.category() {
             Category::Addons => self.addons,
+            Category::Bluetooth => 1 + self.speakers,
             category => category.labels().len(),
         }
     }
