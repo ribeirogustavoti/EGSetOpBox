@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // The overlay over the video (the OSD) and the large pause icon (Chat Master D-165, D-192,
-// D-405).
+// D-405, D-429).
 
-import { Theme } from "theme.slint";
+import { Theme, FocusRing } from "theme.slint";
 import { InitialsTile } from "tile.slint";
 import { LiveBadge } from "live.slint";
 
@@ -23,6 +23,8 @@ export struct OsdView {
     // the one now on, e.g. `until 13:45`; `progress` is then the programme's.
     programmes: string,
     until: string,
+    // The subtitles button has the focus (Down while the overlay shows, D-429).
+    button-focused: bool,
 }
 
 // Two white bars: the pause symbol, `size` high.
@@ -113,8 +115,34 @@ component ProgressBar inherits Rectangle {
     }
 }
 
+// The subtitles button: OK on it opens the options (D-429).
+component SubtitlesButton inherits Rectangle {
+    in property <bool> focused;
+
+    width: 96px;
+    height: 96px;
+    border-radius: Theme.radius;
+    background: root.focused ? Theme.panel-ring : #00000066;
+
+    Image {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        width: 52px;
+        height: 52px;
+        source: @image-url("icons/captions.svg");
+        colorize: root.focused ? Theme.accent-light : Theme.text;
+    }
+
+    FocusRing {
+        width: parent.width;
+        height: parent.height;
+        shown: root.focused;
+    }
+}
+
 // The whole overlay: the title and the clock at the top, the symbol in the centre and, at
-// the bottom, the seek bar and the times, or a live channel's programmes.
+// the bottom, the seek bar and the times, or a live channel's programmes, with the subtitles
+// button above them on the right.
 export component Osd inherits Rectangle {
     in property <OsdView> view;
     in property <string> clock;
@@ -205,6 +233,12 @@ export component Osd inherits Rectangle {
         text: root.view.live ? root.view.until : root.view.time;
         color: Theme.text-high;
         font-size: 40px;
+    }
+
+    SubtitlesButton {
+        x: parent.width - 80px - self.width;
+        y: parent.height - 320px;
+        focused: root.view.button-focused;
     }
 
     if !root.view.live || root.view.until != "": ProgressBar {

@@ -6,6 +6,8 @@
 use egsob_core::{
     Action, Listed, OptionsMenu, OptionsOutcome, Playback, Track, TrackKind, log, track_label,
 };
+use std::time::Instant;
+
 use slint::{ModelRc, VecModel};
 
 use super::State;
@@ -17,23 +19,28 @@ pub(super) struct Open {
     tracks: Vec<Track>,
 }
 
-/// What `action` does with the options on the video (`on_video`): Options opens them unless
-/// the guide shows; while they show, every key is theirs. True when the options took it.
+/// What `action` does with the options on the video (`on_video`): Options, or OK on the
+/// OSD's subtitles button, opens them unless the guide shows; while they show, every key is
+/// theirs. True when the options or the button took it.
 pub(super) fn act(state: &mut State, playback: Playback, action: Action, on_video: bool) -> bool {
     if !on_video {
         state.options = None;
         return false;
     }
     let Some(open) = &mut state.options else {
-        let opens = action == Action::Options && state.guide_grid.is_none();
-        if opens {
+        let taken = if state.guide_grid.is_none() {
+            closed(state, action)
+        } else {
+            None
+        };
+        if taken == Some(true) {
             state.options = Some(Open {
                 menu: OptionsMenu::default(),
                 tracks: tracks(playback),
             });
             state.osd.hide();
         }
-        return opens;
+        return taken.is_some();
     };
     open.tracks = tracks(playback);
     let tracks = &open.tracks;
@@ -57,6 +64,24 @@ pub(super) fn tick(window: &Placeholder, state: &mut State, playback: Playback, 
         _ => state.options = None,
     }
     show(window, state);
+}
+
+/// What `action` does while the options are closed: `Some(true)` opens them (Options, or OK
+/// on the OSD's subtitles button), `Some(false)` moves the button's focus (Down gives it
+/// while the OSD shows, Up or Back take it away, D-429), `None` leaves the key to the video.
+fn closed(state: &mut State, action: Action) -> Option<bool> {
+    let now = Instant::now();
+    let (shown, on_button) = (state.osd.is_visible(now), state.osd.button_focused(now));
+    let focus = match action {
+        Action::Options => return Some(true),
+        Action::Ok if on_button => return Some(true),
+        Action::Down if shown && !on_button => true,
+        Action::Up | Action::Back if on_button => false,
+        _ => return None,
+    };
+    state.osd.focus_button(focus);
+    state.osd.show(now);
+    Some(false)
 }
 
 /// Shows the options while they are open, with the tracks last read.

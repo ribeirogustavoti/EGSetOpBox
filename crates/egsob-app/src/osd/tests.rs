@@ -20,6 +20,23 @@ fn shows_for_three_seconds_after_the_last_key_and_hides_at_once() {
 }
 
 #[test]
+fn the_button_keeps_the_focus_only_while_the_osd_shows() {
+    let start = Instant::now();
+    let mut osd = Osd::default();
+    osd.show(start);
+    assert!(!osd.button_focused(start));
+    osd.focus_button(true);
+    assert!(osd.button_focused(start));
+    assert!(!osd.button_focused(start + OSD_TIME));
+    osd.focus_button(false);
+    assert!(!osd.button_focused(start));
+    osd.focus_button(true);
+    osd.hide();
+    osd.show(start);
+    assert!(!osd.button_focused(start));
+}
+
+#[test]
 fn no_duration_is_live() {
     let live = content(Some(12.0), None);
     assert!(live.live);
