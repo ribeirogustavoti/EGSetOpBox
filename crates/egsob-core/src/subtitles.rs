@@ -3,8 +3,11 @@
 //! `OpenSubtitles` with the box's key, and from the Stremio add-ons that are on, in the
 //! box's languages (D-29), asked on a background thread when the options open.
 
+mod fetch;
 #[cfg(test)]
 mod tests;
+
+pub use fetch::{Fetched, SubtitleFetch};
 
 use std::sync::mpsc::{self, Receiver};
 use std::thread;
@@ -33,8 +36,13 @@ pub(crate) const USER_AGENT: &str = concat!("EGSetOpBox v", env!("CARGO_PKG_VERS
 pub enum SubtitleSource {
     /// `OpenSubtitles`' file.
     OpenSubtitles(u64),
-    /// A Stremio add-on's file at this URL.
-    Stremio(String),
+    /// A Stremio add-on's file.
+    Stremio {
+        /// The add-on's manifest URL.
+        addon: String,
+        /// The file's URL.
+        url: String,
+    },
 }
 
 /// A subtitle found online.
@@ -142,7 +150,10 @@ fn stremio(addons: &[(String, String)], kind: &str, media_id: &str) -> Vec<Onlin
                     .map(|subtitle| OnlineSubtitle {
                         language: subtitle.lang,
                         label: name.clone(),
-                        source: SubtitleSource::Stremio(subtitle.url),
+                        source: SubtitleSource::Stremio {
+                            addon: url.clone(),
+                            url: subtitle.url,
+                        },
                     }),
             ),
             Err(error) => log::warn(&format!("stremio add-on \"{name}\": {error}")),

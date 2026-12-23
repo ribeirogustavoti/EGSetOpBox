@@ -50,7 +50,7 @@ pub use stremio::{
     STREMIO_ADDON_ENV, StremioAdd, StremioAddon, remove_stremio, set_stremio_enabled,
     stremio_at_start,
 };
-pub use subtitles::{OnlineSubtitle, SubtitleSearch, SubtitleSource};
+pub use subtitles::{Fetched, OnlineSubtitle, SubtitleFetch, SubtitleSearch, SubtitleSource};
 pub use task::Task;
 pub use test_media::{TestItem, TestSource};
 pub use tools::{STATE_DIR, ToolReport, update_tools};

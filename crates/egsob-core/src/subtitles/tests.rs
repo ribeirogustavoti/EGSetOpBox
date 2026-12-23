@@ -3,7 +3,8 @@
 
 use egsob_subtitles::Query;
 
-use super::{USER_AGENT, query, stremio_id};
+use super::fetch::cache_key;
+use super::{SubtitleSource, USER_AGENT, query, stremio_id};
 
 #[test]
 fn a_movie_and_an_episode_give_their_imdb_query() {
@@ -40,4 +41,22 @@ fn the_stremio_id_follows_the_kind() {
 #[test]
 fn the_box_names_itself_with_its_version() {
     assert!(USER_AGENT.starts_with("EGSetOpBox v0."));
+}
+
+#[test]
+fn each_source_has_its_own_file_name() {
+    assert_eq!(
+        cache_key(&SubtitleSource::OpenSubtitles(42)),
+        "opensubtitles-42"
+    );
+    let stremio = |url: &str| SubtitleSource::Stremio {
+        addon: "https://a/manifest.json".to_owned(),
+        url: url.to_owned(),
+    };
+    let (a, b) = (
+        cache_key(&stremio("http://s/a.srt")),
+        cache_key(&stremio("http://s/b.srt")),
+    );
+    assert!(a.starts_with("stremio-") && a.len() == 24);
+    assert_ne!(a, b);
 }
