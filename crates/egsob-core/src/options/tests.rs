@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! The options' pages, focus, rows and choices (Chat Master D-442).
+//! The options' pages, focus, rows and choices (Chat Master D-442, D-453).
 
 use super::{Listed, OPTIONS_ROWS, OptionsMenu, OptionsOutcome, track_label};
 use crate::action::Action;
@@ -247,4 +247,51 @@ fn without_a_speaker_the_tv_plays() {
     let (_, rows, _) = options.view(on(&film()));
     assert_eq!(rows.len(), 1);
     assert!(rows[0].playing);
+}
+
+#[test]
+fn each_key_opens_its_own_options() {
+    let options = OptionsMenu::opened_by(Action::Options).unwrap_or_default();
+    assert_eq!(options, OptionsMenu::default());
+    let subtitles = OptionsMenu::opened_by(Action::Subtitles).unwrap_or_default();
+    assert!(subtitles.on_subtitles());
+    assert_eq!(subtitles.view(on(&film())).0, "Subtitles");
+    let sound = OptionsMenu::opened_by(Action::Audio).unwrap_or_default();
+    let (title, rows, _) = sound.view(on(&film()));
+    assert_eq!(title, "Sound");
+    let labels: Vec<_> = rows.iter().map(|row| row.label.as_str()).collect();
+    assert_eq!(labels, ["Audio", "Audio output"]);
+    assert_eq!(OptionsMenu::opened_by(Action::Ok), None);
+}
+
+#[test]
+fn back_on_the_subtitles_key_list_closes_at_once() {
+    let mut options = OptionsMenu::opened_by(Action::Subtitles).unwrap_or_default();
+    assert_eq!(
+        options.act(Action::Back, on(&film())),
+        OptionsOutcome::Close
+    );
+}
+
+#[test]
+fn back_on_the_sound_lists_goes_to_the_sound_menu() {
+    let mut options = OptionsMenu::opened_by(Action::Audio).unwrap_or_default();
+    options.act(Action::Down, on(&film()));
+    options.act(Action::Ok, on(&film()));
+    assert_eq!(options.view(on(&film())).0, "Audio output");
+    assert_eq!(options.act(Action::Back, on(&film())), OptionsOutcome::Stay);
+    let (title, _, focus) = options.view(on(&film()));
+    assert_eq!((title, focus), ("Sound", 1));
+    assert_eq!(
+        options.act(Action::Back, on(&film())),
+        OptionsOutcome::Close
+    );
+}
+
+#[test]
+fn any_of_the_three_keys_closes_them() {
+    for key in [Action::Options, Action::Subtitles, Action::Audio] {
+        let mut options = OptionsMenu::opened_by(Action::Audio).unwrap_or_default();
+        assert_eq!(options.act(key, on(&film())), OptionsOutcome::Close);
+    }
 }

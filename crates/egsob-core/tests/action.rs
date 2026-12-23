@@ -74,3 +74,11 @@ fn options_has_a_name_but_no_remote_code_yet() {
     assert_eq!(Action::Options.name(), "options");
     assert!((0..=u8::MAX).all(|code| Action::from_cec_key(code) != Some(Action::Options)));
 }
+
+#[test]
+fn the_subtitles_and_audio_keys_open_their_options() {
+    assert_eq!(Action::from_cec_key(0x51), Some(Action::Subtitles));
+    assert_eq!(Action::from_cec_key(0x33), Some(Action::Audio));
+    assert_eq!(Action::Subtitles.name(), "subtitles");
+    assert_eq!(Action::Audio.name(), "audio");
+}
