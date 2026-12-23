@@ -20,6 +20,7 @@ mod network;
 mod options;
 mod playback;
 mod remote;
+mod speakers;
 mod store;
 mod stremio;
 mod subtitles;
@@ -48,6 +49,7 @@ pub use playback::{
     TrackKind, VideoSurface,
 };
 pub use remote::{CEC_DEVICE, Remote, RemoteEvent};
+pub use speakers::{Speaker, SpeakersEvent};
 pub use store::{SecretStatus, Store};
 pub use stremio::{
     STREMIO_ADDON_ENV, StremioAdd, StremioAddon, remove_stremio, set_stremio_enabled,
