@@ -3,6 +3,8 @@
 //! opened from the sidebar, its actions and its rows (Chat Master D-269, D-274, D-289,
 //! D-332, D-372).
 
+use std::time::Instant;
+
 use egsob_core::{Action, Channel, LoadedAddons, Store, channel_list, log};
 use slint::{ModelRc, SharedString, VecModel};
 
@@ -18,6 +20,7 @@ use stremio::{STREMIO_URL, StremioRows};
 mod addon_page;
 mod addon_rows;
 mod secrets;
+mod speakers;
 mod stremio;
 mod subtitles;
 mod torrents;
@@ -38,6 +41,7 @@ pub struct SettingsScreen {
     logging: Logging,
     addons: LoadedAddons,
     stremio: StremioRows,
+    speakers: speakers::SpeakerRows,
 }
 
 impl SettingsScreen {
@@ -55,7 +59,15 @@ impl SettingsScreen {
             logging,
             addons,
             stremio,
+            speakers: speakers::SpeakerRows::start(),
         }
+    }
+
+    /// Takes what the speakers' thread and a Stremio add-on being added sent; true when the
+    /// screen must show again.
+    pub fn poll(&mut self) -> bool {
+        let speakers = self.speakers.poll(&self.logging, Instant::now());
+        self.poll_stremio() || speakers
     }
 
     /// The store, when it opened.
