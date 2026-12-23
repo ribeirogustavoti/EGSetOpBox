@@ -69,22 +69,32 @@ impl Cec {
     }
 
     /// Makes the box the TV's source: `Image View On` to the TV, which turns it on, then
-    /// `Active Source` with `physical` to every device, from logical address `logical`
-    /// (Chat Master D-249).
+    /// [`Cec::active_source`] (Chat Master D-249).
     ///
     /// # Errors
     /// [`InputError::Cec`] if `logical` is not a logical address (0–15) or a message is not
     /// sent.
     pub fn announce(&self, physical: u16, logical: u8) -> Result<(), InputError> {
-        let from = CecLogicalAddress::try_from(logical).map_err(|_| {
-            InputError::cec("announce", io::Error::from(io::ErrorKind::InvalidInput))
-        })?;
         self.device
-            .transmit(from, CecLogicalAddress::Tv, CecOpcode::ImageViewOn)
+            .transmit(
+                from(logical)?,
+                CecLogicalAddress::Tv,
+                CecOpcode::ImageViewOn,
+            )
             .map_err(|source| InputError::cec("send Image View On", source))?;
+        self.active_source(physical, logical)
+    }
+
+    /// Tells every device the box is the source, without waking the TV: `Active Source`
+    /// with `physical`, from logical address `logical`.
+    ///
+    /// # Errors
+    /// [`InputError::Cec`] if `logical` is not a logical address (0–15) or the message is
+    /// not sent.
+    pub fn active_source(&self, physical: u16, logical: u8) -> Result<(), InputError> {
         self.device
             .transmit_data(
-                from,
+                from(logical)?,
                 CecLogicalAddress::UnregisteredBroadcast,
                 CecOpcode::ActiveSource,
                 &physical.to_be_bytes(),
@@ -116,6 +126,12 @@ impl Cec {
         let opcode = message.opcode().and_then(Result::ok);
         Ok(opcode.and_then(|opcode| CecInput::from_message(opcode.into(), message.parameters())))
     }
+}
+
+/// Logical address `logical` as a sender.
+fn from(logical: u8) -> Result<CecLogicalAddress, InputError> {
+    CecLogicalAddress::try_from(logical)
+        .map_err(|_| InputError::cec("announce", io::Error::from(io::ErrorKind::InvalidInput)))
 }
 
 /// One playback logical address, CEC 1.4, no vendor ID, named [`OSD_NAME`].
