@@ -9,6 +9,7 @@ mod tests;
 use std::collections::HashSet;
 use std::time::Duration;
 
+use bluer::agent::{Agent, AgentHandle};
 use bluer::{Adapter, Device, Session, Uuid};
 use futures::StreamExt;
 use tokio::runtime::{Builder, Runtime};
@@ -39,11 +40,13 @@ pub struct Bluetooth {
     runtime: Runtime,
     // Kept for the adapter's lifetime.
     _session: Session,
+    // Answers pairing requests with "just works", as a speaker has no keys; kept while open.
+    _agent: AgentHandle,
     pub(crate) adapter: Adapter,
 }
 
 impl Bluetooth {
-    /// Opens the default adapter and turns it on.
+    /// Opens the default adapter, turns it on and answers its pairing requests.
     ///
     /// # Errors
     ///
@@ -52,17 +55,23 @@ impl Bluetooth {
     pub fn open() -> Result<Self, BluetoothError> {
         let runtime = (Builder::new_current_thread().enable_all().build())
             .map_err(|error| BluetoothError::new("start", error))?;
-        let (session, adapter) = runtime
+        let (session, agent, adapter) = runtime
             .block_on(async {
                 let session = Session::new().await?;
                 let adapter = session.default_adapter().await?;
                 adapter.set_powered(true).await?;
-                Ok::<_, bluer::Error>((session, adapter))
+                let agent = Agent {
+                    request_default: true,
+                    ..Agent::default()
+                };
+                let agent = session.register_agent(agent).await?;
+                Ok::<_, bluer::Error>((session, agent, adapter))
             })
             .map_err(|error| BluetoothError::new("open", error))?;
         Ok(Self {
             runtime,
             _session: session,
+            _agent: agent,
             adapter,
         })
     }
