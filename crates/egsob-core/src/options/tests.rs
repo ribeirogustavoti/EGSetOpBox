@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! The options' pages, focus, rows and choices (Chat Master D-429).
+//! The options' pages, focus, rows and choices (Chat Master D-442).
 
 use super::{Listed, OPTIONS_ROWS, OptionsMenu, OptionsOutcome, track_label};
 use crate::action::Action;

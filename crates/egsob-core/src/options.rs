@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! The options over the video (Chat Master D-429): a menu with Subtitles and Audio, each
+//! The options over the video (Chat Master D-442): a menu with Subtitles and Audio, each
 //! opening the list of the playing item's tracks of that kind, the subtitles' with those found
 //! online, and Audio output, the TV or a paired Bluetooth speaker (M8). Pure, with the tracks
 //! and speakers passed in, so it is tested without a player.
@@ -114,7 +114,7 @@ enum Choice<'a> {
 }
 
 impl OptionsMenu {
-    /// Does `action` with `listed` (D-429): Up/Down move, OK opens a list or picks a track,
+    /// Does `action` with `listed` (D-442): Up/Down move, OK opens a list or picks a track,
     /// Back goes up to the menu and then closes, Options closes.
     pub fn act(&mut self, action: Action, listed: Listed<'_>) -> OptionsOutcome {
         let rows = self.rows(listed).len();
