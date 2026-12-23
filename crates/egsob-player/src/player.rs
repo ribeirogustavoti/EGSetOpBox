@@ -3,6 +3,7 @@
 
 use libmpv2::Mpv;
 
+use crate::audio::{self, AudioDevice};
 use crate::error::PlayerError;
 use crate::tracks::{self, Track, TrackKind};
 
@@ -261,6 +262,24 @@ impl Player {
     /// [`PlayerError::Property`] when libmpv cannot read the track list.
     pub fn tracks(&self) -> Result<Vec<Track>, PlayerError> {
         tracks::read(&self.mpv)
+    }
+
+    /// The audio devices mpv finds now.
+    ///
+    /// # Errors
+    ///
+    /// [`PlayerError::Property`] when libmpv cannot list them.
+    pub fn audio_devices(&self) -> Result<Vec<AudioDevice>, PlayerError> {
+        audio::devices(&self.mpv)
+    }
+
+    /// Plays the sound on device `name`, one of [`Player::audio_devices`], from now on.
+    ///
+    /// # Errors
+    ///
+    /// [`PlayerError::Property`] when libmpv rejects it.
+    pub fn set_audio_device(&self, name: &str) -> Result<(), PlayerError> {
+        audio::set_device(&self.mpv, name)
     }
 
     /// Plays track `id` of `kind` (an id of [`Player::tracks`]), or no track of that kind with

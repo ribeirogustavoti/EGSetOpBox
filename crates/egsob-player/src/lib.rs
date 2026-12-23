@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! Player: libmpv wrapper, tracks, subtitles and OSD state.
 
+mod audio;
 mod buffers;
 mod error;
 mod events;
@@ -9,6 +10,7 @@ mod stats;
 mod tracks;
 mod video;
 
+pub use audio::AudioDevice;
 pub use error::PlayerError;
 pub use events::PlayerEvent;
 pub use player::{Margins, Player, PlayerConfig};
