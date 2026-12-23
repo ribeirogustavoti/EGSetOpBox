@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: GPL-3.0-only
+[Unit]
+Description=PipeWire for egsob's Bluetooth speakers
+After=bluetooth.service
+Wants=egsob-wireplumber.service
+
+[Service]
+User=egsob
+# egsob's session runs no user services (D-67), so PipeWire's socket is here; egsob.service
+# and egsob-wireplumber.service read it from PIPEWIRE_RUNTIME_DIR
+RuntimeDirectory=egsob-audio
+RuntimeDirectoryMode=0700
+Environment=XDG_RUNTIME_DIR=/run/egsob-audio
+Environment=PIPEWIRE_RUNTIME_DIR=/run/egsob-audio
+ExecStart=/usr/bin/pipewire
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: GPL-3.0-only
+[Unit]
+Description=WirePlumber for egsob's Bluetooth speakers
+BindsTo=egsob-pipewire.service
+After=egsob-pipewire.service bluetooth.service
+
+[Service]
+User=egsob
+Environment=XDG_RUNTIME_DIR=/run/egsob-audio
+Environment=PIPEWIRE_RUNTIME_DIR=/run/egsob-audio
+ExecStart=/usr/bin/wireplumber
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=egsob-pipewire.service
