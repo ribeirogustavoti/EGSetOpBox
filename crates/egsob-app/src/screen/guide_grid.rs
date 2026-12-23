@@ -223,7 +223,7 @@ pub(super) fn block(from: i64, row: usize, programme: &Programme) -> GuideBlock 
 }
 
 /// Puts the video in the picture while the grid shows over it (`on_video`), and back in the
-/// whole window once it closes.
+/// whole window once it closes. Writes the window's size, its scale and the picture (D-454).
 pub(super) fn place_video(
     window: &Placeholder,
     state: &mut State,
@@ -235,8 +235,14 @@ pub(super) fn place_video(
         return;
     }
     state.in_corner = wanted;
-    let size = window.window().size();
-    let picture = wanted.then(|| picture(size.width, window.window().scale_factor()));
+    let (size, scale) = (window.window().size(), window.window().scale_factor());
+    let picture = wanted.then(|| picture(size.width, scale));
+    if let Some(p) = &picture {
+        log::info(&format!(
+            "guide picture: window {}x{} at scale {scale}, picture {}x{} at {},{}",
+            size.width, size.height, p.width, p.height, p.x, p.y
+        ));
+    }
     if let Err(error) = playback.show_in(picture, (size.width, size.height)) {
         log::warn(&format!("guide picture: {error}"));
     }
