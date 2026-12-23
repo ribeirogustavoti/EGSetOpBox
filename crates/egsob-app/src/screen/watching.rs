@@ -2,11 +2,13 @@
 //! The position of a stream played on its own, saved as its movie's or episode's (Chat
 //! Master D-335): every 10 s while the video shows, when Back or Stop leaves it (writes
 //! `progress: <title> at <h:mm:ss>` or `watched: <title>`), and as watched when it ends.
-//! A resumed one starts where it was left (writes `resume: <title> from <h:mm:ss>`).
+//! A resumed one starts where it was left (writes `resume: <title> from <h:mm:ss>`), and
+//! its subtitle turns on by itself when the sound is in a language the viewer does not read
+//! (D-29).
 
 use std::time::Instant;
 
-use egsob_core::{Playback, SAVE_EVERY, Saved, Store, Watch, log};
+use egsob_core::{Playback, SAVE_EVERY, Saved, Store, TrackKind, Watch, log};
 
 use super::State;
 use super::list_screen::unix_now;
@@ -61,10 +63,12 @@ pub(super) fn stop(state: &mut State, playback: Playback) {
     }
 }
 
-/// What the player reported: at the end the title is watched; after a failure nothing
-/// more is saved.
-pub(super) fn report(state: &mut State, report: &Report) {
+/// What the player reported: once it started, the subtitle in the viewer's order turns
+/// on when the sound is in another language (D-29); at the end the title is watched; after
+/// a failure nothing more is saved.
+pub(super) fn report(state: &mut State, playback: Playback, report: &Report) {
     let watching = match report {
+        Report::Started if state.watching.is_some() => return auto_subtitle(playback),
         Report::Started => return,
         Report::Ended | Report::Failed(_) => state.watching.take(),
     };
@@ -77,6 +81,26 @@ pub(super) fn report(state: &mut State, report: &Report) {
     match store.mark_watched(&watching.watch, unix_now()) {
         Ok(()) => log::info(&format!("watched: {}", watching.watch.title)),
         Err(error) => log::warn(&format!("watched: {error}")),
+    }
+}
+
+/// Turns on the subtitle [`egsob_core::auto_subtitle`] picks, if any, and writes
+/// `subtitles: <language> (auto)`.
+fn auto_subtitle(playback: Playback) {
+    let tracks = match playback.tracks() {
+        Ok(tracks) => tracks,
+        Err(error) => return log::warn(&format!("subtitles: {error}")),
+    };
+    let Some(id) = egsob_core::auto_subtitle(&tracks) else {
+        return;
+    };
+    let language = (tracks.iter())
+        .find(|track| track.id == id && track.kind == TrackKind::Subtitle)
+        .and_then(|track| track.language.clone())
+        .unwrap_or_default();
+    match playback.select_track(TrackKind::Subtitle, Some(id)) {
+        Ok(()) => log::info(&format!("subtitles: {language} (auto)")),
+        Err(error) => log::warn(&format!("subtitles: {error}")),
     }
 }
 
