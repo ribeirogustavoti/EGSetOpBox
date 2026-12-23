@@ -22,6 +22,7 @@ pub fn action(key: KeyAction) -> Option<Action> {
         KeyAction::Guide => Some(Action::Guide),
         KeyAction::PreviousChannel => Some(Action::PreviousChannel),
         KeyAction::Info => Some(Action::Info),
+        KeyAction::Options => Some(Action::Options),
         KeyAction::Other => None,
     }
 }
