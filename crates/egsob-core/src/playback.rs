@@ -3,6 +3,9 @@
 
 #[cfg(test)]
 mod tests;
+mod tracks;
+
+pub use tracks::{Track, TrackKind};
 
 use egsob_player::{Margins, Player, PlayerConfig, PlayerEvent, VideoRenderer};
 
