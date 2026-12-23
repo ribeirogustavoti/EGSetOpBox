@@ -19,6 +19,7 @@ fn keys_give_their_actions() {
     assert_eq!(action(KeyAction::ChannelDown), Some(Action::ChannelDown));
     assert_eq!(action(KeyAction::Favourite), Some(Action::Favourite));
     assert_eq!(action(KeyAction::Guide), Some(Action::Guide));
+    assert_eq!(action(KeyAction::Options), Some(Action::Options));
     assert_eq!(action(KeyAction::Other), None);
 }
 

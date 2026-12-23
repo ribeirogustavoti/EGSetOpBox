@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // The keyboard and the TV remote's keys as actions (Chat Master D-190, D-248, D-270, D-307,
-// D-308, D-311, D-437): on the text-entry screen every key but the arrows is typed text; a number key
+// D-308, D-311, D-429, D-437): on the text-entry screen every key but the arrows is typed text; a number key
 // is a digit; every other key is an action.
 
 // What a key asks for; `other` is any other key.
-export enum KeyAction { up, down, left, right, ok, back, play-pause, channel-up, channel-down, favourite, guide, previous-channel, info, other }
+export enum KeyAction { up, down, left, right, ok, back, play-pause, channel-up, channel-down, favourite, guide, previous-channel, info, options, other }
 
 export component KeyInput inherits FocusScope {
     // true: the text-entry screen shows, so keys type.
@@ -51,6 +51,7 @@ export component KeyInput inherits FocusScope {
             : letter == "g" ? KeyAction.guide
             : letter == "l" ? KeyAction.previous-channel
             : letter == "i" ? KeyAction.info
+            : letter == "o" ? KeyAction.options
             : KeyAction.other
     }
 }
