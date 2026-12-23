@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! The options over the video (Chat Master D-429): the Options key opens them, the keys act
+//! The options over the video (Chat Master D-442): the Options key opens them, the keys act
 //! in them while they show, and a track picked plays at once (writes `subtitles: <track>`,
 //! `subtitles: off` or `audio: <track>`). A film's subtitles' list starts the search online
 //! (D-40), and one found there is fetched and then shown.
@@ -96,7 +96,7 @@ pub(super) fn tick(window: &Placeholder, state: &mut State, playback: Playback, 
 
 /// What `action` does while the options are closed: `Some(true)` opens them (Options, or OK
 /// on the OSD's subtitles button), `Some(false)` moves the button's focus (Down gives it
-/// while the OSD shows, Up or Back take it away, D-429), `None` leaves the key to the video.
+/// while the OSD shows, Up or Back take it away, D-442), `None` leaves the key to the video.
 fn closed(state: &mut State, action: Action) -> Option<bool> {
     let now = Instant::now();
     let (shown, on_button) = (state.osd.is_visible(now), state.osd.button_focused(now));
