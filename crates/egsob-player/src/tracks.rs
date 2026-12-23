@@ -51,6 +51,20 @@ pub(crate) fn read(mpv: &Mpv) -> Result<Vec<Track>, PlayerError> {
     Ok(tracks)
 }
 
+/// Plays track `id` of `kind`, or no track of that kind with `None` (mpv `aid` or `sid`).
+pub(crate) fn select(mpv: &Mpv, kind: TrackKind, id: Option<i64>) -> Result<(), PlayerError> {
+    let name = match kind {
+        TrackKind::Audio => "aid",
+        TrackKind::Subtitle => "sid",
+    };
+    let value = id.map_or_else(|| "no".to_owned(), |id| id.to_string());
+    mpv.set_property(name, value)
+        .map_err(|source| PlayerError::Property {
+            name: name.to_owned(),
+            source,
+        })
+}
+
 /// Reads one mpv property, naming it in the error.
 pub(crate) fn property<T: GetData>(mpv: &Mpv, name: &str) -> Result<T, PlayerError> {
     mpv.get_property(name)
