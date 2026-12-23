@@ -98,8 +98,10 @@ systemctl enable egsob.service
 systemctl enable egsob-hostname.service
 # deno and yt-dlp, downloaded at boot and daily (D-196)
 systemctl enable egsob-tools-update.timer
-# Bluetooth speakers (M8): BlueZ finds and pairs them
+# Bluetooth speakers (M8): BlueZ finds and pairs them, and PipeWire with WirePlumber,
+# run as egsob, plays on them; the TV's sound stays on ALSA (D-67)
 systemctl enable bluetooth.service
+systemctl enable egsob-pipewire.service egsob-wireplumber.service
 
 #--------------------------------------
 # Raspberry Pi: U-Boot next to the Pi firmware on the ESP
@@ -109,8 +111,8 @@ if [[ "${profiles}" == *"Pi"* ]]; then
 fi
 
 #--------------------------------------
-# Sound: ALSA's default device is the HDMI output, not PipeWire, which does
-# not run for egsob's session (D-67, D-222). /etc/asound.conf is read after
+# Sound: ALSA's default device is the HDMI output, not PipeWire, which runs
+# for Bluetooth speakers only (D-67, D-222). /etc/asound.conf is read after
 # /etc/alsa/conf.d, so pcm.!default replaces any default set there.
 #--------------------------------------
 if [[ "${profiles}" == *"Pi"* ]]; then
