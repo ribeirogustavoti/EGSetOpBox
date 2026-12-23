@@ -8,5 +8,9 @@ rust-version.workspace = true
 license.workspace = true
 publish.workspace = true
 
+[dependencies]
+bluer = { version = "0.17.4", features = ["bluetoothd"] }
+tokio = { version = "1", features = ["rt"] }
+
 [lints]
 workspace = true
