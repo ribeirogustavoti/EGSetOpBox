@@ -6,6 +6,7 @@ mod opensubtitles;
 
 use std::fmt;
 
+pub use account::Download;
 pub use opensubtitles::{
     Found, OPENSUBTITLES_API, OpenSubtitles, Query, search_answer, search_path,
 };
