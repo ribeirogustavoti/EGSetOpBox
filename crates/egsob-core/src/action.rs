@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! What the viewer asks for, whatever the input: keyboard, TV remote or mouse
-//! (Chat Master D-247, D-248, D-308, D-311, D-429, D-437).
+//! (Chat Master D-247, D-248, D-308, D-311, D-437, D-442).
 
 /// One request from the viewer.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -43,7 +43,7 @@ pub enum Action {
     PreviousChannel,
     /// Show the OSD (the Info key, D-437).
     Info,
-    /// Open the options over the video: subtitles and sound (the Options key, D-429).
+    /// Open the options over the video: subtitles and sound (the Options key, D-442).
     Options,
 }
 
