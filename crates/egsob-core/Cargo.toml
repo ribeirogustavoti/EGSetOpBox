@@ -20,6 +20,7 @@ egsob-epg.workspace = true
 egsob-data.workspace = true
 egsob-widevine.workspace = true
 egsob-api.workspace = true
+egsob-bluetooth.workspace = true
 tracing = { version = "0.1", default-features = false, features = ["std"] }
 
 [lints]
