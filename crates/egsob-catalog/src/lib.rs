@@ -13,7 +13,7 @@ pub use details::{Details, Episode, Season};
 pub use images::{IMAGES_DIR, ImageCache, MAX_IMAGES};
 pub use stremio::{
     Meta, MetaPreview, StreamTarget, Stremio, StremioCatalog, StremioManifest, StremioResource,
-    StremioStream, TorrentTarget, Video,
+    StremioStream, StremioSubtitle, TorrentTarget, Video,
 };
 pub use tmdb::{IMAGE_BASE, Kind, Page, TMDB_API, Tmdb, TmdbTitle};
 

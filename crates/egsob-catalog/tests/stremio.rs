@@ -134,3 +134,22 @@ fn catalogs_meta_and_streams_are_read() {
     );
     assert_eq!(streams[2].title, "Torrent");
 }
+
+#[test]
+fn subtitles_with_a_url_and_their_files() {
+    let answer = r#"{"subtitles":[{"id":"1","url":"http://s/1.srt","lang":"por"},
+     {"id":"2","lang":"eng"},{"id":"3","url":"http://s/3.srt","lang":"eng"}]}"#;
+    let (base, requests) = server::serve(vec![answer.to_owned(), "1\nOlá\n".to_owned()]).unwrap();
+    let addon = Stremio::new(&format!("{base}/manifest.json")).unwrap();
+    let found = addon.subtitles("series", "tt3:1:2").unwrap();
+    assert_eq!(
+        requests.recv().unwrap(),
+        "GET /subtitles/series/tt3:1:2.json HTTP/1.1"
+    );
+    let langs: Vec<(&str, &str)> = (found.iter())
+        .map(|s| (s.id.as_str(), s.lang.as_str()))
+        .collect();
+    assert_eq!(langs, [("1", "por"), ("3", "eng")]);
+    let text = addon.subtitle_file(&format!("{base}/files/1.srt")).unwrap();
+    assert_eq!(text, "1\nOlá\n");
+}

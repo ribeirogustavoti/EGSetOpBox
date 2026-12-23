@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! The Stremio add-on protocol (Chat Master D-332, D-333): an add-on's manifest, its
-//! catalogs, a title's meta and its streams, read over HTTP.
+//! catalogs, a title's meta, its streams and its subtitles, read over HTTP.
 
 use std::time::Duration;
 
@@ -9,6 +9,7 @@ use serde::de::DeserializeOwned;
 use crate::CatalogError;
 use crate::stremio_json::{
     RawCatalogAnswer, RawManifest, RawMeta, RawMetaAnswer, RawStream, RawStreamAnswer,
+    RawSubtitlesAnswer,
 };
 
 /// How long a request may take (D-333).
@@ -19,6 +20,9 @@ const MAX_MANIFEST: u64 = 1024 * 1024;
 
 /// The most of another answer that is read: 4 MiB (D-333).
 const MAX_ANSWER: u64 = 4 * 1024 * 1024;
+
+/// The most of a subtitle file that is read: 2 MiB.
+const MAX_SUBTITLE: u64 = 2 * 1024 * 1024;
 
 /// The end of a manifest's URL; the add-on's base is what comes before it.
 const MANIFEST: &str = "/manifest.json";
@@ -133,6 +137,17 @@ pub struct TorrentTarget {
     pub trackers: Vec<String>,
 }
 
+/// A subtitle file an add-on offers for a title.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StremioSubtitle {
+    /// Its id, unique in the add-on.
+    pub id: String,
+    /// Where the file is.
+    pub url: String,
+    /// Its language, usually three letters (`eng`), else any text.
+    pub lang: String,
+}
+
 /// What plays a stream.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum StreamTarget {
@@ -240,6 +255,43 @@ impl Stremio {
             .into_iter()
             .filter_map(RawStream::into_stream)
             .collect())
+    }
+
+    /// The subtitle files of title (or episode) `id` of type `kind`; those without a URL are
+    /// left out.
+    ///
+    /// # Errors
+    ///
+    /// [`CatalogError::Http`] or [`CatalogError::Json`] as for [`Stremio::manifest`].
+    pub fn subtitles(&self, kind: &str, id: &str) -> Result<Vec<StremioSubtitle>, CatalogError> {
+        let path = format!("subtitles/{kind}/{}.json", encode(id));
+        let raw: RawSubtitlesAnswer = self.get(&path, MAX_ANSWER)?;
+        Ok((raw.subtitles.into_iter())
+            .filter(|subtitle| !subtitle.url.is_empty())
+            .map(|subtitle| StremioSubtitle {
+                id: subtitle.id,
+                url: subtitle.url,
+                lang: subtitle.lang,
+            })
+            .collect())
+    }
+
+    /// The text of the subtitle file at `url` (an add-on's, from [`Stremio::subtitles`]), at
+    /// most 2 MiB.
+    ///
+    /// # Errors
+    ///
+    /// [`CatalogError::Http`] when it cannot be read.
+    pub fn subtitle_file(&self, url: &str) -> Result<String, CatalogError> {
+        let http = |error: ureq::Error| CatalogError::Http {
+            what: "subtitle file".to_owned(),
+            message: error.to_string(),
+        };
+        let mut response = self.agent.get(url).call().map_err(http)?;
+        (response.body_mut().with_config())
+            .limit(MAX_SUBTITLE)
+            .read_to_string()
+            .map_err(http)
     }
 
     /// The JSON answer of `path` under the base, read up to `limit` bytes.

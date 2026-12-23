@@ -252,3 +252,21 @@ fn leading_number(text: &str) -> Option<u32> {
         .collect();
     digits.parse().ok()
 }
+
+/// The answer of `subtitles/<type>/<id>.json`.
+#[derive(Deserialize)]
+pub(crate) struct RawSubtitlesAnswer {
+    #[serde(default)]
+    pub(crate) subtitles: Vec<RawSubtitle>,
+}
+
+/// A subtitle file: its id, URL and language.
+#[derive(Deserialize)]
+pub(crate) struct RawSubtitle {
+    #[serde(default)]
+    pub(crate) id: String,
+    #[serde(default)]
+    pub(crate) url: String,
+    #[serde(default)]
+    pub(crate) lang: String,
+}
