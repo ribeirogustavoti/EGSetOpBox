@@ -5,7 +5,7 @@
 mod tests;
 mod tracks;
 
-pub use tracks::{Track, TrackKind};
+pub use tracks::{SUBTITLE_SIZE_SETTING, SubtitleSize, Track, TrackKind};
 
 use egsob_player::{Margins, Player, PlayerConfig, PlayerEvent, VideoRenderer};
 

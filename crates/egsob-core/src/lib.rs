@@ -43,7 +43,10 @@ pub use library::{CONTINUE_WATCHING, Left, SAVE_EVERY, Saved, Watch, episode_id,
 pub use live::{AddonScript, DRM_REASON, LiveResolve, Stream};
 pub use network::local_ipv4;
 pub use options::{Listed, OPTIONS_ROWS, OptionsMenu, OptionsOutcome, OptionsRow, track_label};
-pub use playback::{FrameStats, Picture, Playback, PlaybackEvent, Track, TrackKind, VideoSurface};
+pub use playback::{
+    FrameStats, Picture, Playback, PlaybackEvent, SUBTITLE_SIZE_SETTING, SubtitleSize, Track,
+    TrackKind, VideoSurface,
+};
 pub use remote::{CEC_DEVICE, Remote, RemoteEvent};
 pub use store::{SecretStatus, Store};
 pub use stremio::{
