@@ -1651,6 +1651,7 @@ version = "0.10.0"
 dependencies = [
  "egsob-addons",
  "egsob-api",
+ "egsob-bluetooth",
  "egsob-catalog",
  "egsob-data",
  "egsob-epg",
