@@ -2,6 +2,8 @@
 //! The TV remote over HDMI-CEC, read on its own thread (Chat Master D-246, D-247, D-249,
 //! D-255).
 
+mod tv;
+
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::thread;
@@ -10,6 +12,7 @@ use egsob_input::{Cec, CecInput};
 
 use crate::action::Action;
 use crate::log;
+use tv::{Announce, Tv};
 
 /// The CEC adapter used when `EGSOB_CEC_DEVICE` is not set: the Pi's HDMI 0 (D-68, D-124).
 pub const CEC_DEVICE: &str = "/dev/cec0";
@@ -68,6 +71,7 @@ fn run(path: &Path, sender: &Sender<RemoteEvent>, notify: &dyn Fn()) {
         }
     };
     let mut claimed = false;
+    let mut tv = Tv::default();
     loop {
         let input = match cec.next() {
             Ok(input) => input,
@@ -76,7 +80,7 @@ fn run(path: &Path, sender: &Sender<RemoteEvent>, notify: &dyn Fn()) {
                 return;
             }
         };
-        if let Some(event) = handle(&cec, input, &mut claimed) {
+        if let Some(event) = handle(&cec, input, &mut claimed, &mut tv) {
             if sender.send(event).is_err() {
                 return;
             }
@@ -86,20 +90,26 @@ fn run(path: &Path, sender: &Sender<RemoteEvent>, notify: &dyn Fn()) {
 }
 
 /// The event for `input`. A key without an action is logged (D-255); a new address makes
-/// the box the TV's source (D-249).
-fn handle(cec: &Cec, input: CecInput, claimed: &mut bool) -> Option<RemoteEvent> {
+/// the box the TV's source, waking the TV only the first time and never while it is in
+/// standby (D-249).
+fn handle(cec: &Cec, input: CecInput, claimed: &mut bool, tv: &mut Tv) -> Option<RemoteEvent> {
     match input {
         CecInput::Key(code) => {
+            tv.key();
             let action = Action::from_cec_key(code);
             if action.is_none() {
                 log::info(&format!("cec: key {code:#04x} not mapped"));
             }
             action.map(RemoteEvent::Action)
         }
-        CecInput::Standby => Some(RemoteEvent::Standby),
+        CecInput::Standby => {
+            tv.standby();
+            log::info("cec: the TV went to standby");
+            Some(RemoteEvent::Standby)
+        }
         CecInput::Claimed { physical, logical } => {
-            if !*claimed && let Err(error) = cec.announce(physical, logical) {
-                log::warn(&format!("cec: {error}"));
+            if !*claimed {
+                announce(cec, tv.claimed(), physical, logical);
             }
             *claimed = true;
             None
@@ -108,5 +118,21 @@ fn handle(cec: &Cec, input: CecInput, claimed: &mut bool) -> Option<RemoteEvent>
             *claimed = false;
             None
         }
+    }
+}
+
+/// Sends what `announce` says from `logical`, with `physical`, and writes `cec: address
+/// <a.b.c.d>: woke the TV`, `…: active source` or `…: TV in standby, nothing sent`.
+fn announce(cec: &Cec, announce: Announce, physical: u16, logical: u8) {
+    let [high, low] = physical.to_be_bytes();
+    let address = format!("{}.{}.{}.{}", high >> 4, high & 15, low >> 4, low & 15);
+    let (sent, done) = match announce {
+        Announce::Wake => (cec.announce(physical, logical), "woke the TV"),
+        Announce::Source => (cec.active_source(physical, logical), "active source"),
+        Announce::Nothing => (Ok(()), "TV in standby, nothing sent"),
+    };
+    match sent {
+        Ok(()) => log::info(&format!("cec: address {address}: {done}")),
+        Err(error) => log::warn(&format!("cec: {error}")),
     }
 }
