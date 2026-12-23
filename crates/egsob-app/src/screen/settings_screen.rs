@@ -18,7 +18,7 @@ use stremio::{STREMIO_URL, StremioRows};
 mod addon_page;
 mod addon_rows;
 mod secrets;
-mod speakers;
+pub mod speakers;
 mod stremio;
 mod subtitles;
 mod torrents;
@@ -66,6 +66,11 @@ impl SettingsScreen {
     pub fn poll(&mut self) -> bool {
         let speakers = self.speakers.poll(&self.logging, self.focus.as_mut());
         self.poll_stremio() || speakers
+    }
+
+    /// The Bluetooth speakers.
+    pub fn speakers(&self) -> &speakers::SpeakerRows {
+        &self.speakers
     }
 
     /// The store, when it opened.
