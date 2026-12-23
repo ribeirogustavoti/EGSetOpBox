@@ -38,6 +38,7 @@ mod keys;
 mod licence;
 mod list;
 mod list_screen;
+mod options_menu;
 mod overlay;
 mod pointer;
 mod previous;
@@ -101,6 +102,8 @@ struct State {
     zapped: previous::Zapped,
     /// Whether the video shows in the guide's picture (D-438).
     in_corner: bool,
+    /// The options over the video, while they show (D-429).
+    options: Option<options_menu::Open>,
 }
 
 /// Starts auto-play of the add-ons' channels on `playback`, handles the keys of `window` and the
@@ -150,6 +153,7 @@ pub fn start(
         shown: None,
         zapped: previous::Zapped::default(),
         in_corner: false,
+        options: None,
     }));
     callbacks::connect(window, &state, playback, remote);
     let weak = window.as_weak();
@@ -186,6 +190,9 @@ fn on_key(state: &mut State, playback: Playback, action: Option<Action>) {
         return;
     }
     let (on_list, on_video) = (screen == Screen::List, screen == Screen::Video);
+    if options_menu::act(state, playback, action, on_video) {
+        return;
+    }
     if (on_list || on_video) && guide_grid::act(state, action, list_screen::unix_now(), on_video) {
         return;
     }
@@ -277,6 +284,7 @@ fn step(state: &mut State, playback: Playback, window: &Placeholder) {
     reload::tick(state, idle, now);
     tick::hide_pointer(window, state, now);
     overlay::show(window, state, playback, now);
+    options_menu::tick(window, state, playback, on_video);
     tick::log_frames(state, playback, &screen, now);
 }
 
@@ -313,6 +321,7 @@ fn refresh(window: &Weak<Placeholder>, state: &mut State) {
         list_screen::show_list(&window, state, &screen);
         frame::show(&window, state, &screen);
         state.settings.show(&window, screen == Screen::List);
+        options_menu::show(&window, state);
     }
 }
 
