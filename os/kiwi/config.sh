@@ -98,6 +98,8 @@ systemctl enable egsob.service
 systemctl enable egsob-hostname.service
 # deno and yt-dlp, downloaded at boot and daily (D-196)
 systemctl enable egsob-tools-update.timer
+# Bluetooth speakers (M8): BlueZ finds and pairs them
+systemctl enable bluetooth.service
 
 #--------------------------------------
 # Raspberry Pi: U-Boot next to the Pi firmware on the ESP

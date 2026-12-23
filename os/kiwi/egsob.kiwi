@@ -104,6 +104,9 @@
 		<package name="mpv-libs"/>
 		<package name="sqlite-libs"/>
 		<package name="alsa-utils"/>
+		<package name="bluez"/>
+		<package name="pipewire"/>
+		<package name="wireplumber"/>
 		<package name="grub2-efi-aa64" arch="aarch64"/>
 		<package name="grub2-efi-aa64-modules" arch="aarch64"/>
 		<package name="shim-signed-aa64" arch="aarch64"/>
