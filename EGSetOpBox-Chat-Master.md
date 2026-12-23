@@ -485,6 +485,7 @@ Act as a senior software engineer experienced in embedded Linux, TV/set-top-box 
 | D-452 | M8 order | The **Pi check** first (clock-jump fix, CEC keys, PiP log, Bluetooth adapter), then: docs → TV power → PiP → CH± if needed → subtitles (inside the stream → picker and Options → OpenSubtitles → Stremio → automatic → kept files → size) → Bluetooth → VM smoke check → **0.11.0** last. Planned straight to the dry run, without a draft review (the engineer's choice, 2026-12-23). |
 | D-453 | Subtitles and AUDIO keys | The M8 Pi check (2026-12-23, v0.11.0 on a KD-43XG7077) with **Tuning and Menu Keys** set (D-428): CH± now arrive as 0x30 and 0x31 and zap, so D-451 needs no code. The remote's **Subtitles** key sends **0x51** and its **AUDIO** key **0x33**; **ACTION MENU** never reaches the box. Subtitles opens the options straight on the **Subtitles** list (Back closes them); AUDIO opens a menu titled **Sound** with **Audio** and **Audio output** only (Back goes up to it, then closes). While the options show, Options, Subtitles or AUDIO closes them. The keyboard **O** and the OSD's subtitles button still open the whole menu (D-442). Journal: `key: subtitles (remote)`, `key: audio (remote)`. O-35 resolved. |
 | D-454 | Guide picture's journal line | On the Pi the guide's picture over the video shows as a narrow, tall box against the right edge, on a protected channel and on a free one alike (engineer's photo, 2026-12-23); the corner picture seen on the splash right after a zap was the TV's own input banner, not egsob. Before any fix, egsob writes **`guide picture: window <w>x<h> at scale <s>, picture <w>x<h> at <x>,<y>`** each time the video goes into the picture; the fix is drafted from that line on the Pi (O-39). |
+| D-455 | M8 exit result | 2026-12-23: tag **`v0.11.0`** (annotated "M8 exit") on **`45e1c02`**, `release.yml` run `51403932224` (success). The Pi was not re-imaged: its program was swapped to v0.11.0 with the M8 units and WirePlumber file (bluez, pipewire and wireplumber were already in its image), then to an untagged build of **`af67ec4`** (run `51434067356`, after #1075…#1078). The engineer reported on the Pi: everything works except the guide picture, CH± zaps with Tuning and Menu Keys, and the Subtitles and AUDIO keys work as D-453 says. D-454's line on the Pi reads `window 1920x1080 at scale 1, picture 480x270 at 1400,40`: egsob's sizes are right, so the tall picture comes from drawing, not from them (O-39). The engineer **waived M8-04** for M8 and asked to close it; the VM smoke run was not reported. M8 closed on the engineer's request. |
  
 ---
  
@@ -676,7 +677,7 @@ test = "one"                    # optional: a function that checks an update (D-
 | O-36 | Whether to offer the librqbit patch (D-431) upstream, and when. | The engineer |
 | O-37 | What OpenSubtitles answers once the daily download limit is used up: it is not documented; egsob takes HTTP 406 or `remaining` below 0 (D-444). | The first time it happens |
 | O-38 | Whether the Pi 4's Bluetooth comes up on Fedora 44 (`hci0`; Fedora ships no `BCM4345C0` `.hcd` patch, only the Wi-Fi files) and whether a speaker plays smoothly with Wi-Fi on 2.4 GHz (D-449). | M8 Pi check |
-| O-39 | Why the guide's picture is a tall box on the Pi and the Bravia (D-450): the window size and scale factor egsob sees there, read from D-454's journal line. | Pi check after D-454's item |
+| O-39 | Why the guide's picture is a tall box on the Pi and the Bravia (D-450) although egsob gives mpv a 480×270 picture at 1400,40 in a 1920×1080 window at scale 1 (D-455). | A later milestone (M8-04 waived, D-455) |
  
 ---
  
@@ -1122,7 +1123,7 @@ Released as 0.10.0 (D-430). Decisions: D-416…D-439. Epics: E7.0 docs and versi
 | — | VM smoke run and Pi check, both waves: a torrent plays and seeks; Tuning and Menu Keys and the `cec: key` lines (D-428, O-35) | — | 38 |
 ### M8 — Subtitles
 
-Decisions: D-440…D-454. Epics: E8.0 docs and version, E8.1 subtitles, E8.2 Bluetooth speakers, E8.3 fixes from the Pi. Items are listed **in implementation order** (D-452), after the Pi check.
+Decisions: D-440…D-455. Epics: E8.0 docs and version, E8.1 subtitles, E8.2 Bluetooth speakers, E8.3 fixes from the Pi. Items are listed **in implementation order** (D-452), after the Pi check.
 
 | ID | Title | Epic | Deps |
 |---|---|---|---|
@@ -1130,7 +1131,7 @@ Decisions: D-440…D-454. Epics: E8.0 docs and version, E8.1 subtitles, E8.2 Blu
 | M8-01 | `Docs — record M8 planning decisions` (D-440…D-452) | E8.0 | — |
 | M8-02 | `Input — Active Source on its own, without waking the TV` (D-447) | E8.3 | 01 |
 | M8-03 | `Core — the TV is woken once, and left off after its standby` (D-447) | E8.3 | 02 |
-| M8-04 | Guide picture fix, drafted from D-454's journal line on the Pi (D-450, O-39) | E8.3 | 53 |
+| M8-04 | ~~Guide picture fix~~ → **waived** for M8 by the engineer (D-455); O-39 stays open | E8.3 | — |
 | M8-05 | ~~CH± and the Options code~~ → CH± needs no code (D-453); the keys are M8-54, M8-55 | E8.3 | — |
 | M8-06 | `Player — choose tracks, add a subtitle file and set the subtitle size` (D-441, D-442) | E8.1 | 05 |
 | M8-07 | `Core — the playing item's tracks: list, choose, add a subtitle file` (D-442) | E8.1 | 06 |
@@ -1488,3 +1489,4 @@ when the session ends.
 - **v71 (2026-12-21):** M7 wave 2 planning and dry run. Added D-433…D-439 (order; mpv's level and the helper's; clock wait; fuller log lines; live keys; guide over the video with a 480×270 picture and 6 rows; wave 2 details); D-424…D-427 and D-429 point to them; O-35 now asks for Options and CH± and checks 0x32 and 0x35. §8 M7: M7-13…M7-38, epics E7.3…E7.5, and the VM smoke run and Pi check after wave 2.
 - **v72 (2026-12-23):** M8 planning and dry run. Added D-440…D-452 (scope and 0.11.0; subtitle sources; picker; automatic subtitle; no key and daily limit; kept files; size; TV power; Bluetooth speakers; sound on a speaker; guide picture; CH±; order) and O-37…O-39; D-40, D-67, D-178 and D-249 point to them. §4.2: `egsob-bluetooth`. §8 M8: M8-01…M8-51.
 - **v73 (2026-12-23):** M8 Pi check on v0.11.0. Added D-453 (CH± fixed by the TV setting; Subtitles 0x51 and AUDIO 0x33 open their options) and D-454 (guide picture's journal line); O-35 resolved, O-39 reads D-454's line. §8 M8: M8-04 waits for that line, M8-05 needs no code, new M8-52…M8-55.
+- **v74 (2026-12-23):** M8 exit. Added D-455 (exit result: v0.11.0, Pi program swaps, the engineer's report, the guide picture's journal line, M8-04 waived, M8 closed); O-39 records the line and moves to a later milestone; §8 M8: M8-04 waived.
