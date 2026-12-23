@@ -3,8 +3,6 @@
 //! opened from the sidebar, its actions and its rows (Chat Master D-269, D-274, D-289,
 //! D-332, D-372).
 
-use std::time::Instant;
-
 use egsob_core::{Action, Channel, LoadedAddons, Store, channel_list, log};
 use slint::{ModelRc, SharedString, VecModel};
 
@@ -66,7 +64,7 @@ impl SettingsScreen {
     /// Takes what the speakers' thread and a Stremio add-on being added sent; true when the
     /// screen must show again.
     pub fn poll(&mut self) -> bool {
-        let speakers = self.speakers.poll(&self.logging, Instant::now());
+        let speakers = self.speakers.poll(&self.logging, self.focus.as_mut());
         self.poll_stremio() || speakers
     }
 
@@ -151,6 +149,11 @@ impl SettingsScreen {
                 action,
                 ..
             } => self.step_subtitle_size(action == Action::Left),
+            Outcome::Row {
+                category: Category::Bluetooth,
+                row,
+                action,
+            } => self.speakers.act(row, action == Action::Left),
             Outcome::Row {
                 category: Category::Addons,
                 row,
@@ -296,9 +299,13 @@ impl SettingsScreen {
             .map(|category| category.name().into())
             .collect();
         let category = focus.category();
-        let rows = (category.labels().iter().enumerate())
-            .map(|(row, &label)| text_row(label.to_owned(), self.value(window, category, row)))
-            .collect();
+        let rows = if category == Category::Bluetooth {
+            self.speakers.rows()
+        } else {
+            (category.labels().iter().enumerate())
+                .map(|(row, &label)| text_row(label.to_owned(), self.value(window, category, row)))
+                .collect()
+        };
         window.set_settings_card(SettingsCard {
             title: category.name().into(),
             ..SettingsCard::default()
