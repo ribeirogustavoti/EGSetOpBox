@@ -6,7 +6,7 @@ It plays live channels delivered as add-ons, browses movie and series catalogs, 
 
 ## Status
 
-Milestone M7 (Torrent streaming) is complete: with release `v0.10.0`, a Stremio add-on's torrent streams play from memory, with the memory and the upload set in Settings; the guide opens over a live channel, which goes on in a picture at the top right; the remote's Previous channel and Info keys work on live channels; and the journal says more, with times. Before it, M10 (RTBF Auvio live, `v0.9.0`) played La Une, Tipik and La Trois with the viewer's Auvio account, M11 (UI/UX revamp, `v0.8.0`) gave every screen a new look, and M6 (VOD catalog, `v0.7.0`) brought Home with TMDB's and the Stremio add-ons' rows, search, and streams that resume where they were left.
+Milestone M8 (Subtitles) is complete: with release `v0.11.0`, movies and episodes show subtitles from the stream, OpenSubtitles and the Stremio add-ons, picked from the Options panel or the OSD button, one turning on by itself when the sound is in another language, at a size set in Settings; a Bluetooth speaker pairs in Settings and takes the sound; and the TV switched off with its remote stays off. Before it, M7 (Torrent streaming, `v0.10.0`) played a Stremio add-on's torrent streams from memory, M10 (RTBF Auvio live, `v0.9.0`) played La Une, Tipik and La Trois with the viewer's Auvio account, and M11 (UI/UX revamp, `v0.8.0`) gave every screen a new look.
 
 ## Project documents
 
@@ -26,7 +26,7 @@ sudo dnf install rustup gcc gcc-c++ clang pkgconf-pkg-config \
 rustup-init -y
 cargo build --workspace
 cargo test --workspace
-cargo run -p egsob-app    # prints "egsob 0.10.0 (<git hash>, <build time> UTC)"
+cargo run -p egsob-app    # prints "egsob 0.11.0 (<git hash>, <build time> UTC)"
 ```
 
 ## Images and releases

@@ -1597,7 +1597,7 @@ checksum = "7bd50d24b1b75aa817bb0339cb9f2e0e664bdfab1e160a69a0fda9145b77fab2"
 
 [[package]]
 name = "egsob-addons"
-version = "0.10.0"
+version = "0.11.0"
 dependencies = [
  "regex",
  "rhai",
@@ -1612,11 +1612,11 @@ dependencies = [
 
 [[package]]
 name = "egsob-api"
-version = "0.10.0"
+version = "0.11.0"
 
 [[package]]
 name = "egsob-app"
-version = "0.10.0"
+version = "0.11.0"
 dependencies = [
  "chrono",
  "egsob-core",
@@ -1628,7 +1628,7 @@ dependencies = [
 
 [[package]]
 name = "egsob-bluetooth"
-version = "0.10.0"
+version = "0.11.0"
 dependencies = [
  "bluer",
  "futures",
@@ -1637,7 +1637,7 @@ dependencies = [
 
 [[package]]
 name = "egsob-catalog"
-version = "0.10.0"
+version = "0.11.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -1647,7 +1647,7 @@ dependencies = [
 
 [[package]]
 name = "egsob-core"
-version = "0.10.0"
+version = "0.11.0"
 dependencies = [
  "egsob-addons",
  "egsob-api",
@@ -1666,7 +1666,7 @@ dependencies = [
 
 [[package]]
 name = "egsob-data"
-version = "0.10.0"
+version = "0.11.0"
 dependencies = [
  "chacha20poly1305",
  "getrandom 0.4.3",
@@ -1675,7 +1675,7 @@ dependencies = [
 
 [[package]]
 name = "egsob-epg"
-version = "0.10.0"
+version = "0.11.0"
 dependencies = [
  "flate2",
  "quick-xml 0.42.0",
@@ -1684,14 +1684,14 @@ dependencies = [
 
 [[package]]
 name = "egsob-input"
-version = "0.10.0"
+version = "0.11.0"
 dependencies = [
  "cec_linux",
 ]
 
 [[package]]
 name = "egsob-player"
-version = "0.10.0"
+version = "0.11.0"
 dependencies = [
  "khronos-egl",
  "libmpv2",
@@ -1699,7 +1699,7 @@ dependencies = [
 
 [[package]]
 name = "egsob-resolver"
-version = "0.10.0"
+version = "0.11.0"
 dependencies = [
  "serde_json",
  "sha2",
@@ -1709,7 +1709,7 @@ dependencies = [
 
 [[package]]
 name = "egsob-subtitles"
-version = "0.10.0"
+version = "0.11.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -1718,7 +1718,7 @@ dependencies = [
 
 [[package]]
 name = "egsob-torrent"
-version = "0.10.0"
+version = "0.11.0"
 dependencies = [
  "anyhow",
  "librqbit",
@@ -1727,7 +1727,7 @@ dependencies = [
 
 [[package]]
 name = "egsob-widevine"
-version = "0.10.0"
+version = "0.11.0"
 dependencies = [
  "cc",
  "quick-xml 0.42.0",
