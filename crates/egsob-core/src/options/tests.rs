@@ -4,6 +4,7 @@
 use super::{Listed, OPTIONS_ROWS, OptionsMenu, OptionsOutcome, track_label};
 use crate::action::Action;
 use crate::playback::{Track, TrackKind};
+use crate::speakers::Speaker;
 use crate::subtitles::{OnlineSubtitle, SubtitleSource};
 
 /// A track `id` of `kind` in `language`, playing when `selected`.
@@ -186,4 +187,64 @@ fn the_audio_list_has_nothing_from_online() {
     options.act(Action::Down, listed);
     options.act(Action::Ok, listed);
     assert_eq!(options.view(listed).1.len(), 1);
+}
+
+/// A connected speaker and a paired one, then one only found.
+fn speakers() -> Vec<Speaker> {
+    let speaker = |name: &str, paired, connected| Speaker {
+        address: format!("{name}-address"),
+        name: name.to_owned(),
+        paired,
+        connected,
+    };
+    vec![
+        speaker("Flip", true, true),
+        speaker("New", false, false),
+        speaker("Kitchen", true, false),
+    ]
+}
+
+#[test]
+fn the_output_lists_the_tv_and_the_paired_speakers() {
+    let (speakers, tracks) = (speakers(), film());
+    let listed = on(&tracks).with_speakers(&speakers);
+    let mut options = OptionsMenu::default();
+    let (_, rows, _) = options.view(listed);
+    assert_eq!(
+        (rows[2].label.as_str(), rows[2].value.as_str()),
+        ("Audio output", "Flip")
+    );
+    options.act(Action::Down, listed);
+    options.act(Action::Down, listed);
+    options.act(Action::Ok, listed);
+    let (title, rows, _) = options.view(listed);
+    assert_eq!(title, "Audio output");
+    let labels: Vec<_> = rows
+        .iter()
+        .map(|row| (row.label.as_str(), row.playing))
+        .collect();
+    assert_eq!(labels, [("TV", false), ("Flip", true), ("Kitchen", false)]);
+    assert_eq!(
+        options.act(Action::Ok, listed),
+        OptionsOutcome::Output(None)
+    );
+    options.act(Action::Down, listed);
+    options.act(Action::Down, listed);
+    assert_eq!(
+        options.act(Action::Ok, listed),
+        OptionsOutcome::Output(Some(2))
+    );
+}
+
+#[test]
+fn without_a_speaker_the_tv_plays() {
+    let mut options = OptionsMenu::default();
+    let (_, rows, _) = options.view(on(&film()));
+    assert_eq!(rows[2].value, "TV");
+    options.act(Action::Down, on(&film()));
+    options.act(Action::Down, on(&film()));
+    options.act(Action::Ok, on(&film()));
+    let (_, rows, _) = options.view(on(&film()));
+    assert_eq!(rows.len(), 1);
+    assert!(rows[0].playing);
 }
