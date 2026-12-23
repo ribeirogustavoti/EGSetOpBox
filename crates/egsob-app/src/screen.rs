@@ -231,7 +231,7 @@ fn step(state: &mut State, playback: Playback, window: &Placeholder) {
         if report == Report::Started {
             log::info(&playing_line(state.autoplay.title(), &state.loader.took()));
         }
-        watching::report(state, &report);
+        watching::report(state, playback, &report);
         state.autoplay.report(report, now);
     }
     let autoplay = &mut state.autoplay;
