@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! Subtitles: `OpenSubtitles` REST client (Chat Master D-40).
 
+mod account;
 mod opensubtitles;
 
 use std::fmt;
@@ -33,6 +34,16 @@ impl fmt::Display for SubtitlesError {
         match self {
             Self::Http { what, message } => write!(f, "{what}: {message}"),
             Self::Json { what, message } => write!(f, "{what}: unexpected answer: {message}"),
+        }
+    }
+}
+
+impl SubtitlesError {
+    /// A failed request for `what`.
+    pub(crate) fn http(what: &str, message: String) -> Self {
+        Self::Http {
+            what: what.to_owned(),
+            message,
         }
     }
 }

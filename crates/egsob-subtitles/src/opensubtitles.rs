@@ -5,6 +5,7 @@
 use std::time::Duration;
 
 use serde::Deserialize;
+use serde::de::DeserializeOwned;
 
 use crate::SubtitlesError;
 
@@ -44,9 +45,11 @@ pub struct Found {
 
 /// The `OpenSubtitles` API with the box's key.
 pub struct OpenSubtitles {
-    base: String,
+    pub(crate) base: String,
     key: String,
-    agent: ureq::Agent,
+    /// The user's token once logged in.
+    pub(crate) token: Option<String>,
+    pub(crate) agent: ureq::Agent,
 }
 
 impl OpenSubtitles {
@@ -57,11 +60,13 @@ impl OpenSubtitles {
         let agent = ureq::Agent::config_builder()
             .timeout_global(Some(TIMEOUT))
             .user_agent(user_agent)
+            .http_status_as_error(false)
             .build()
             .into();
         Self {
             base: base.trim_end_matches('/').to_owned(),
             key: key.to_owned(),
+            token: None,
             agent,
         }
     }
@@ -79,21 +84,58 @@ impl OpenSubtitles {
 
     /// The text answer of `path` under the base.
     fn get(&self, path: &str) -> Result<String, SubtitlesError> {
-        let what = path.split('?').next().unwrap_or(path).to_owned();
-        let http = |error: ureq::Error| SubtitlesError::Http {
-            what: what.clone(),
-            message: error.to_string(),
-        };
-        let mut response = (self.agent.get(format!("{}/{path}", self.base)))
-            .header("Api-Key", &self.key)
-            .header("Accept", "application/json")
-            .call()
-            .map_err(http)?;
-        (response.body_mut().with_config())
+        let what = path.split('?').next().unwrap_or(path);
+        match self.send(path, None)? {
+            (200..=299, text) => Ok(text),
+            (status, _) => Err(SubtitlesError::http(what, format!("status {status}"))),
+        }
+    }
+
+    /// Sends `path` under the base, a GET or a POST of the JSON `body`, with the key and the
+    /// user's token; the status and the answer's text, whatever the status.
+    pub(crate) fn send(
+        &self,
+        path: &str,
+        body: Option<&str>,
+    ) -> Result<(u16, String), SubtitlesError> {
+        let what = path.split('?').next().unwrap_or(path);
+        let http = |error: ureq::Error| SubtitlesError::http(what, error.to_string());
+        let url = format!("{}/{path}", self.base);
+        let bearer = self.token.as_ref().map(|token| format!("Bearer {token}"));
+        let mut response = match body {
+            None => with_auth(self.agent.get(url), &self.key, bearer.as_deref()).call(),
+            Some(body) => with_auth(self.agent.post(url), &self.key, bearer.as_deref())
+                .header("Content-Type", "application/json")
+                .send(body),
+        }
+        .map_err(http)?;
+        let text = (response.body_mut().with_config())
             .limit(MAX_ANSWER)
             .read_to_string()
-            .map_err(http)
+            .map_err(http)?;
+        Ok((response.status().as_u16(), text))
     }
+}
+
+/// `request` with the key, the user's `bearer` token if any, and JSON accepted.
+fn with_auth<B>(
+    request: ureq::RequestBuilder<B>,
+    key: &str,
+    bearer: Option<&str>,
+) -> ureq::RequestBuilder<B> {
+    let request = (request.header("Api-Key", key)).header("Accept", "application/json");
+    match bearer {
+        Some(bearer) => request.header("Authorization", bearer),
+        None => request,
+    }
+}
+
+/// `text` read as the JSON answer to `what`.
+pub(crate) fn json<T: DeserializeOwned>(what: &str, text: &str) -> Result<T, SubtitlesError> {
+    serde_json::from_str(text).map_err(|error| SubtitlesError::Json {
+        what: what.to_owned(),
+        message: error.to_string(),
+    })
 }
 
 /// The search's path under the API's address for `query` in `languages` (e.g. `pt-BR`,
@@ -119,10 +161,7 @@ pub fn search_path(query: &Query, languages: &[&str]) -> String {
 ///
 /// [`SubtitlesError::Json`] when `text` is not the answer expected.
 pub fn search_answer(text: &str) -> Result<Vec<Found>, SubtitlesError> {
-    let answer: RawSearch = serde_json::from_str(text).map_err(|error| SubtitlesError::Json {
-        what: "subtitles".to_owned(),
-        message: error.to_string(),
-    })?;
+    let answer: RawSearch = json("subtitles", text)?;
     let mut found: Vec<Found> = (answer.data.into_iter())
         .flat_map(|item| {
             let a = item.attributes;
