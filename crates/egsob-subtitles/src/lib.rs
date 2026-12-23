@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! Subtitles: `OpenSubtitles` REST client (Chat Master D-40).
+//! Subtitles: `OpenSubtitles` REST client and the files kept on disk (Chat Master D-40).
 
 mod account;
+mod cache;
 mod opensubtitles;
 
 use std::fmt;
 
 pub use account::Download;
+pub use cache::{MAX_SUBTITLES, SUBTITLES_DIR, SubtitleCache};
 pub use opensubtitles::{
     Found, OPENSUBTITLES_API, OpenSubtitles, Query, search_answer, search_path,
 };
@@ -28,12 +30,21 @@ pub enum SubtitlesError {
         /// What went wrong.
         message: String,
     },
+    /// A file could not be written.
+    Io {
+        /// The folder.
+        what: String,
+        /// What went wrong.
+        message: String,
+    },
 }
 
 impl fmt::Display for SubtitlesError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Http { what, message } => write!(f, "{what}: {message}"),
+            Self::Http { what, message } | Self::Io { what, message } => {
+                write!(f, "{what}: {message}")
+            }
             Self::Json { what, message } => write!(f, "{what}: unexpected answer: {message}"),
         }
     }
