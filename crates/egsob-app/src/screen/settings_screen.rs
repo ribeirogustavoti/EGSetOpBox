@@ -45,6 +45,7 @@ impl SettingsScreen {
     /// `addons`.
     pub fn new(store: Result<Store, String>, logging: Logging, addons: LoadedAddons) -> Self {
         let stremio = StremioRows::load(store.as_ref().ok());
+        subtitles::apply(store.as_ref().ok(), &logging);
         Self {
             focus: None,
             leaving: false,

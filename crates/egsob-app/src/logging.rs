@@ -120,6 +120,11 @@ impl Logging {
         }
     }
 
+    /// The player it follows, once it follows one.
+    pub fn playback(&self) -> Option<Playback> {
+        self.player.get().copied()
+    }
+
     /// The level it logs at; [`LogLevel::Info`] when the logger is not installed.
     pub fn level(&self) -> LogLevel {
         let current = self.level.clone_current();
