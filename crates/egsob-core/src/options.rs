@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! The options over the video (Chat Master D-429): a menu with Subtitles and Audio, each
-//! opening the list of the playing item's tracks of that kind. Pure, with the tracks passed
-//! in, so it is tested without a player.
+//! opening the list of the playing item's tracks of that kind, the subtitles' with those found
+//! online. Pure, with the tracks passed in, so it is tested without a player.
 
 #[cfg(test)]
 mod tests;
@@ -9,6 +9,7 @@ mod tests;
 use crate::action::Action;
 use crate::languages::{Language, language};
 use crate::playback::{Track, TrackKind};
+use crate::subtitles::OnlineSubtitle;
 
 /// The rows on screen at most.
 pub const OPTIONS_ROWS: usize = 8;
@@ -27,17 +28,33 @@ pub struct OptionsRow {
     pub playing: bool,
 }
 
-/// What the lists show: the playing item's tracks.
+/// What the lists show: the playing item's tracks and, on the subtitles, those found online
+/// and a note (`Searching…`, or why there are no more).
 #[derive(Debug, Clone, Copy, Default)]
 pub struct Listed<'a> {
     tracks: &'a [Track],
+    online: &'a [OnlineSubtitle],
+    note: &'a str,
 }
 
 impl<'a> Listed<'a> {
-    /// The lists of `tracks`.
+    /// The lists of `tracks`, with nothing found online.
     #[must_use]
     pub fn new(tracks: &'a [Track]) -> Self {
-        Self { tracks }
+        Self {
+            tracks,
+            ..Self::default()
+        }
+    }
+
+    /// The same lists, the subtitles' with `online` and `note` under them.
+    #[must_use]
+    pub fn with_online(self, online: &'a [OnlineSubtitle], note: &'a str) -> Self {
+        Self {
+            online,
+            note,
+            ..self
+        }
     }
 }
 
@@ -51,6 +68,8 @@ pub enum OptionsOutcome {
     Close,
     /// Play track `id` of the kind, or none with `None`; the options close.
     Select(TrackKind, Option<i64>),
+    /// Fetch and show subtitle `n` of those found online; the options close.
+    Fetch(usize),
 }
 
 /// The page shown and its focused row.
@@ -61,16 +80,23 @@ pub struct OptionsMenu {
     focus: usize,
 }
 
+/// One row of a list.
+enum Choice<'a> {
+    Off,
+    Track(&'a Track),
+    Online(usize, &'a OnlineSubtitle),
+    Note(&'a str),
+}
+
 impl OptionsMenu {
     /// Does `action` with `listed` (D-429): Up/Down move, OK opens a list or picks a track,
     /// Back goes up to the menu and then closes, Options closes.
     pub fn act(&mut self, action: Action, listed: Listed<'_>) -> OptionsOutcome {
-        let tracks = listed.tracks;
-        let rows = self.rows(tracks).len();
+        let rows = self.rows(listed).len();
         match action {
             Action::Up => self.focus = self.focus.saturating_sub(1),
             Action::Down => self.focus = (self.focus + 1).min(rows.saturating_sub(1)),
-            Action::Ok => return self.ok(tracks),
+            Action::Ok => return self.ok(listed),
             Action::Back => match self.page.take() {
                 Some(kind) => self.focus = MENU.iter().position(|k| *k == kind).unwrap_or(0),
                 None => return OptionsOutcome::Close,
@@ -81,10 +107,16 @@ impl OptionsMenu {
         OptionsOutcome::Stay
     }
 
+    /// Whether the subtitles' list shows.
+    #[must_use]
+    pub fn on_subtitles(&self) -> bool {
+        self.page == Some(TrackKind::Subtitle)
+    }
+
     /// The panel's title, its rows on screen and the focus among them.
     #[must_use]
     pub fn view(&self, listed: Listed<'_>) -> (&'static str, Vec<OptionsRow>, usize) {
-        let rows = self.rows(listed.tracks);
+        let rows = self.rows(listed);
         let top = (self.focus + 1).saturating_sub(OPTIONS_ROWS);
         let title = match self.page {
             None => "Options",
@@ -95,49 +127,67 @@ impl OptionsMenu {
         (title, shown, self.focus - top)
     }
 
-    fn ok(&mut self, tracks: &[Track]) -> OptionsOutcome {
-        match self.page {
-            None => {
-                self.page = MENU.get(self.focus).copied();
-                self.focus = 0;
-                OptionsOutcome::Stay
-            }
-            Some(kind) => {
-                let mut ids = choices(kind, tracks).into_iter().map(|(id, _)| id);
-                ids.nth(self.focus)
-                    .map_or(OptionsOutcome::Stay, |id| OptionsOutcome::Select(kind, id))
-            }
+    fn ok(&mut self, listed: Listed<'_>) -> OptionsOutcome {
+        let Some(kind) = self.page else {
+            self.page = MENU.get(self.focus).copied();
+            self.focus = 0;
+            return OptionsOutcome::Stay;
+        };
+        match choices(kind, listed).into_iter().nth(self.focus) {
+            Some(Choice::Off) => OptionsOutcome::Select(kind, None),
+            Some(Choice::Track(track)) => OptionsOutcome::Select(kind, Some(track.id)),
+            Some(Choice::Online(n, _)) => OptionsOutcome::Fetch(n),
+            Some(Choice::Note(_)) | None => OptionsOutcome::Stay,
         }
     }
 
-    fn rows(&self, tracks: &[Track]) -> Vec<OptionsRow> {
+    fn rows(&self, listed: Listed<'_>) -> Vec<OptionsRow> {
+        let tracks = listed.tracks;
         let Some(kind) = self.page else {
             return MENU.iter().map(|kind| menu_row(*kind, tracks)).collect();
         };
-        (choices(kind, tracks).into_iter())
-            .map(|(_, track)| match track {
-                Some(track) => OptionsRow {
-                    label: track_label(track),
-                    value: track.title.clone().unwrap_or_default(),
-                    playing: track.selected,
-                },
-                None => OptionsRow {
-                    label: "Off".to_owned(),
-                    value: String::new(),
-                    playing: !tracks.iter().any(|t| t.kind == kind && t.selected),
-                },
+        let row = |label: String, value: String, playing| OptionsRow {
+            label,
+            value,
+            playing,
+        };
+        (choices(kind, listed).into_iter())
+            .map(|choice| match choice {
+                Choice::Off => {
+                    let on = tracks.iter().any(|t| t.kind == kind && t.selected);
+                    row("Off".to_owned(), String::new(), !on)
+                }
+                Choice::Track(track) => row(
+                    track_label(track),
+                    track.title.clone().unwrap_or_default(),
+                    track.selected,
+                ),
+                Choice::Online(_, found) => {
+                    row(language_name(&found.language), found.label.clone(), false)
+                }
+                Choice::Note(note) => row(note.to_owned(), String::new(), false),
             })
             .collect()
     }
 }
 
-/// The list of `kind`: subtitles start with Off (`None`), then each track.
-fn choices(kind: TrackKind, tracks: &[Track]) -> Vec<(Option<i64>, Option<&Track>)> {
-    let off = (kind == TrackKind::Subtitle).then_some((None, None));
-    let listed = (tracks.iter())
+/// The list of `kind`: subtitles start with Off, then each track, then those found online
+/// and the note.
+fn choices(kind: TrackKind, listed: Listed<'_>) -> Vec<Choice<'_>> {
+    let subtitles = kind == TrackKind::Subtitle;
+    let off = subtitles.then_some(Choice::Off);
+    let tracks = (listed.tracks.iter())
         .filter(|track| track.kind == kind)
-        .map(|track| (Some(track.id), Some(track)));
-    off.into_iter().chain(listed).collect()
+        .map(Choice::Track);
+    let online = (listed.online.iter().enumerate())
+        .filter(|_| subtitles)
+        .map(|(n, found)| Choice::Online(n, found));
+    let note = (subtitles && !listed.note.is_empty()).then_some(Choice::Note(listed.note));
+    off.into_iter()
+        .chain(tracks)
+        .chain(online)
+        .chain(note)
+        .collect()
 }
 
 /// The menu's row of `kind`, with the track playing, or `Off`.
@@ -157,9 +207,14 @@ fn menu_row(kind: TrackKind, tracks: &[Track]) -> OptionsRow {
 /// A track's name: its language in that language, its tag as it is, or `Track <id>`.
 #[must_use]
 pub fn track_label(track: &Track) -> String {
-    let Some(tag) = track.language.as_deref() else {
-        return format!("Track {}", track.id);
-    };
+    track
+        .language
+        .as_deref()
+        .map_or_else(|| format!("Track {}", track.id), language_name)
+}
+
+/// The name of language `tag` in that language, or the tag as it is.
+fn language_name(tag: &str) -> String {
     match language(tag) {
         Some(Language::PortugueseBrazil) => "Português (Brasil)",
         Some(Language::Portuguese) => "Português",

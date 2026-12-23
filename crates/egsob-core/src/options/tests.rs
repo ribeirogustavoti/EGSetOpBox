@@ -4,6 +4,7 @@
 use super::{Listed, OPTIONS_ROWS, OptionsMenu, OptionsOutcome, track_label};
 use crate::action::Action;
 use crate::playback::{Track, TrackKind};
+use crate::subtitles::{OnlineSubtitle, SubtitleSource};
 
 /// A track `id` of `kind` in `language`, playing when `selected`.
 fn track(id: i64, kind: TrackKind, language: Option<&str>, selected: bool) -> Track {
@@ -136,4 +137,53 @@ fn labels_name_the_language() {
         track_label(&track(4, TrackKind::Audio, None, true)),
         "Track 4"
     );
+}
+
+#[test]
+fn subtitles_found_online_follow_the_tracks_then_the_note() {
+    let tracks = film();
+    let online = [OnlineSubtitle {
+        language: "pt-BR".to_owned(),
+        label: "Film.2010.1080p".to_owned(),
+        source: SubtitleSource::OpenSubtitles(21),
+    }];
+    let listed = Listed::new(&tracks).with_online(&online, "Searching…");
+    let mut options = OptionsMenu::default();
+    assert!(!options.on_subtitles());
+    options.act(Action::Ok, listed);
+    assert!(options.on_subtitles());
+    let (_, rows, _) = options.view(listed);
+    let labels: Vec<_> = rows.iter().map(|row| row.label.as_str()).collect();
+    assert_eq!(
+        labels,
+        [
+            "Off",
+            "Português (Brasil)",
+            "English",
+            "Português (Brasil)",
+            "Searching…"
+        ]
+    );
+    assert_eq!(rows[3].value, "Film.2010.1080p");
+    for _ in 0..3 {
+        options.act(Action::Down, listed);
+    }
+    assert_eq!(options.act(Action::Ok, listed), OptionsOutcome::Fetch(0));
+    options.act(Action::Down, listed);
+    assert_eq!(options.act(Action::Ok, listed), OptionsOutcome::Stay);
+}
+
+#[test]
+fn the_audio_list_has_nothing_from_online() {
+    let tracks = film();
+    let online = [OnlineSubtitle {
+        language: "en".to_owned(),
+        label: "x".to_owned(),
+        source: SubtitleSource::OpenSubtitles(1),
+    }];
+    let listed = Listed::new(&tracks).with_online(&online, "Searching…");
+    let mut options = OptionsMenu::default();
+    options.act(Action::Down, listed);
+    options.act(Action::Ok, listed);
+    assert_eq!(options.view(listed).1.len(), 1);
 }
