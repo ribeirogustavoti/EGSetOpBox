@@ -68,3 +68,9 @@ fn live_keys() {
     assert_eq!(Action::from_cec_key(0x35), Some(Action::Info));
     assert_eq!(Action::PreviousChannel.name(), "previous channel");
 }
+
+#[test]
+fn options_has_a_name_but_no_remote_code_yet() {
+    assert_eq!(Action::Options.name(), "options");
+    assert!((0..=u8::MAX).all(|code| Action::from_cec_key(code) != Some(Action::Options)));
+}
