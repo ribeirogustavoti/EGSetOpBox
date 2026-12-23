@@ -37,21 +37,21 @@ fn right_or_ok_enters_and_back_goes_up_then_closes() {
 #[test]
 fn the_mouse_focuses_categories_and_rows_on_screen_only() {
     let mut focus = SettingsFocus::default();
-    focus.hover_category(4);
+    focus.hover_category(5);
     focus.hover_row(2);
     assert_eq!((focus.category(), focus.row()), (Category::About, Some(2)));
     focus.hover_row(4);
     assert_eq!(focus.row(), Some(2));
-    focus.hover_category(5);
-    assert_eq!((focus.category_index(), focus.row()), (4, Some(2)));
-    focus.hover_category(3);
+    focus.hover_category(6);
+    assert_eq!((focus.category_index(), focus.row()), (5, Some(2)));
+    focus.hover_category(4);
     assert_eq!((focus.category(), focus.row()), (Category::Logging, None));
 }
 
 #[test]
 fn ok_left_and_right_on_a_row_are_for_the_app() {
     let mut focus = SettingsFocus::default();
-    for _ in 0..3 {
+    for _ in 0..4 {
         focus.act(Action::Down);
     }
     assert_eq!(focus.act(Action::Left), Outcome::Stay);
@@ -74,6 +74,7 @@ fn the_settings_have_fixed_rows_and_no_addons_category() {
         [
             "API keys",
             "OpenSubtitles account",
+            "Subtitles",
             "Torrents",
             "Logging",
             "About"

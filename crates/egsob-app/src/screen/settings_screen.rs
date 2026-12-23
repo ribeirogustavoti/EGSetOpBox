@@ -19,6 +19,7 @@ mod addon_page;
 mod addon_rows;
 mod secrets;
 mod stremio;
+mod subtitles;
 mod torrents;
 
 /// The secret shown without its last characters (D-269).
@@ -132,6 +133,11 @@ impl SettingsScreen {
                 row,
                 action,
             } => self.step_torrent(row, action == Action::Left),
+            Outcome::Row {
+                category: Category::Subtitles,
+                action,
+                ..
+            } => self.step_subtitle_size(action == Action::Left),
             Outcome::Row {
                 category: Category::Addons,
                 row,
@@ -292,6 +298,7 @@ impl SettingsScreen {
         match (category, row) {
             (Category::Logging, _) => self.logging.level().name().to_owned(),
             (Category::Torrents, row) => self.torrent_value(row),
+            (Category::Subtitles, _) => self.subtitle_size().name().to_owned(),
             (Category::About, 0) => {
                 format!("{} ({})", env!("CARGO_PKG_VERSION"), env!("EGSOB_GIT_HASH"))
             }
