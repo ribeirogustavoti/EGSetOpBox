@@ -1508,6 +1508,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "egsob-bluetooth"
+version = "0.10.0"
+
+[[package]]
 name = "egsob-catalog"
 version = "0.10.0"
 dependencies = [

@@ -15,6 +15,7 @@ members = [
     "crates/egsob-data",
     "crates/egsob-widevine",
     "crates/egsob-api",
+    "crates/egsob-bluetooth",
 ]
 
 [workspace.package]
@@ -37,6 +38,7 @@ egsob-epg = { path = "crates/egsob-epg" }
 egsob-data = { path = "crates/egsob-data" }
 egsob-widevine = { path = "crates/egsob-widevine" }
 egsob-api = { path = "crates/egsob-api" }
+egsob-bluetooth = { path = "crates/egsob-bluetooth" }
 
 [workspace.lints.rust]
 unsafe_code = "deny"
