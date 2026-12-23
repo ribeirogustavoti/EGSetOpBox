@@ -275,7 +275,7 @@ fn step(state: &mut State, playback: Playback, window: &Placeholder) {
     guide_grid::place_video(window, state, playback, on_video);
     list_screen::show_list(window, state, &screen);
     frame::show(window, state, &screen);
-    if state.settings.poll_stremio() {
+    if state.settings.poll() {
         state.settings.show(window, screen == Screen::List);
     }
     watching::tick(state, playback, screen == Screen::Video, now);
