@@ -84,6 +84,16 @@ check_service() {
 	if [[ "${state}" == "active" ]]; then result service yes; else result service no; fi
 }
 
+# PipeWire and WirePlumber run as egsob for Bluetooth speakers (M8); the VM has no adapter,
+# so egsob says why its speakers' thread stopped.
+check_bluetooth() {
+	local state
+	state="$(vm_ssh systemctl is-active egsob-pipewire egsob-wireplumber 2>&1 | paste -sd ' ' || true)"
+	echo "egsob-pipewire, egsob-wireplumber: ${state}"
+	if [[ "${state}" == "active active" ]]; then result pipewire yes; else result pipewire no; fi
+	check_journal bluetooth "egsob: bluetooth: "
+}
+
 check_cec() {
 	local pressed monitor_pid
 	vivid setup
@@ -235,6 +245,7 @@ main() {
 	check_journal stremio "egsob: stremio add-ons ready ("
 	check_journal stremio-row 'egsob: stremio catalog "Blender open movies · EGSetOpBox test": 2 titles'
 	check_journal mode "Rendering at 1920x1080"
+	check_bluetooth
 	check_cec
 	check_select
 	check_mpv
