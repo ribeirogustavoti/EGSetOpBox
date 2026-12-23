@@ -7,8 +7,10 @@
 mod tests;
 
 use std::collections::HashSet;
+use std::time::Duration;
 
 use bluer::{Adapter, Device, Session, Uuid};
+use futures::StreamExt;
 use tokio::runtime::{Builder, Runtime};
 
 use crate::BluetoothError;
@@ -81,6 +83,21 @@ impl Bluetooth {
             speakers.sort_by_key(|s| (!s.connected, !s.paired, s.name.to_lowercase()));
             Ok(speakers)
         })
+    }
+
+    /// Searches for `time`, then lists the speakers as [`Bluetooth::speakers`] does.
+    ///
+    /// # Errors
+    ///
+    /// [`BluetoothError`] when `BlueZ` cannot search or list.
+    pub fn search(&self, time: Duration) -> Result<Vec<Speaker>, BluetoothError> {
+        self.block_on("search", async {
+            let events = self.adapter.discover_devices().await?;
+            let found = events.take_until(tokio::time::sleep(time));
+            found.for_each(|_| async {}).await;
+            Ok(())
+        })?;
+        self.speakers()
     }
 
     /// Runs `work` on the runtime; its error names `what`.

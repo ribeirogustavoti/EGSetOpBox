@@ -1631,6 +1631,7 @@ name = "egsob-bluetooth"
 version = "0.10.0"
 dependencies = [
  "bluer",
+ "futures",
  "tokio",
 ]
 
