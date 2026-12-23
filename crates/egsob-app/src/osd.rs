@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! The OSD's content, its 3 s hide and its subtitles button's focus (Chat Master D-165,
-//! D-191, D-192, D-429).
+//! D-191, D-192, D-442).
 //! Pure, with the time passed in, so it is tested without a player or a clock.
 
 use std::time::{Duration, Instant};
@@ -12,7 +12,7 @@ pub const OSD_TIME: Duration = Duration::from_secs(3);
 #[derive(Debug, Default)]
 pub struct Osd {
     visible_until: Option<Instant>,
-    /// The subtitles button has the focus (D-429).
+    /// The subtitles button has the focus (D-442).
     button: bool,
 }
 

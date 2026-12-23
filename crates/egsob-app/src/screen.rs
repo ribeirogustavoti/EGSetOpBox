@@ -102,7 +102,7 @@ struct State {
     zapped: previous::Zapped,
     /// Whether the video shows in the guide's picture (D-438).
     in_corner: bool,
-    /// The options over the video, while they show (D-429).
+    /// The options over the video, while they show (D-442).
     options: Option<options_menu::Open>,
 }
 
