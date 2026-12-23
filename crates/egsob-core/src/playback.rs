@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! Playback service: the box's one player and its video surface (Chat Master D-181).
 
+mod audio;
 #[cfg(test)]
 mod tests;
 mod tracks;
