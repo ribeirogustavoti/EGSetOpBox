@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! The options over the video (Chat Master D-442): a menu with Subtitles and Audio, each
+//! The options over the video (Chat Master D-442, D-453): a menu with Subtitles and Audio, each
 //! opening the list of the playing item's tracks of that kind, the subtitles' with those found
 //! online, and Audio output, the TV or a paired Bluetooth speaker (M8). Pure, with the tracks
 //! and speakers passed in, so it is tested without a player.
@@ -23,12 +23,15 @@ enum Page {
     Output,
 }
 
-/// The menu's rows, top to bottom.
-const MENU: [Page; 3] = [
+/// The Options key's menu, top to bottom.
+const MENU: &[Page] = &[
     Page::Tracks(TrackKind::Subtitle),
     Page::Tracks(TrackKind::Audio),
     Page::Output,
 ];
+
+/// The AUDIO key's menu: the sound only (D-453).
+const SOUND: &[Page] = &[Page::Tracks(TrackKind::Audio), Page::Output];
 
 /// One row as the panel shows it.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -95,12 +98,25 @@ pub enum OptionsOutcome {
     Output(Option<usize>),
 }
 
-/// The page shown and its focused row.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+/// The menu's rows, the page shown and its focused row.
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct OptionsMenu {
+    /// The menu's rows; none when the Subtitles key opened the list straight away.
+    menu: &'static [Page],
     /// The list shown; `None` on the menu.
     page: Option<Page>,
     focus: usize,
+}
+
+impl Default for OptionsMenu {
+    /// The Options key's menu.
+    fn default() -> Self {
+        Self {
+            menu: MENU,
+            page: None,
+            focus: 0,
+        }
+    }
 }
 
 /// One row of a list.
@@ -114,8 +130,26 @@ enum Choice<'a> {
 }
 
 impl OptionsMenu {
+    /// The options a key opens (D-453): Options the whole menu, Subtitles the subtitles' list,
+    /// AUDIO a menu with Audio and Audio output; `None` for another action.
+    #[must_use]
+    pub fn opened_by(action: Action) -> Option<Self> {
+        let (menu, page) = match action {
+            Action::Options => (MENU, None),
+            Action::Subtitles => (&[][..], Some(Page::Tracks(TrackKind::Subtitle))),
+            Action::Audio => (SOUND, None),
+            _ => return None,
+        };
+        Some(Self {
+            menu,
+            page,
+            focus: 0,
+        })
+    }
+
     /// Does `action` with `listed` (D-442): Up/Down move, OK opens a list or picks a track,
-    /// Back goes up to the menu and then closes, Options closes.
+    /// Back goes up to the menu and then closes (at once on a list without a menu), and
+    /// Options, Subtitles or AUDIO closes.
     pub fn act(&mut self, action: Action, listed: Listed<'_>) -> OptionsOutcome {
         let rows = self.rows(listed).len();
         match action {
@@ -123,10 +157,12 @@ impl OptionsMenu {
             Action::Down => self.focus = (self.focus + 1).min(rows.saturating_sub(1)),
             Action::Ok => return self.ok(listed),
             Action::Back => match self.page.take() {
-                Some(page) => self.focus = MENU.iter().position(|p| *p == page).unwrap_or(0),
-                None => return OptionsOutcome::Close,
+                Some(page) if !self.menu.is_empty() => {
+                    self.focus = self.menu.iter().position(|p| *p == page).unwrap_or(0);
+                }
+                _ => return OptionsOutcome::Close,
             },
-            Action::Options => return OptionsOutcome::Close,
+            Action::Options | Action::Subtitles | Action::Audio => return OptionsOutcome::Close,
             _ => {}
         }
         OptionsOutcome::Stay
@@ -144,6 +180,7 @@ impl OptionsMenu {
         let rows = self.rows(listed);
         let top = (self.focus + 1).saturating_sub(OPTIONS_ROWS);
         let title = match self.page {
+            None if self.menu == SOUND => "Sound",
             None => "Options",
             Some(page) => page_name(page),
         };
@@ -153,7 +190,7 @@ impl OptionsMenu {
 
     fn ok(&mut self, listed: Listed<'_>) -> OptionsOutcome {
         let Some(page) = self.page else {
-            self.page = MENU.get(self.focus).copied();
+            self.page = self.menu.get(self.focus).copied();
             self.focus = 0;
             return OptionsOutcome::Stay;
         };
@@ -174,7 +211,11 @@ impl OptionsMenu {
     fn rows(&self, listed: Listed<'_>) -> Vec<OptionsRow> {
         let tracks = listed.tracks;
         let Some(page) = self.page else {
-            return MENU.iter().map(|page| menu_row(*page, listed)).collect();
+            return self
+                .menu
+                .iter()
+                .map(|page| menu_row(*page, listed))
+                .collect();
         };
         let connected = listed.speakers.iter().any(|speaker| speaker.connected);
         let row = |label: String, value: String, playing| OptionsRow {

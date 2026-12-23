@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! What the viewer asks for, whatever the input: keyboard, TV remote or mouse
-//! (Chat Master D-247, D-248, D-308, D-311, D-437, D-442).
+//! (Chat Master D-247, D-248, D-308, D-311, D-437, D-442, D-453).
 
 /// One request from the viewer.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -45,6 +45,10 @@ pub enum Action {
     Info,
     /// Open the options over the video: subtitles and sound (the Options key, D-442).
     Options,
+    /// Open the subtitles' list over the video (the Subtitles key, D-453).
+    Subtitles,
+    /// Open the sound options over the video: audio track and output (the AUDIO key, D-453).
+    Audio,
 }
 
 impl Action {
@@ -82,12 +86,14 @@ impl Action {
             0x30 => Self::ChannelUp,
             0x31 => Self::ChannelDown,
             0x32 => Self::PreviousChannel,
+            0x33 => Self::Audio,
             0x35 => Self::Info,
             0x44 => Self::Play,
             0x45 => Self::Stop,
             0x46 => Self::Pause,
             0x48 => Self::Rewind,
             0x49 => Self::FastForward,
+            0x51 => Self::Subtitles,
             0x53 => Self::Guide,
             0x74 => Self::Favourite,
             _ => return None,
