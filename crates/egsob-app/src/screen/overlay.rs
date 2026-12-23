@@ -26,6 +26,7 @@ pub(super) fn show(window: &Placeholder, state: &State, playback: Playback, now:
     let duration = playback.duration().filter(|_| !playback.is_live());
     let content = osd::content(playback.position(), duration);
     let mut view = view(state.autoplay.title(), content, paused);
+    view.button_focused = state.osd.button_focused(now);
     if view.live
         && let Some(channel) = list_screen::playing_row(state, list_screen::unix_now())
     {

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! The OSD's content and its 3 s hide (Chat Master D-165, D-191, D-192).
+//! The OSD's content, its 3 s hide and its subtitles button's focus (Chat Master D-165,
+//! D-191, D-192, D-429).
 //! Pure, with the time passed in, so it is tested without a player or a clock.
 
 use std::time::{Duration, Instant};
@@ -11,6 +12,8 @@ pub const OSD_TIME: Duration = Duration::from_secs(3);
 #[derive(Debug, Default)]
 pub struct Osd {
     visible_until: Option<Instant>,
+    /// The subtitles button has the focus (D-429).
+    button: bool,
 }
 
 impl Osd {
@@ -19,9 +22,21 @@ impl Osd {
         self.visible_until = Some(now + OSD_TIME);
     }
 
-    /// Hides the OSD at once (the item is no longer shown).
+    /// Hides the OSD at once (the item is no longer shown); the button loses the focus.
     pub fn hide(&mut self) {
         self.visible_until = None;
+        self.button = false;
+    }
+
+    /// Gives the subtitles button the focus, or takes it away.
+    pub fn focus_button(&mut self, focused: bool) {
+        self.button = focused;
+    }
+
+    /// Whether the subtitles button has the focus at `now`: never once the OSD hid.
+    #[must_use]
+    pub fn button_focused(&self, now: Instant) -> bool {
+        self.button && self.is_visible(now)
     }
 
     /// Whether the OSD is shown at `now`.
