@@ -4,7 +4,7 @@
 use libmpv2::Mpv;
 
 use crate::error::PlayerError;
-use crate::tracks::{self, Track};
+use crate::tracks::{self, Track, TrackKind};
 
 /// Space kept free around the video, each side a share of the window, from 0 to 1.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
@@ -261,6 +261,41 @@ impl Player {
     /// [`PlayerError::Property`] when libmpv cannot read the track list.
     pub fn tracks(&self) -> Result<Vec<Track>, PlayerError> {
         tracks::read(&self.mpv)
+    }
+
+    /// Plays track `id` of `kind` (an id of [`Player::tracks`]), or no track of that kind with
+    /// `None`: subtitles off.
+    ///
+    /// # Errors
+    ///
+    /// [`PlayerError::Property`] when libmpv rejects the track.
+    pub fn select_track(&self, kind: TrackKind, id: Option<i64>) -> Result<(), PlayerError> {
+        tracks::select(&self.mpv, kind, id)
+    }
+
+    /// Adds the subtitle file at `path` to the current item as a track named `title` in
+    /// `language` (e.g. `por`), and shows it.
+    ///
+    /// # Errors
+    ///
+    /// [`PlayerError::Command`] when libmpv rejects the file.
+    pub fn add_subtitle(&self, path: &str, title: &str, language: &str) -> Result<(), PlayerError> {
+        self.command("sub-add", &[path, "select", title, language])
+    }
+
+    /// Draws subtitles `size` scaled pixels high (mpv `sub-font-size`, measured on a window
+    /// 720 pixels high).
+    ///
+    /// # Errors
+    ///
+    /// [`PlayerError::Property`] when libmpv rejects the size.
+    pub fn set_subtitle_size(&self, size: u32) -> Result<(), PlayerError> {
+        self.mpv
+            .set_property("sub-font-size", i64::from(size))
+            .map_err(|source| PlayerError::Property {
+                name: "sub-font-size".to_owned(),
+                source,
+            })
     }
 
     /// Stops playback and clears the current item.
