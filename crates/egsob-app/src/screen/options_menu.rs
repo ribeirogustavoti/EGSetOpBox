@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! The options over the video (Chat Master D-442): the Options key opens them, the keys act
+//! The options over the video (Chat Master D-442, D-453): the Options, Subtitles and AUDIO
+//! keys open them, the keys act
 //! in them while they show, and a track picked plays at once (writes `subtitles: <track>`,
 //! `subtitles: off` or `audio: <track>`). A film's subtitles' list starts the search online
 //! (D-40), and one found there is fetched and then shown.
@@ -22,9 +23,9 @@ pub(super) struct Open {
     tracks: Vec<Track>,
 }
 
-/// What `action` does with the options on the video (`on_video`): Options, or OK on the
-/// OSD's subtitles button, opens them unless the guide shows; while they show, every key is
-/// theirs. True when the options or the button took it.
+/// What `action` does with the options on the video (`on_video`): Options, Subtitles, AUDIO,
+/// or OK on the OSD's subtitles button, opens them unless the guide shows; while they show,
+/// every key is theirs. True when the options or the button took it.
 pub(super) fn act(state: &mut State, playback: Playback, action: Action, on_video: bool) -> bool {
     if !on_video {
         state.options = None;
@@ -36,14 +37,15 @@ pub(super) fn act(state: &mut State, playback: Playback, action: Action, on_vide
         } else {
             None
         };
-        if taken == Some(true) {
+        let took = taken.is_some();
+        if let Some(Closed::Open(menu)) = taken {
             state.options = Some(Open {
-                menu: OptionsMenu::default(),
+                menu,
                 tracks: tracks(playback),
             });
             state.osd.hide();
         }
-        return taken.is_some();
+        return took;
     };
     open.tracks = tracks(playback);
     let (found, note) = online(state.watching.as_ref());
@@ -94,22 +96,32 @@ pub(super) fn tick(window: &Placeholder, state: &mut State, playback: Playback, 
     show(window, state);
 }
 
-/// What `action` does while the options are closed: `Some(true)` opens them (Options, or OK
-/// on the OSD's subtitles button), `Some(false)` moves the button's focus (Down gives it
-/// while the OSD shows, Up or Back take it away, D-442), `None` leaves the key to the video.
-fn closed(state: &mut State, action: Action) -> Option<bool> {
+/// What a key does while the options are closed.
+enum Closed {
+    /// It opens these options.
+    Open(OptionsMenu),
+    /// It moved the focus of the OSD's subtitles button.
+    Button,
+}
+
+/// What `action` does while the options are closed: it opens them (Options, Subtitles or
+/// AUDIO, D-453, or OK on the OSD's subtitles button), or moves the button's focus (Down gives
+/// it while the OSD shows, Up or Back take it away, D-442); `None` leaves the key to the video.
+fn closed(state: &mut State, action: Action) -> Option<Closed> {
+    if let Some(menu) = OptionsMenu::opened_by(action) {
+        return Some(Closed::Open(menu));
+    }
     let now = Instant::now();
     let (shown, on_button) = (state.osd.is_visible(now), state.osd.button_focused(now));
     let focus = match action {
-        Action::Options => return Some(true),
-        Action::Ok if on_button => return Some(true),
+        Action::Ok if on_button => return Some(Closed::Open(OptionsMenu::default())),
         Action::Down if shown && !on_button => true,
         Action::Up | Action::Back if on_button => false,
         _ => return None,
     };
     state.osd.focus_button(focus);
     state.osd.show(now);
-    Some(false)
+    Some(Closed::Button)
 }
 
 /// Shows the options while they are open, with the tracks last read.
