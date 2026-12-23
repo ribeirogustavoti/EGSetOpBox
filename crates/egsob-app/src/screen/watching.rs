@@ -14,12 +14,15 @@ use super::State;
 use super::list_screen::unix_now;
 use crate::autoplay::Report;
 
-/// The movie or episode playing, where to start it until it started, and when its
-/// position is saved next.
+mod online;
+
+/// The movie or episode playing, where to start it until it started, when its position is
+/// saved next, and its subtitles found online.
 pub(super) struct Watching {
     watch: Watch,
     start: Option<f64>,
     next_save: Instant,
+    pub(super) online: online::Online,
 }
 
 impl Watching {
@@ -29,16 +32,23 @@ impl Watching {
             watch,
             start,
             next_save: now + SAVE_EVERY,
+            online: online::Online::default(),
         }
+    }
+
+    /// Starts searching its subtitles online with `store`'s key and add-ons, once.
+    pub(super) fn search_subtitles(&mut self, store: Option<&Store>) {
+        self.online.search(store, &self.watch);
     }
 }
 
-/// Once the video shows, a resumed title goes to where it was left; then its position is
-/// saved every 10 s.
+/// Takes the subtitles found online; once the video shows, a resumed title goes to where it
+/// was left; then its position is saved every 10 s.
 pub(super) fn tick(state: &mut State, playback: Playback, video: bool, now: Instant) {
     let Some(watching) = &mut state.watching else {
         return;
     };
+    watching.online.poll(playback);
     if video {
         resume(watching, playback);
     }
