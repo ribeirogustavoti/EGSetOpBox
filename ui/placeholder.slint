@@ -4,7 +4,7 @@
 // entry over them, video, or error (Chat Master D-126, D-188, D-250, D-269, D-270).
 
 import { Splash, SplashView, ErrorScreen } from "splash.slint";
-import { Osd, OsdView, CentreIcon } from "osd.slint";
+import { OsdView } from "osd.slint";
 import { TestList } from "list.slint";
 import { SettingsScreen, SettingsRow, SettingsCard } from "settings.slint";
 import { TextEntry, EntryKey } from "entry.slint";
@@ -20,8 +20,10 @@ import { Reveal } from "reveal.slint";
 import { ChannelRow } from "channel.slint";
 import { AddonsPage, AddonsView, AddonsMouse } from "addons.slint";
 import { AddonItem } from "addon.slint";
+import { OptionsView, OptionsRow } from "options.slint";
+import { VideoOverlay } from "video.slint";
 
-export { SettingsRow, SettingsCard, EntryKey, GuideBlock, HomeView, HomeRow, HomePoster, DetailsView, BannerView, LicenceView, LicenceButtons, KeyAction, FrameView, ChannelRow, AddonItem, AddonsView, AddonsMouse, OsdView, SplashView }
+export { SettingsRow, SettingsCard, EntryKey, GuideBlock, HomeView, HomeRow, HomePoster, DetailsView, BannerView, LicenceView, LicenceButtons, KeyAction, FrameView, ChannelRow, AddonItem, AddonsView, AddonsMouse, OsdView, SplashView, OptionsView, OptionsRow }
 
 export component Placeholder inherits Window {
     in property <string> build-line;
@@ -44,6 +46,8 @@ export component Placeholder inherits Window {
     // The channel number being typed, or `No channel <n>` (D-307); shown when not empty.
     in property <string> zap-text;
     in property <string> buffering-text;
+    // The options over the video (D-429).
+    in property <OptionsView> options;
     // true: the test list (D-250); the error and the video win over it.
     in property <bool> list-visible: false;
     in property <[ChannelRow]> list-rows;
@@ -331,23 +335,15 @@ export component Placeholder inherits Window {
         reason: root.error-reason;
     }
 
-    if root.playing-visible && root.osd.visible && !root.guide-grid-visible: Osd {
+    if root.playing-visible: VideoOverlay {
         width: parent.width;
         height: parent.height;
-        view: root.osd;
+        guide: root.guide-grid-visible;
+        osd: root.osd;
         clock: root.clock;
-    }
-
-    if root.playing-visible && root.pause-icon-visible && !root.osd.visible && !root.guide-grid-visible: CentreIcon {
-        paused: true;
-        x: (parent.width - self.width) / 2;
-        y: (parent.height - self.height) / 2;
-    }
-
-    if root.playing-visible && root.buffering-text != "": ZapBox {
-        x: (parent.width - self.width) / 2;
-        y: (parent.height - self.height) / 2;
-        text: root.buffering-text;
+        pause-icon-visible: root.pause-icon-visible;
+        buffering-text: root.buffering-text;
+        options: root.options;
     }
 
     if root.zap-text != "": ZapBox {

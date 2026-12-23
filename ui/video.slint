@@ -1,0 +1,43 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// What shows over the playing video (Chat Master D-192, D-405, D-422, D-429): the OSD, the
+// large pause icon once it hides, `Buffering… NN %`, and the options; only the buffering
+// text stays over the guide grid.
+
+import { Osd, OsdView, CentreIcon } from "osd.slint";
+import { ZapBox } from "zap.slint";
+import { OptionsPanel, OptionsView } from "options.slint";
+
+export component VideoOverlay inherits Rectangle {
+    in property <OsdView> osd;
+    in property <string> clock;
+    in property <bool> pause-icon-visible;
+    in property <string> buffering-text;
+    in property <OptionsView> options;
+    // true: the guide grid shows over the video.
+    in property <bool> guide;
+
+    if root.osd.visible && !root.guide: Osd {
+        width: parent.width;
+        height: parent.height;
+        view: root.osd;
+        clock: root.clock;
+    }
+
+    if root.pause-icon-visible && !root.osd.visible && !root.guide: CentreIcon {
+        paused: true;
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+    }
+
+    if root.buffering-text != "": ZapBox {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        text: root.buffering-text;
+    }
+
+    if root.options.visible && !root.guide: OptionsPanel {
+        x: parent.width - self.width - 80px;
+        y: 160px;
+        view: root.options;
+    }
+}

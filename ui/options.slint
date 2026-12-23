@@ -1,0 +1,92 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// The options over the video (Chat Master D-429): a panel at the right with a title and
+// its rows (the menu's Subtitles and Sound with what plays, or a list of tracks with the
+// playing one marked), the focused row ringed.
+
+import { Theme, FocusRing } from "theme.slint";
+
+// One row: its name, its value on the right, and whether it is the one playing.
+export struct OptionsRow {
+    label: string,
+    value: string,
+    playing: bool,
+}
+
+// What the panel shows: hidden unless `visible`.
+export struct OptionsView {
+    visible: bool,
+    title: string,
+    // The rows on screen, at most 8.
+    rows: [OptionsRow],
+    // Index in `rows` of the focused row.
+    focus: int,
+}
+
+export component OptionsPanel inherits Rectangle {
+    in property <OptionsView> view;
+
+    width: 760px;
+    height: 160px + root.view.rows.length * 90px;
+    border-radius: Theme.radius;
+    background: #000000d9;
+    border-width: 1px;
+    border-color: Theme.panel-ring;
+
+    Text {
+        x: 40px;
+        y: 32px;
+        height: 72px;
+        vertical-alignment: center;
+        text: root.view.title;
+        color: Theme.text;
+        font-size: 48px;
+        font-weight: 600;
+    }
+
+    for row[index] in root.view.rows: Rectangle {
+        x: 20px;
+        y: 130px + index * 90px;
+        width: parent.width - 40px;
+        height: 80px;
+        border-radius: Theme.radius;
+        background: index == root.view.focus ? Theme.panel-ring : transparent;
+
+        if row.playing: Rectangle {
+            x: 20px;
+            y: (parent.height - self.height) / 2;
+            width: 16px;
+            height: 16px;
+            border-radius: 8px;
+            background: Theme.accent;
+        }
+
+        Text {
+            x: 56px;
+            width: parent.width - 56px - 260px;
+            height: parent.height;
+            vertical-alignment: center;
+            overflow: elide;
+            text: row.label;
+            color: row.playing ? Theme.accent-light : Theme.text;
+            font-size: 40px;
+        }
+
+        Text {
+            x: parent.width - 20px - self.width;
+            width: 240px;
+            height: parent.height;
+            horizontal-alignment: right;
+            vertical-alignment: center;
+            overflow: elide;
+            text: row.value;
+            color: Theme.text-mid;
+            font-size: 36px;
+        }
+
+        FocusRing {
+            width: parent.width;
+            height: parent.height;
+            shown: index == root.view.focus;
+        }
+    }
+}
