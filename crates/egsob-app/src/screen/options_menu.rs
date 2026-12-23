@@ -1,16 +1,19 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! The options over the video (Chat Master D-429): the Options key opens them, the keys act
 //! in them while they show, and a track picked plays at once (writes `subtitles: <track>`,
-//! `subtitles: off` or `audio: <track>`).
+//! `subtitles: off` or `audio: <track>`). A film's subtitles' list starts the search online
+//! (D-40), and one found there is fetched and then shown.
 
 use egsob_core::{
-    Action, Listed, OptionsMenu, OptionsOutcome, Playback, Track, TrackKind, log, track_label,
+    Action, Listed, OnlineSubtitle, OptionsMenu, OptionsOutcome, Playback, Track, TrackKind, log,
+    track_label,
 };
 use std::time::Instant;
 
 use slint::{ModelRc, VecModel};
 
 use super::State;
+use super::watching::Watching;
 use crate::ui::{OptionsRow, OptionsView, Placeholder};
 
 /// The options while they show, with the playing item's tracks as last read.
@@ -43,17 +46,37 @@ pub(super) fn act(state: &mut State, playback: Playback, action: Action, on_vide
         return taken.is_some();
     };
     open.tracks = tracks(playback);
-    let tracks = &open.tracks;
-    match open.menu.act(action, Listed::new(tracks)) {
+    let (found, note) = online(state.watching.as_ref());
+    let outcome = open.menu.act(action, listed(&open.tracks, &found, &note));
+    let on_subtitles = open.menu.on_subtitles();
+    let store = state.settings.store();
+    match outcome {
         OptionsOutcome::Close => state.options = None,
         OptionsOutcome::Select(kind, id) => {
-            select(playback, tracks, kind, id);
+            select(playback, &open.tracks, kind, id);
+            state.options = None;
+        }
+        OptionsOutcome::Fetch(n) => {
+            if let Some(watching) = &mut state.watching {
+                watching.online.fetch(store, n);
+            }
             state.options = None;
         }
         // Stay: the focus may have moved
         _ => {}
     }
+    if let (true, Some(watching)) = (on_subtitles, &mut state.watching) {
+        watching.search_subtitles(store);
+    }
     true
+}
+
+/// The subtitles found online for the title watched, and the note under them; none for a
+/// live channel.
+fn online(watching: Option<&Watching>) -> (Vec<OnlineSubtitle>, String) {
+    watching.map_or_else(Default::default, |watching| {
+        (watching.online.found().to_vec(), watching.online.note())
+    })
 }
 
 /// Reads the tracks again while the options show on the video (`on_video`), and shows
@@ -90,7 +113,8 @@ pub(super) fn show(window: &Placeholder, state: &State) {
         window.set_options(OptionsView::default());
         return;
     };
-    let (title, rows, focus) = open.menu.view(Listed::new(&open.tracks));
+    let (found, note) = online(state.watching.as_ref());
+    let (title, rows, focus) = open.menu.view(listed(&open.tracks, &found, &note));
     let rows: Vec<OptionsRow> = (rows.into_iter())
         .map(|row| OptionsRow {
             label: row.label.into(),
@@ -104,6 +128,11 @@ pub(super) fn show(window: &Placeholder, state: &State) {
         rows: ModelRc::new(VecModel::from(rows)),
         focus: i32::try_from(focus).unwrap_or_default(),
     });
+}
+
+/// What the options list.
+fn listed<'a>(tracks: &'a [Track], online: &'a [OnlineSubtitle], note: &'a str) -> Listed<'a> {
+    Listed::new(tracks).with_online(online, note)
 }
 
 /// The playing item's tracks; none, with a warning, when they cannot be read.
