@@ -1,7 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! Bluetooth: the speakers the box can play its sound on, through `BlueZ`.
 
+mod speakers;
+
 use std::fmt;
+
+pub use speakers::{Bluetooth, Speaker};
 
 /// A failure while talking to `BlueZ`.
 #[derive(Debug)]
@@ -10,6 +14,16 @@ pub struct BluetoothError {
     pub what: String,
     /// What went wrong.
     pub message: String,
+}
+
+impl BluetoothError {
+    /// A failure of `what`.
+    pub(crate) fn new(what: &str, message: impl fmt::Display) -> Self {
+        Self {
+            what: what.to_owned(),
+            message: message.to_string(),
+        }
+    }
 }
 
 impl fmt::Display for BluetoothError {
