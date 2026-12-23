@@ -20,7 +20,7 @@ jobs:
           dnf -y install git gcc gcc-c++ clang rustup pkgconf-pkg-config
           mpv-devel libdrm-devel mesa-libgbm-devel mesa-libEGL-devel
           libinput-devel libseat-devel libxkbcommon-devel systemd-devel
-          fontconfig-devel freetype-devel sqlite-devel
+          fontconfig-devel freetype-devel sqlite-devel dbus-devel
 
       - uses: actions/checkout@v6
 
