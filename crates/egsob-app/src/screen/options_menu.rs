@@ -5,8 +5,8 @@
 //! (D-40), and one found there is fetched and then shown.
 
 use egsob_core::{
-    Action, Listed, OnlineSubtitle, OptionsMenu, OptionsOutcome, Playback, Track, TrackKind, log,
-    track_label,
+    Action, Listed, OnlineSubtitle, OptionsMenu, OptionsOutcome, Playback, Speaker, Track,
+    TrackKind, log, track_label,
 };
 use std::time::Instant;
 
@@ -47,10 +47,15 @@ pub(super) fn act(state: &mut State, playback: Playback, action: Action, on_vide
     };
     open.tracks = tracks(playback);
     let (found, note) = online(state.watching.as_ref());
-    let outcome = open.menu.act(action, listed(&open.tracks, &found, &note));
+    let speakers = state.settings.speakers().list();
+    let outcome = (open.menu).act(action, listed(&open.tracks, &found, &note, speakers));
     let on_subtitles = open.menu.on_subtitles();
     let store = state.settings.store();
     match outcome {
+        OptionsOutcome::Output(speaker) => {
+            state.settings.speakers().output(speaker);
+            state.options = None;
+        }
         OptionsOutcome::Close => state.options = None,
         OptionsOutcome::Select(kind, id) => {
             select(playback, &open.tracks, kind, id);
@@ -114,7 +119,8 @@ pub(super) fn show(window: &Placeholder, state: &State) {
         return;
     };
     let (found, note) = online(state.watching.as_ref());
-    let (title, rows, focus) = open.menu.view(listed(&open.tracks, &found, &note));
+    let speakers = state.settings.speakers().list();
+    let (title, rows, focus) = (open.menu).view(listed(&open.tracks, &found, &note, speakers));
     let rows: Vec<OptionsRow> = (rows.into_iter())
         .map(|row| OptionsRow {
             label: row.label.into(),
@@ -131,8 +137,13 @@ pub(super) fn show(window: &Placeholder, state: &State) {
 }
 
 /// What the options list.
-fn listed<'a>(tracks: &'a [Track], online: &'a [OnlineSubtitle], note: &'a str) -> Listed<'a> {
-    Listed::new(tracks).with_online(online, note)
+fn listed<'a>(
+    tracks: &'a [Track],
+    online: &'a [OnlineSubtitle],
+    note: &'a str,
+    speakers: &'a [Speaker],
+) -> Listed<'a> {
+    (Listed::new(tracks).with_online(online, note)).with_speakers(speakers)
 }
 
 /// The playing item's tracks; none, with a warning, when they cannot be read.

@@ -101,6 +101,26 @@ impl SpeakerRows {
         self.busy = Some(address);
     }
 
+    /// The speakers listed.
+    pub fn list(&self) -> &[Speaker] {
+        &self.list
+    }
+
+    /// Plays the sound on speaker `n` of [`SpeakerRows::list`], connecting it, or on the TV
+    /// with `None`, disconnecting the one connected.
+    pub fn output(&self, speaker: Option<usize>) {
+        let connected = self.list.iter().find(|speaker| speaker.connected);
+        match speaker.and_then(|n| self.list.get(n)) {
+            Some(speaker) if !speaker.connected => self.speakers.connect(&speaker.address),
+            Some(_) => {}
+            None => {
+                if let Some(speaker) = connected {
+                    self.speakers.disconnect(&speaker.address);
+                }
+            }
+        }
+    }
+
     /// Takes `event`.
     fn take(&mut self, event: SpeakersEvent, now: Instant) {
         match event {
