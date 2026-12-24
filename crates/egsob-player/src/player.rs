@@ -44,10 +44,11 @@ const MESSAGE_OPTIONS: [(&str, &str); 5] = [
 
 /// mpv's `msg-level` for the box's `level` (Chat Master D-426): `debug` is mpv's `v`, and below
 /// it the demuxer writes errors only, since its warnings about live streams hold whole
-/// addresses, which stay out of the journal (D-399, D-411). Any other level is mpv's own.
+/// addresses, which stay out of the journal (D-399, D-411), and a file's tags are not written,
+/// since they can hold addresses too (D-459). Any other level is mpv's own.
 fn message_level(level: &str) -> String {
     match level {
-        "warn" | "info" => format!("all={level},ffmpeg/demuxer=error"),
+        "warn" | "info" => format!("all={level},ffmpeg/demuxer=error,display-tags=no"),
         "debug" => "all=v".to_owned(),
         level => format!("all={level}"),
     }
