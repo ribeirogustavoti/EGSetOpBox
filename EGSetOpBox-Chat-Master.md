@@ -487,6 +487,7 @@ Act as a senior software engineer experienced in embedded Linux, TV/set-top-box 
 | D-454 | Guide picture's journal line | On the Pi the guide's picture over the video shows as a narrow, tall box against the right edge, on a protected channel and on a free one alike (engineer's photo, 2026-12-23); the corner picture seen on the splash right after a zap was the TV's own input banner, not egsob. Before any fix, egsob writes **`guide picture: window <w>x<h> at scale <s>, picture <w>x<h> at <x>,<y>`** each time the video goes into the picture; the fix is drafted from that line on the Pi (O-39). |
 | D-455 | M8 exit result | 2026-12-23: tag **`v0.11.0`** (annotated "M8 exit") on **`45e1c02`**, `release.yml` run `51403932224` (success). The Pi was not re-imaged: its program was swapped to v0.11.0 with the M8 units and WirePlumber file (bluez, pipewire and wireplumber were already in its image), then to an untagged build of **`af67ec4`** (run `51434067356`, after #1075…#1078). The engineer reported on the Pi: everything works except the guide picture, CH± zaps with Tuning and Menu Keys, and the Subtitles and AUDIO keys work as D-453 says. D-454's line on the Pi reads `window 1920x1080 at scale 1, picture 480x270 at 1400,40`: egsob's sizes are right, so the tall picture comes from drawing, not from them (O-39). The engineer **waived M8-04** for M8 and asked to close it; the VM smoke run was not reported. M8 closed on the engineer's request. |
 | D-456 | Remote workflow waiver | From 2026-12-24 until a later decision ends it, the engineer works through the Claude app's Remote Control with the **orchestrating Claude Code session** in fedora-devel. **Only that session** may, in the engineer's place: plan a milestone and create its issues without a draft review (D-74); run `vm/smoke.sh` on the laptop (D-51); swap the program, its units and the WirePlumber file into the smoke VM and the Pi without a new image; run `release.yml` and tag **`vX.Y.0`** at a milestone exit. Issue agents keep the Code Master as it is and never run the smoke test. Each Pi update waits for the engineer's OK in the app. A Pi update that fails its health check (`egsob` not active, another version, a restart, or a crash in its journal within 2 minutes) stays in place; its journal becomes a fix issue in the next batch, which is then deployed (roll forward). Checks by eye (virt-manager, the picture on the TV) are listed for the engineer, and a milestone exit waits for them. How the session reaches the laptop and the Pi is kept outside the repository. |
+| D-457 | Release and deploy scripts, issue sub-agent | **`scripts/release.sh [vX.Y.Z]`** builds the aarch64 binary with `release.yml` (D-131): without a tag, a manual dispatch on `origin/main`; with one, it checks that the tag is a new `vX.Y.Z` matching the workspace version on `origin/main`, tags that commit (annotated) and pushes the tag. It then waits for the run and downloads `egsob-aarch64` to `target/aarch64-release/<tag or short commit>/egsob`. **`scripts/pi-deploy.sh <binary> <short commit>`** sends the binary with the units and WirePlumber file of that commit to the SSH host `EGSOB_PI` (default `egsob-pi`) through its helper commands (`clear`, `upload`, `install`, `status`, `journal`) and runs D-456's health check; the helper, the keys and the addresses stay outside the repository. A dispatched issue is implemented by Claude Code's project agent **`egsob-issue`** (`.claude/agents/egsob-issue.md`), which adds only the dispatch rules to the Code Master: the `warm-up` skill first, a fresh branch off `origin/main`, the whole gate, no merge, no smoke test, and a report to the dispatching session. |
  
 ---
  
@@ -1385,12 +1386,15 @@ Release step (engineer, not an issue): the M11 exit run on tag `v0.8.0` (D-407),
 
 ### M12 — Pi fixes
 
-Decisions: D-456. Epics: E12.0 docs, E12.1 fixes from the Pi. Planned and run under D-456.
+Decisions: D-456, D-457. Epics: E12.0 docs and tooling, E12.1 fixes from the Pi, E12.2 release and deploy scripts. Planned and run under D-456.
 
 | ID | Title | Epic | Deps |
 |---|---|---|---|
 | M12-01 | `Docs — record the remote workflow waiver` (D-456) | E12.0 | — |
-| — | Guide picture fix (O-39), WirePlumber's start race, Bluetooth on the Pi (O-38): drafted under D-456 | E12.1 | 01 |
+| M12-02 | `Claude Code — add the issue sub-agent` (D-457) | E12.0 | 01 |
+| M12-03 | `Scripts — build and download a release` (D-457) | E12.2 | 02 |
+| M12-04 | `Scripts — deploy the program to the Pi` (D-457) | E12.2 | 02 |
+| — | Guide picture fix (O-39), WirePlumber's start race, Bluetooth on the Pi (O-38), the smoke test's three torrent checks (they fail on `ed4e6c7`, 2026-12-24): drafted under D-456 | E12.1 | 01 |
 
 ---
  
@@ -1501,3 +1505,4 @@ when the session ends.
 - **v73 (2026-12-23):** M8 Pi check on v0.11.0. Added D-453 (CH± fixed by the TV setting; Subtitles 0x51 and AUDIO 0x33 open their options) and D-454 (guide picture's journal line); O-35 resolved, O-39 reads D-454's line. §8 M8: M8-04 waits for that line, M8-05 needs no code, new M8-52…M8-55.
 - **v74 (2026-12-23):** M8 exit. Added D-455 (exit result: v0.11.0, Pi program swaps, the engineer's report, the guide picture's journal line, M8-04 waived, M8 closed); O-39 records the line and moves to a later milestone; §8 M8: M8-04 waived.
 - **v75 (2026-12-24):** Remote workflow. Added D-456 (waiver: the orchestrating session plans, runs the smoke test, swaps the program into the VM and the Pi, and tags); §8: M12 — Pi fixes with M12-01.
+- **v76 (2026-12-24):** Added D-457 (release and deploy scripts, the `egsob-issue` sub-agent); §8 M12: M12-02…M12-04, E12.2, the smoke test's torrent checks.
