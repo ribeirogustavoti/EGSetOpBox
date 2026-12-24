@@ -486,6 +486,7 @@ Act as a senior software engineer experienced in embedded Linux, TV/set-top-box 
 | D-453 | Subtitles and AUDIO keys | The M8 Pi check (2026-12-23, v0.11.0 on a KD-43XG7077) with **Tuning and Menu Keys** set (D-428): CH± now arrive as 0x30 and 0x31 and zap, so D-451 needs no code. The remote's **Subtitles** key sends **0x51** and its **AUDIO** key **0x33**; **ACTION MENU** never reaches the box. Subtitles opens the options straight on the **Subtitles** list (Back closes them); AUDIO opens a menu titled **Sound** with **Audio** and **Audio output** only (Back goes up to it, then closes). While the options show, Options, Subtitles or AUDIO closes them. The keyboard **O** and the OSD's subtitles button still open the whole menu (D-442). Journal: `key: subtitles (remote)`, `key: audio (remote)`. O-35 resolved. |
 | D-454 | Guide picture's journal line | On the Pi the guide's picture over the video shows as a narrow, tall box against the right edge, on a protected channel and on a free one alike (engineer's photo, 2026-12-23); the corner picture seen on the splash right after a zap was the TV's own input banner, not egsob. Before any fix, egsob writes **`guide picture: window <w>x<h> at scale <s>, picture <w>x<h> at <x>,<y>`** each time the video goes into the picture; the fix is drafted from that line on the Pi (O-39). |
 | D-455 | M8 exit result | 2026-12-23: tag **`v0.11.0`** (annotated "M8 exit") on **`45e1c02`**, `release.yml` run `51403932224` (success). The Pi was not re-imaged: its program was swapped to v0.11.0 with the M8 units and WirePlumber file (bluez, pipewire and wireplumber were already in its image), then to an untagged build of **`af67ec4`** (run `51434067356`, after #1075…#1078). The engineer reported on the Pi: everything works except the guide picture, CH± zaps with Tuning and Menu Keys, and the Subtitles and AUDIO keys work as D-453 says. D-454's line on the Pi reads `window 1920x1080 at scale 1, picture 480x270 at 1400,40`: egsob's sizes are right, so the tall picture comes from drawing, not from them (O-39). The engineer **waived M8-04** for M8 and asked to close it; the VM smoke run was not reported. M8 closed on the engineer's request. |
+| D-456 | Remote workflow waiver | From 2026-12-24 until a later decision ends it, the engineer works through the Claude app's Remote Control with the **orchestrating Claude Code session** in fedora-devel. **Only that session** may, in the engineer's place: plan a milestone and create its issues without a draft review (D-74); run `vm/smoke.sh` on the laptop (D-51); swap the program, its units and the WirePlumber file into the smoke VM and the Pi without a new image; run `release.yml` and tag **`vX.Y.0`** at a milestone exit. Issue agents keep the Code Master as it is and never run the smoke test. Each Pi update waits for the engineer's OK in the app. A Pi update that fails its health check (`egsob` not active, another version, a restart, or a crash in its journal within 2 minutes) stays in place; its journal becomes a fix issue in the next batch, which is then deployed (roll forward). Checks by eye (virt-manager, the picture on the TV) are listed for the engineer, and a milestone exit waits for them. How the session reaches the laptop and the Pi is kept outside the repository. |
  
 ---
  
@@ -1382,6 +1383,15 @@ Wave 1: M11-01…M11-24 (D-387). Wave 2: M11-25…M11-39 (D-393), then M11-50 (D
 
 Release step (engineer, not an issue): the M11 exit run on tag `v0.8.0` (D-407), after wave 5.
 
+### M12 — Pi fixes
+
+Decisions: D-456. Epics: E12.0 docs, E12.1 fixes from the Pi. Planned and run under D-456.
+
+| ID | Title | Epic | Deps |
+|---|---|---|---|
+| M12-01 | `Docs — record the remote workflow waiver` (D-456) | E12.0 | — |
+| — | Guide picture fix (O-39), WirePlumber's start race, Bluetooth on the Pi (O-38): drafted under D-456 | E12.1 | 01 |
+
 ---
  
 ## 9. PM chat system prompt (for planning sessions)
@@ -1490,3 +1500,4 @@ when the session ends.
 - **v72 (2026-12-23):** M8 planning and dry run. Added D-440…D-452 (scope and 0.11.0; subtitle sources; picker; automatic subtitle; no key and daily limit; kept files; size; TV power; Bluetooth speakers; sound on a speaker; guide picture; CH±; order) and O-37…O-39; D-40, D-67, D-178 and D-249 point to them. §4.2: `egsob-bluetooth`. §8 M8: M8-01…M8-51.
 - **v73 (2026-12-23):** M8 Pi check on v0.11.0. Added D-453 (CH± fixed by the TV setting; Subtitles 0x51 and AUDIO 0x33 open their options) and D-454 (guide picture's journal line); O-35 resolved, O-39 reads D-454's line. §8 M8: M8-04 waits for that line, M8-05 needs no code, new M8-52…M8-55.
 - **v74 (2026-12-23):** M8 exit. Added D-455 (exit result: v0.11.0, Pi program swaps, the engineer's report, the guide picture's journal line, M8-04 waived, M8 closed); O-39 records the line and moves to a later milestone; §8 M8: M8-04 waived.
+- **v75 (2026-12-24):** Remote workflow. Added D-456 (waiver: the orchestrating session plans, runs the smoke test, swaps the program into the VM and the Pi, and tags); §8: M12 — Pi fixes with M12-01.
