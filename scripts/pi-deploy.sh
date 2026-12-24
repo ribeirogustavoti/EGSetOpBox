@@ -22,6 +22,8 @@ readonly FILES=(
 )
 readonly CRASH='panicked|segfault|core dumped'
 pi=(ssh -o BatchMode=yes "${EGSOB_PI:-egsob-pi}")
+# The staging directory, removed on exit (global: the trap runs after main returns).
+dir=""
 
 die() {
 	echo "pi-deploy: $*" >&2
@@ -67,14 +69,15 @@ health() {
 }
 
 main() {
-	local binary="${1:-}" commit="${2:-}" short dir
+	local binary="${1:-}" commit="${2:-}" short
 	[[ -f "${binary}" && -n "${commit}" ]] || die "usage: scripts/pi-deploy.sh <aarch64 egsob> <short commit>"
 	file -b "${binary}" | grep -q 'ARM aarch64' || die "${binary} is not an aarch64 program"
+	binary="$(realpath "${binary}")"
 	cd "$(git rev-parse --show-toplevel)"
 	short="$(git rev-parse --short=7 --verify "${commit}^{commit}")" || die "unknown commit ${commit}"
 	dir="$(mktemp -d)"
 	trap 'rm -rf "${dir}"' EXIT
-	stage "$(realpath "${binary}")" "${short}" "${dir}"
+	stage "${binary}" "${short}" "${dir}"
 	send "${dir}"
 	health "${short}"
 }
