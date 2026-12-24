@@ -6,10 +6,12 @@
 # Sends the binary with egsob.service, egsob-pipewire.service, egsob-wireplumber.service and
 # 90-egsob.conf as they are at <short commit> (the commit the binary was built from), then
 # runs the health check: after EGSOB_HEALTH_WAIT seconds (default 120) egsob must be active,
-# print that commit, have no restart and no crash in its journal since it started.
+# print that commit, have no restart and no crash in its own lines since it started (they
+# carry the tag egsob and belong to its login session, not to egsob.service: PAMName=login).
 # A failed check leaves the update in place (roll forward, D-456) and exits 1.
 # EGSOB_PI is the SSH host (default egsob-pi). Its helper offers these commands:
-#   clear | upload <name> (file on stdin) | install | status | journal <lines> <unit>
+#   clear | upload <name> (file on stdin) | install | status | journal <lines> <unit> |
+#   log <lines> (egsob's own lines since egsob.service last started)
 # How the host is reached stays outside the repository (D-456).
 
 set -euo pipefail
@@ -60,9 +62,7 @@ health() {
 	grep -q "(${short}," <<< "${status}" || die "health: another version"
 	[[ "$(sed -n 2p <<< "${status}")" == active ]] || die "health: egsob is not active"
 	grep -qx 'NRestarts=0' <<< "${status}" || die "health: egsob restarted"
-	if "${pi[@]}" journal 2000 egsob |
-		awk '/Started egsob.service/ { lines = "" } { lines = lines $0 "\n" } END { printf "%s", lines }' |
-		grep -E -i "${CRASH}"; then
+	if "${pi[@]}" log 2000 | grep -E -i "${CRASH}"; then
 		die "health: crash in the journal"
 	fi
 	echo "pi-deploy: health OK"
