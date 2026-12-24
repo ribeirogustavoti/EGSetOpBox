@@ -8,7 +8,7 @@
 
 use egsob_core::{
     Action, EpisodeInfo, MediaKind, Poster, Query, StreamChoice, StremioTitle, TestItem,
-    TitleDetails, Watch, episode_id, movie_id,
+    TitleDetails, Watch, episode_id, log, movie_id,
 };
 
 /// Shown when no add-on has a stream for the movie or episode (D-334, D-342).
@@ -80,8 +80,10 @@ pub struct DetailsState {
 }
 
 impl DetailsState {
-    /// The details of `poster`, and the query for them: TMDB's, or its add-on's meta.
+    /// The details of `poster`, and the query for them: TMDB's, or its add-on's meta. Writes
+    /// `details: <title>` (the smoke test finds its title by it).
     pub fn new(poster: &Poster) -> (Self, Query) {
+        log::info(&format!("details: {}", poster.title));
         let state = Self {
             kind: poster.kind,
             id: poster.tmdb_id,
