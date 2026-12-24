@@ -204,20 +204,46 @@ check_addresses() {
 	fi
 }
 
-# From the video, Back twice and Up go to Home's menu, Right to its first row and Down
-# EGSOB_SMOKE_DOWNS times (default 2: under Popular movies and Popular series) to the test
-# add-on's row, whose first title is Big Buck Bunny; OK opens it, OK asks its streams, and
-# the third, its torrent, plays (D-423). The details and the streams come without a journal
-# line, hence the pauses.
+# From the video, Back goes to the list and Back again to the sidebar, Up to Home and OK opens
+# it (M11). Its banner and rows come late and in no fixed order (the banner takes the focus
+# when it shows), so after a pause Down goes past the last row, and OK opens each row's first
+# title from the bottom up, Back and Up going to the row above, until egsob writes
+# "details: Big Buck Bunny". Back is cec-ctl's `back` (0x0d): v4l-utils 1.32 has no `exit`
+# and sends an unknown name as `select`.
+open_bunny() {
+	local rows i moves=()
+	vivid send back back up select
+	sleep 12
+	rows="$(vm_ssh journalctl -t egsob --since "${since}" --no-pager 2> /dev/null |
+		sed -n 's/.*egsob: home shown (\([0-9]*\) rows).*/\1/p' | tail -n 1 || true)"
+	rows="${rows:-1}"
+	for ((i = 0; i <= rows; i++)); do moves+=(down); done
+	vivid send "${moves[@]}"
+	for ((i = 0; i < rows; i++)); do
+		vivid send select
+		sleep 3
+		if vm_ssh "journalctl -t egsob --since '${since}' --no-pager | grep -qF 'egsob: details: Big Buck Bunny'"; then
+			return 0
+		fi
+		vivid send back up
+	done
+	return 1
+}
+
+# On Big Buck Bunny's details OK asks its streams, and the third, its torrent, plays (D-423);
+# when it was watched before, OK answers the resume question. The streams come without a
+# journal line, hence the pauses.
 check_torrent() {
-	local downs="${EGSOB_SMOKE_DOWNS:-2}" moves=() i
 	since="@$(vm_ssh date +%s)"
-	for ((i = 0; i < downs; i++)); do moves+=(down); done
-	vivid send exit exit up right "${moves[@]}" select
+	if open_bunny; then result torrent-details yes; else result torrent-details no; fi
 	sleep 5
 	vivid send select
 	sleep 10
 	vivid send down down select
+	sleep 5
+	if ! vm_ssh "journalctl -t egsob --since '${since}' --no-pager | grep -qF 'egsob: stremio stream: Big Buck Bunny'"; then
+		vivid send select
+	fi
 	check_journal torrent-pick "egsob: stremio stream: Big Buck Bunny"
 	check_journal torrent "egsob: torrent: Big Buck Bunny.mp4 ready"
 	check_journal torrent-playing "egsob: playing: Big Buck Bunny"
