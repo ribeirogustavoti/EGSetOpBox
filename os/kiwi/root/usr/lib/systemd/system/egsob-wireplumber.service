@@ -8,6 +8,9 @@ After=egsob-pipewire.service bluetooth.service
 User=egsob
 Environment=XDG_RUNTIME_DIR=/run/egsob-audio
 Environment=PIPEWIRE_RUNTIME_DIR=/run/egsob-audio
+# PipeWire tells systemd nothing when it is ready, so WirePlumber could start before its
+# socket exists and fail once (Pi, 2026-12-23): wait up to 10 s for the socket first
+ExecStartPre=/usr/bin/sh -c 'for i in $$(seq 100); do [ -S /run/egsob-audio/pipewire-0 ] && exit 0; sleep 0.1; done; echo "no PipeWire socket after 10 s"; exit 1'
 ExecStart=/usr/bin/wireplumber
 Restart=on-failure
 RestartSec=2
