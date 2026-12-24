@@ -47,14 +47,17 @@ export component GuideGrid inherits Rectangle {
 
     background: root.over-video ? transparent : Theme.background;
 
-    // Over the video, the background leaves the picture clear.
+    // Over the video, the background leaves the picture clear. Each part sets its x: without
+    // one Slint centres it in the parent, and the left part then covered the picture (O-39).
     if root.over-video: Rectangle {
+        x: 0;
         width: parent.width;
         height: 40px;
         background: Theme.background;
     }
 
     if root.over-video: Rectangle {
+        x: 0;
         y: 40px;
         width: root.picture-x;
         height: root.picture-bottom - 40px;
@@ -70,6 +73,7 @@ export component GuideGrid inherits Rectangle {
     }
 
     if root.over-video: Rectangle {
+        x: 0;
         y: root.picture-bottom;
         width: parent.width;
         height: parent.height - root.picture-bottom;
