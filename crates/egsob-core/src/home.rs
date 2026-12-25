@@ -12,6 +12,7 @@ use egsob_catalog::{
 };
 use egsob_data::ProgressEntry;
 
+use crate::catalog_script::ScriptCatalogs;
 use crate::library::{continue_row, in_progress};
 use crate::log;
 use crate::store::Store;
@@ -83,13 +84,30 @@ impl HomeFeed {
     /// add-ons stored there that are on, and their posters into `/var/lib/egsob/images`.
     #[must_use]
     pub fn start(store: Option<&Store>) -> Self {
-        Self::start_from((TMDB_API, IMAGE_BASE), Path::new(IMAGES_DIR), store)
+        Self::start_with(store, ScriptCatalogs::default())
+    }
+
+    /// Starts loading the rows as [`HomeFeed::start`] does, with the rows of `scripts`'
+    /// catalogs (Chat Master D-470) after the Stremio add-ons' ones.
+    #[must_use]
+    pub fn start_with(store: Option<&Store>, scripts: ScriptCatalogs) -> Self {
+        Self::start_from(
+            (TMDB_API, IMAGE_BASE),
+            Path::new(IMAGES_DIR),
+            store,
+            scripts,
+        )
     }
 
     /// Starts loading the rows from the TMDB API and image host in `tmdb`, and their posters
     /// into `images`.
     #[must_use]
-    pub fn start_from(tmdb: (&str, &str), images: &Path, store: Option<&Store>) -> Self {
+    pub fn start_from(
+        tmdb: (&str, &str),
+        images: &Path,
+        store: Option<&Store>,
+        scripts: ScriptCatalogs,
+    ) -> Self {
         let (sender, receiver) = mpsc::channel();
         let key = store.and_then(|store| match store.secret(TMDB_KEY) {
             Ok(key) => key,
@@ -101,11 +119,11 @@ impl HomeFeed {
         let addons = store.map_or_default(enabled_addons);
         let entries = store.map_or_default(in_progress);
         let tmdb = key.map(|key| Tmdb::with_base(tmdb.0, &key).with_images(tmdb.1));
-        if tmdb.is_none() && addons.is_empty() {
+        if tmdb.is_none() && addons.is_empty() && scripts.is_empty() {
             sender.send(HomeRows::NoKey(Vec::new())).ok();
         } else {
             let cache = ImageCache::new(images, MAX_IMAGES);
-            let sources = (tmdb, addons, entries);
+            let sources = (tmdb, addons, entries, scripts);
             thread::spawn(move || load(&sources, &cache, &sender));
         }
         Self { receiver }
@@ -118,19 +136,26 @@ impl HomeFeed {
     }
 }
 
-/// TMDB, when a key is stored; the Stremio add-ons that are on; the titles in progress.
-type Sources = (Option<Tmdb>, Vec<(String, String)>, Vec<ProgressEntry>);
+/// TMDB, when a key is stored; the Stremio add-ons that are on; the titles in progress; the
+/// add-ons with catalogs.
+type Sources = (
+    Option<Tmdb>,
+    Vec<(String, String)>,
+    Vec<ProgressEntry>,
+    ScriptCatalogs,
+);
 
 /// Loads Continue watching (D-335), the popular movies and series with TMDB, then the
 /// catalogs of the add-ons, sends them, then sends them again once their posters are on
 /// disk.
-fn load((tmdb, addons, entries): &Sources, cache: &ImageCache, sender: &Sender<HomeRows>) {
+fn load((tmdb, addons, entries, scripts): &Sources, cache: &ImageCache, sender: &Sender<HomeRows>) {
     let tmdb = tmdb.as_ref();
     let mut rows: Vec<HomeRow> = continue_row(entries, tmdb.is_some(), addons)
         .into_iter()
         .collect();
     rows.extend(tmdb.map_or_default(popular_rows));
     rows.extend(catalog_rows(addons));
+    rows.extend(scripts.rows());
     let send = |rows| match tmdb {
         Some(_) => HomeRows::Rows(rows),
         None => HomeRows::NoKey(rows),

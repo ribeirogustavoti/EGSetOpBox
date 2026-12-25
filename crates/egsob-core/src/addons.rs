@@ -11,6 +11,7 @@ use egsob_addons::{ChannelSource, Loaded, Manifest, ScriptCall, is_newer, load_d
 use egsob_data::AddonEntry;
 
 use crate::addon_update::UPDATED_STAMP;
+use crate::catalog_script::ScriptCatalogs;
 use crate::guide::GuideChannel;
 use crate::live::AddonScript;
 use crate::log;
@@ -84,6 +85,29 @@ impl LoadedAddons {
             let info = &addon.manifest.addon;
             (info.id.as_str(), info.name.as_str())
         })
+    }
+
+    /// The add-ons with catalogs (API 3, Chat Master D-470) that are on.
+    #[must_use]
+    pub fn script_catalogs(&self, store: Option<&Store>) -> ScriptCatalogs {
+        let mut catalogs = ScriptCatalogs::default();
+        for addon in &self.addons {
+            let (manifest, Some(script)) = (&addon.manifest, &addon.manifest.script) else {
+                continue;
+            };
+            if manifest.catalogs.is_empty() || !enabled(store, &manifest.addon.id) {
+                continue;
+            }
+            let call = ScriptCall {
+                id: manifest.addon.id.clone(),
+                folder: addon.folder.clone(),
+                entry: script.entry.clone(),
+                net_allow: script.net_allow.clone(),
+                function: String::new(),
+            };
+            catalogs.push(&manifest.addon.name, call, manifest.catalogs.clone());
+        }
+        catalogs
     }
 
     /// How many loaded add-ons are enabled in `store`; every one without it (the Sources
