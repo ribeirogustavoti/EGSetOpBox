@@ -3,17 +3,22 @@
 //! titles are shown and played as a Stremio add-on's are, with the add-on's id as their
 //! `addon` and `<add-on id>:<title id>` as their id.
 
+use std::path::Path;
+
 use egsob_addons::{
-    AddonError, Catalog, Context, ScriptCall, ScriptMeta, ScriptTitle, run_catalog, run_meta,
-    run_streams,
+    AddonError, Catalog, Context, ScriptCall, ScriptMeta, ScriptStreamItem, ScriptTitle,
+    run_catalog, run_meta, run_streams_keeping,
 };
 use egsob_catalog::{ImageCache, Meta, MetaPreview, Video};
 
+use crate::account;
 use crate::catalog::TitleDetails;
 use crate::catalog_stremio::{StreamChoice, fill};
 use crate::home::{HomeRow, MediaKind, Poster, StremioTitle, fetch_image};
 use crate::log;
 use crate::test_media::TestSource;
+use crate::tools::STATE_DIR;
+use crate::widevine::WidevineStream;
 
 /// The add-ons with catalogs that are on.
 #[derive(Debug, Clone, Default)]
@@ -27,6 +32,23 @@ pub(crate) struct ScriptAddon {
     pub(crate) name: String,
     pub(crate) call: ScriptCall,
     pub(crate) catalogs: Vec<Catalog>,
+    /// The account that its streams may read (Chat Master D-476).
+    pub(crate) account: Option<String>,
+}
+
+impl ScriptAddon {
+    /// The streams of its title `id`, with its account when it names one; the session that
+    /// the script keeps is there at its next run (Chat Master D-476).
+    fn streams(&self, id: &str) -> Result<Vec<ScriptStreamItem>, AddonError> {
+        let Some(name) = &self.account else {
+            return run_streams_keeping(&self.call, &mut Context::default(), id);
+        };
+        let mut context = account::context(Path::new(STATE_DIR), &self.call.id, name)
+            .map_err(|error| AddonError::Script(error.to_string()))?;
+        let found = run_streams_keeping(&self.call, &mut context, id);
+        account::remember(&self.call.id, context.account, context.session);
+        found
+    }
 }
 
 impl ScriptCatalogs {
@@ -42,13 +64,21 @@ impl ScriptCatalogs {
         self.addons.is_empty()
     }
 
-    /// The add-on `name` whose script `call` gives `catalogs`.
-    pub(crate) fn push(&mut self, name: &str, call: ScriptCall, catalogs: Vec<Catalog>) {
+    /// The add-on `name` whose script `call` gives `catalogs`, and whose streams may read
+    /// `account`.
+    pub(crate) fn push(
+        &mut self,
+        name: &str,
+        call: ScriptCall,
+        catalogs: Vec<Catalog>,
+        account: Option<String>,
+    ) {
         let name = name.to_owned();
         self.addons.push(ScriptAddon {
             name,
             call,
             catalogs,
+            account,
         });
     }
 
@@ -91,7 +121,7 @@ impl ScriptCatalogs {
     /// fails gives none and is written to the journal.
     pub(crate) fn streams(&self, id: &str) -> Option<Vec<StreamChoice>> {
         let (addon, own) = self.own(id)?;
-        let found = run_streams(&addon.call, &Context::default(), own).unwrap_or_else(|error| {
+        let found = addon.streams(own).unwrap_or_else(|error| {
             log::warn(&format!("add-on {}: streams: {error}", addon.call.id));
             Vec::new()
         });
@@ -99,7 +129,13 @@ impl ScriptCatalogs {
             addon: addon.name.clone(),
             name: stream.name,
             title: stream.title,
-            source: Some(TestSource::Url(stream.url)),
+            source: Some(match stream.licence {
+                Some(licence) => TestSource::Widevine(WidevineStream {
+                    manifest: stream.url,
+                    licence,
+                }),
+                None => TestSource::Url(stream.url),
+            }),
         });
         Some(choices.collect())
     }

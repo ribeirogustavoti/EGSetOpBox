@@ -16,6 +16,9 @@ use crate::error::CoreError;
 use crate::live::AddonScript;
 use crate::store::Store;
 
+#[cfg(test)]
+mod tests;
+
 /// The setting that holds the box's id for services that count devices.
 const DEVICE: &str = "device.id";
 
@@ -35,23 +38,9 @@ pub(crate) fn run(state_dir: &Path, script: &AddonScript) -> Result<Ran, CoreErr
         return Ok((stream, None, resolved.headers));
     };
     let store = Store::open_in(state_dir)?;
-    if let Some(reason) = store.secret(&refused(name))? {
-        return Err(CoreError::message(&reason));
-    }
-    let secret = |field: &str| store.secret(&format!("{name}.{field}"));
-    let account = Account {
-        username: secret("username")?.unwrap_or_default(),
-        password: secret("password")?.unwrap_or_default(),
-    };
-    let context = Context {
-        session: session(&call.id, &account),
-        device: device(&store)?,
-        account,
-    };
+    let context = context_from(&store, &call.id, name)?;
     let resolved = run_script(call, &context);
-    (SESSIONS.lock())
-        .unwrap_or_else(PoisonError::into_inner)
-        .insert(call.id.clone(), (context.account, resolved.session));
+    remember(&call.id, context.account, resolved.session.clone());
     if let Err(AddonError::Told {
         reason,
         refused: true,
@@ -64,6 +53,35 @@ pub(crate) fn run(state_dir: &Path, script: &AddonScript) -> Result<Ran, CoreErr
 }
 
 /// The secret that says why the account `name` was refused.
+/// The context of the add-on `id` with the account `name` from the store in `state_dir`,
+/// and the session it had last (an API 3 catalog's streams, Chat Master D-476).
+pub(crate) fn context(state_dir: &Path, id: &str, name: &str) -> Result<Context, CoreError> {
+    context_from(&Store::open_in(state_dir)?, id, name)
+}
+
+/// Keeps `session`, which the add-on `id` made with `account`, for its next run.
+pub(crate) fn remember(id: &str, account: Account, session: String) {
+    (SESSIONS.lock())
+        .unwrap_or_else(PoisonError::into_inner)
+        .insert(id.to_owned(), (account, session));
+}
+
+fn context_from(store: &Store, id: &str, name: &str) -> Result<Context, CoreError> {
+    if let Some(reason) = store.secret(&refused(name))? {
+        return Err(CoreError::message(&reason));
+    }
+    let secret = |field: &str| store.secret(&format!("{name}.{field}"));
+    let account = Account {
+        username: secret("username")?.unwrap_or_default(),
+        password: secret("password")?.unwrap_or_default(),
+    };
+    Ok(Context {
+        session: session(id, &account),
+        device: device(store)?,
+        account,
+    })
+}
+
 fn refused(name: &str) -> String {
     format!("{name}.refused")
 }
