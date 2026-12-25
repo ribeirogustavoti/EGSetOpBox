@@ -17,7 +17,7 @@ pub use stremio::{
     Meta, MetaPreview, StreamTarget, Stremio, StremioCatalog, StremioManifest, StremioResource,
     StremioStream, StremioSubtitle, TorrentTarget, Video,
 };
-pub use stremio_account::{AccountAnswer, AuthKey, STREMIO_API, StremioAccount};
+pub use stremio_account::{AccountAddon, AccountAnswer, AuthKey, STREMIO_API, StremioAccount};
 pub use tmdb::{IMAGE_BASE, Kind, Page, TMDB_API, Tmdb, TmdbTitle};
 
 /// A failure while asking a catalog. It never carries an API key.

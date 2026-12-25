@@ -74,6 +74,46 @@ struct RawLogin {
     auth_key: String,
 }
 
+/// An add-on of the account.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AccountAddon {
+    /// Its manifest's URL.
+    pub url: String,
+    /// Its name, from its manifest.
+    pub name: String,
+    /// Whether it is one of Stremio's own (`flags.official`).
+    pub official: bool,
+}
+
+/// The result of `addonCollectionGet`.
+#[derive(Deserialize)]
+struct RawCollection {
+    addons: Vec<RawAccountAddon>,
+}
+
+/// An add-on of the collection.
+#[derive(Deserialize)]
+struct RawAccountAddon {
+    #[serde(rename = "transportUrl")]
+    transport_url: String,
+    manifest: RawAddonName,
+    #[serde(default)]
+    flags: RawFlags,
+}
+
+/// The part of an add-on's manifest that is kept.
+#[derive(Deserialize)]
+struct RawAddonName {
+    name: String,
+}
+
+/// An add-on's flags.
+#[derive(Deserialize, Default)]
+struct RawFlags {
+    #[serde(default)]
+    official: bool,
+}
+
 /// The Stremio account's API.
 pub struct StremioAccount {
     api: String,
@@ -123,6 +163,29 @@ impl StremioAccount {
         let body = json!({"type": "Logout", "authKey": key.0});
         let _: AccountAnswer<Value> = self.post("logout", &body)?;
         Ok(())
+    }
+
+    /// The add-ons of the account of session `key`, in the account's order, or Stremio's
+    /// refusal (e.g. a session it no longer knows).
+    ///
+    /// # Errors
+    ///
+    /// [`CatalogError::Http`] or [`CatalogError::Json`] as for [`StremioAccount::sign_in`].
+    pub fn addons(&self, key: &AuthKey) -> Result<AccountAnswer<Vec<AccountAddon>>, CatalogError> {
+        let body = json!({"type": "AddonCollectionGet", "authKey": key.0, "update": true});
+        let answer: AccountAnswer<RawCollection> = self.post("addonCollectionGet", &body)?;
+        Ok(match answer {
+            AccountAnswer::Done(collection) => AccountAnswer::Done(
+                (collection.addons.into_iter())
+                    .map(|addon| AccountAddon {
+                        url: addon.transport_url,
+                        name: addon.manifest.name,
+                        official: addon.flags.official,
+                    })
+                    .collect(),
+            ),
+            AccountAnswer::Refused(message) => AccountAnswer::Refused(message),
+        })
     }
 
     /// Posts `body` to `method` and reads Stremio's answer, up to 4 MiB.
