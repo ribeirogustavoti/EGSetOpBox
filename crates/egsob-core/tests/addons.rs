@@ -138,6 +138,7 @@ fn the_shipped_addons_give_their_numbered_channels() {
             (31, "TV5Monde", "France"),
             (32, "Euronews Français", "France"),
             (40, "Sky News", "International"),
+            (41, "DW English", "International"),
             (43, "France 24 English", "International"),
             (44, "Euronews English", "International")
         ]
@@ -145,13 +146,8 @@ fn the_shipped_addons_give_their_numbered_channels() {
     let protected: Vec<bool> = (channels.iter())
         .map(|channel| channel.source.uses_widevine())
         .collect();
-    assert_eq!(
-        protected,
-        [
-            false, false, false, true, true, true, false, false, false, false, false, false, false,
-            false
-        ]
-    );
+    assert_eq!(protected[..6], [false, false, false, true, true, true]);
+    assert!(protected[6..].iter().all(|protected| !protected));
     assert_eq!(addons.guide_channels().len(), 12);
 }
 

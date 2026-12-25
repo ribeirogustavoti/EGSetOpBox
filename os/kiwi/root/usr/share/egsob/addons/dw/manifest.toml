@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# First-party channel add-on (Chat Master D-464): DW's own HLS stream in English. Number 41
+# in group International; no source of the guide feed has it.
+
+[addon]
+id = "dw"
+name = "DW"
+version = "1.0.0"
+api = 1
+description = "DW in English, live"
+languages = ["en"]
+
+[[channel]]
+name = "DW English"
+url = "https://dwamdstream102.akamaized.net/hls/live/2015525/dwstream102/index.m3u8"
+number = 41
+group = "International"
