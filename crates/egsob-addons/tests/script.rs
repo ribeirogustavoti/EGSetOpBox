@@ -6,7 +6,7 @@ use std::io;
 use std::path::PathBuf;
 
 use egsob_addons::{
-    Account, AddonError, Context, ScriptCall, ScriptStream, run_resolve, run_script,
+    Account, AddonError, Context, ScriptCall, ScriptStream, StreamHeaders, run_resolve, run_script,
 };
 
 fn call(name: &str, script: &str, function: &str) -> io::Result<ScriptCall> {
@@ -229,6 +229,37 @@ fn a_protected_stream_is_a_map_of_https_urls() {
         script_error(run_resolve(&run)),
         "plain: manifest is not an HTTPS URL"
     );
+    remove(run.folder);
+}
+
+#[test]
+fn a_stream_may_name_its_user_agent_and_referer() {
+    let script = r#"
+        fn both() { #{ url: "https://h/a.m3u8", user_agent: "Mozilla/5.0, X", referer: "https://h/" } }
+        fn none() { #{ url: "https://h/a.m3u8" } }
+        fn plain() { #{ url: "http://h/a.m3u8", user_agent: "Mozilla/5.0" } }
+    "#;
+    let mut run = call("headers", script, "both").unwrap();
+    let resolved = run_script(&run, &Context::default());
+    let stream = ScriptStream::Url("https://h/a.m3u8".to_owned());
+    assert_eq!(resolved.stream.unwrap(), stream);
+    assert_eq!(resolved.licence, None);
+    let headers = StreamHeaders {
+        user_agent: Some("Mozilla/5.0, X".to_owned()),
+        referer: Some("https://h/".to_owned()),
+    };
+    assert_eq!(resolved.headers, headers);
+    run.function = "none".to_owned();
+    let resolved = run_script(&run, &Context::default());
+    assert_eq!(resolved.stream.unwrap(), stream);
+    assert_eq!(resolved.headers, StreamHeaders::default());
+    run.function = "plain".to_owned();
+    let resolved = run_script(&run, &Context::default());
+    let Err(AddonError::Script(reason)) = resolved.stream else {
+        panic!("expected a script error");
+    };
+    assert_eq!(reason, "plain: url is not an HTTPS URL");
+    assert_eq!(resolved.headers, StreamHeaders::default());
     remove(run.folder);
 }
 

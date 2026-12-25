@@ -58,6 +58,16 @@ pub enum ScriptStream {
     YouTube(String),
 }
 
+/// What the player sends with a stream, which the script returns as `#{ url, user_agent,
+/// referer }` (Chat Master D-465): some services refuse mpv's own `User-Agent`.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct StreamHeaders {
+    /// The `User-Agent` header, when the script names one.
+    pub user_agent: Option<String>,
+    /// The `Referer` header, when the script names one.
+    pub referer: Option<String>,
+}
+
 /// What a run gave.
 #[derive(Debug)]
 pub struct Resolved {
@@ -66,6 +76,8 @@ pub struct Resolved {
     /// The licence server of a DASH stream protected by Widevine, which the script returns as
     /// `#{ manifest, licence }`.
     pub licence: Option<String>,
+    /// The headers to send with the stream.
+    pub headers: StreamHeaders,
     /// What the script wants to find again at its next run, e.g. a service's session; it is
     /// a secret.
     pub session: String,
@@ -88,13 +100,18 @@ pub fn run_resolve(call: &ScriptCall) -> Result<ScriptStream, AddonError> {
 pub fn run_script(call: &ScriptCall, context: &Context) -> Resolved {
     let session = context.session_cell();
     let returned = run(call, context, &session);
-    let (stream, licence) = match returned.and_then(|value| stream(&call.function, value)) {
-        Ok((stream, licence)) => (Ok(stream), licence),
-        Err(error) => (Err(error), None),
+    let (stream, licence, headers) = match returned.and_then(|v| stream(&call.function, v)) {
+        Ok(Returned {
+            stream,
+            licence,
+            headers,
+        }) => (Ok(stream), licence, headers),
+        Err(error) => (Err(error), None, StreamHeaders::default()),
     };
     Resolved {
         stream,
         licence,
+        headers,
         session: session.take(),
     }
 }
@@ -164,9 +181,16 @@ fn failure(function: &str, error: &EvalAltResult) -> AddonError {
     AddonError::Script(format!("{function}: {error}"))
 }
 
-/// The stream named by `value`, which `function` returned, and its licence server when it is
-/// protected.
-fn stream(function: &str, value: Dynamic) -> Result<(ScriptStream, Option<String>), AddonError> {
+/// What a script's function returned.
+struct Returned {
+    stream: ScriptStream,
+    licence: Option<String>,
+    headers: StreamHeaders,
+}
+
+/// The stream named by `value`, which `function` returned: a string, `#{ manifest, licence }`
+/// for a protected stream or `#{ url, user_agent, referer }`.
+fn stream(function: &str, value: Dynamic) -> Result<Returned, AddonError> {
     if let Some(map) = value.read_lock::<Map>() {
         let url = |name: &str| {
             (map.get(name).map(ToString::to_string))
@@ -175,7 +199,26 @@ fn stream(function: &str, value: Dynamic) -> Result<(ScriptStream, Option<String
                     AddonError::Script(format!("{function}: {name} is not an HTTPS URL"))
                 })
         };
-        return Ok((ScriptStream::Url(url("manifest")?), Some(url("licence")?)));
+        if map.contains_key("url") {
+            let text = |name: &str| map.get(name).map(ToString::to_string);
+            let headers = StreamHeaders {
+                user_agent: text("user_agent"),
+                referer: text("referer"),
+            };
+            let stream = ScriptStream::Url(url("url")?);
+            return Ok(Returned {
+                stream,
+                licence: None,
+                headers,
+            });
+        }
+        let stream = ScriptStream::Url(url("manifest")?);
+        let licence = Some(url("licence")?);
+        return Ok(Returned {
+            stream,
+            licence,
+            headers: StreamHeaders::default(),
+        });
     }
     let Ok(text) = value.into_string() else {
         return Err(AddonError::Script(format!("{function} returned no string")));
@@ -184,5 +227,9 @@ fn stream(function: &str, value: Dynamic) -> Result<(ScriptStream, Option<String
         Some(handle) => ScriptStream::YouTube(handle.to_owned()),
         None => ScriptStream::Url(text),
     };
-    Ok((stream, None))
+    Ok(Returned {
+        stream,
+        licence: None,
+        headers: StreamHeaders::default(),
+    })
 }
