@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! Catalog: TMDB, Stremio bridge and search (Chat Master D-328, D-329).
+//! Catalog: TMDB, Stremio bridge, the Stremio account and search (Chat Master D-328, D-329,
+//! D-478).
 
 mod details;
 mod images;
 mod stremio;
+mod stremio_account;
 mod stremio_json;
 mod tmdb;
 
@@ -15,6 +17,7 @@ pub use stremio::{
     Meta, MetaPreview, StreamTarget, Stremio, StremioCatalog, StremioManifest, StremioResource,
     StremioStream, StremioSubtitle, TorrentTarget, Video,
 };
+pub use stremio_account::{AccountAnswer, AuthKey, STREMIO_API, StremioAccount};
 pub use tmdb::{IMAGE_BASE, Kind, Page, TMDB_API, Tmdb, TmdbTitle};
 
 /// A failure while asking a catalog. It never carries an API key.
