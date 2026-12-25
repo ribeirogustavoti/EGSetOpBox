@@ -91,3 +91,37 @@ fn a_failed_download_writes_nothing() {
     );
     assert!(!dir.exists());
 }
+
+#[test]
+fn loads_of_one_image_at_once_all_succeed() {
+    const LOADS: usize = 8;
+    const ROUNDS: usize = 4;
+    let dir = temp_dir("at-once");
+    let bodies = vec!["poster bytes".repeat(4096); LOADS * ROUNDS];
+    let (base, _requests) = server::serve(bodies).unwrap();
+    let cache = ImageCache::new(&dir, 1024 * 1024);
+    for round in 0..ROUNDS {
+        let url = format!("{base}/poster-{round}.jpg");
+        let start = std::sync::Barrier::new(LOADS);
+        let results: Vec<_> = std::thread::scope(|scope| {
+            let loads: Vec<_> = (0..LOADS)
+                .map(|_| {
+                    scope.spawn(|| {
+                        start.wait();
+                        cache.fetch(&url)
+                    })
+                })
+                .collect();
+            loads.into_iter().map(|load| load.join().unwrap()).collect()
+        });
+        for result in results {
+            assert_eq!(result.unwrap(), cache.path(&url));
+        }
+        let left: Vec<PathBuf> = fs::read_dir(&dir)
+            .unwrap()
+            .map(|entry| entry.unwrap().path())
+            .collect();
+        assert_eq!(left, [cache.path(&url)], "only the image is left");
+        fs::remove_dir_all(&dir).unwrap();
+    }
+}

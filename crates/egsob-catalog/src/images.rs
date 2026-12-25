@@ -5,6 +5,7 @@ use std::fmt::Write as _;
 use std::fs::{self, File};
 use std::io::{self, Read};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, SystemTime};
 
 use sha2::{Digest, Sha256};
@@ -16,6 +17,9 @@ pub const IMAGES_DIR: &str = "/var/lib/egsob/images";
 
 /// The most the images may take on disk: 200 MiB.
 pub const MAX_IMAGES: u64 = 200 * 1024 * 1024;
+
+/// The number of the next partial download (see [`ImageCache::fetch`]).
+static NEXT_PART: AtomicU64 = AtomicU64::new(0);
 
 /// The most of one image that is downloaded: 5 MiB.
 const MAX_IMAGE: u64 = 5 * 1024 * 1024;
@@ -96,7 +100,11 @@ impl ImageCache {
                 message: error.to_string(),
             })?;
         fs::create_dir_all(&self.dir).map_err(|error| io_error(&self.dir, &error))?;
-        let partial = path.with_extension("part");
+        // Each download has its own partial file: two loads of one image at once both succeed.
+        let partial = path.with_extension(format!(
+            "{}.part",
+            NEXT_PART.fetch_add(1, Ordering::Relaxed)
+        ));
         fs::write(&partial, &bytes)
             .and_then(|()| fs::rename(&partial, &path))
             .map_err(|error| io_error(&path, &error))?;
@@ -113,7 +121,10 @@ impl ImageCache {
         let mut files = Vec::new();
         for entry in fs::read_dir(&self.dir)? {
             let entry = entry?;
-            let metadata = entry.metadata()?;
+            // A file another load renamed or removed meanwhile is not counted.
+            let Ok(metadata) = entry.metadata() else {
+                continue;
+            };
             if metadata.is_file() {
                 files.push((metadata.modified()?, metadata.len(), entry.path()));
             }
@@ -124,8 +135,10 @@ impl ImageCache {
             if total <= self.limit {
                 break;
             }
-            fs::remove_file(path)?;
-            total -= size;
+            match fs::remove_file(path) {
+                Err(error) if error.kind() != io::ErrorKind::NotFound => return Err(error),
+                _ => total -= size,
+            }
         }
         Ok(())
     }
