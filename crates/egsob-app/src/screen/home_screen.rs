@@ -8,7 +8,9 @@
 use std::rc::Rc;
 use std::time::Instant;
 
-use egsob_core::{Action, CatalogQueries, HomeFeed, MediaKind, Poster, Query, log};
+use egsob_core::{
+    Action, CatalogQueries, HomeFeed, MediaKind, Poster, Query, ScriptCatalogs, Store, log,
+};
 use slint::{Model, ModelRc, VecModel};
 
 use super::details::{DetailsState, Outcome, Play};
@@ -41,6 +43,8 @@ pub(super) struct HomeScreen {
     open: bool,
     feed: HomeFeed,
     queries: CatalogQueries,
+    /// The add-ons with catalogs that were on at start (Chat Master D-470).
+    scripts: ScriptCatalogs,
     /// The grid or search results shown instead of Home's rows, and its message.
     page: Option<(Page, &'static str)>,
     /// The focus goes to the rows once they come.
@@ -66,12 +70,14 @@ pub(super) struct HomeScreen {
 }
 
 impl HomeScreen {
-    /// Home, open, its rows coming from `feed` and its grids from `queries`.
-    pub(super) fn new(feed: HomeFeed, queries: CatalogQueries) -> Self {
+    /// Home, open, its rows and grids coming from TMDB, the Stremio add-ons in `store` and
+    /// the catalogs of `scripts`.
+    pub(super) fn new(store: Option<&Store>, scripts: ScriptCatalogs) -> Self {
         Self {
             open: true,
-            feed,
-            queries,
+            feed: HomeFeed::start_with(store, scripts.clone()),
+            queries: CatalogQueries::start_with(store, scripts.clone()),
+            scripts,
             page: None,
             to_rows: false,
             no_key: false,
@@ -279,8 +285,9 @@ pub(super) fn show(window: &Placeholder, state: &mut State, screen: &Screen) {
     }
     let stremio = state.settings.take_stremio_changed();
     if stremio || (state.home.logged.is_none() && state.home.no_key) {
-        state.home.feed = HomeFeed::start(state.settings.store());
-        state.home.queries = CatalogQueries::start(state.settings.store());
+        let scripts = state.home.scripts.clone();
+        state.home.feed = HomeFeed::start_with(state.settings.store(), scripts.clone());
+        state.home.queries = CatalogQueries::start_with(state.settings.store(), scripts);
     }
     rows(state);
     entry::show(window, &state.home);
