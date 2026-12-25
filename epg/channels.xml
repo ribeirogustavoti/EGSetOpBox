@@ -9,4 +9,7 @@
   <channel site="mon-programme-tv.be" site_id="1916/programme-television-tipik" lang="fr" xmltv_id="Tipik.be@SD">Tipik</channel>
   <channel site="telenet.tv" site_id="latrois" lang="fr" xmltv_id="LaTrois.be@SD">La Trois</channel>
   <channel site="meo.pt" site_id="RTPN" lang="pt" xmltv_id="RTPNoticias.pt@HD">RTP Notícias</channel>
+  <channel site="pickx.be" site_id="UID50073" lang="fr" xmltv_id="France24.fr@French">France 24 Français</channel>
+  <channel site="telenet.tv" site_id="tv5monde" lang="fr" xmltv_id="TV5MondeEurope.fr@SD">TV5Monde</channel>
+  <channel site="meo.pt" site_id="FR24I" lang="en" xmltv_id="France24.fr@English">France 24 English</channel>
 </channels>

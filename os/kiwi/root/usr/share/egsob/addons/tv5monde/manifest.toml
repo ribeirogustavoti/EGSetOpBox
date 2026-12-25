@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# First-party channel add-on (Chat Master D-466): the YouTube live of TV5Monde (its own HLS
+# stream refuses Belgium). Number 31 in group France.
+
+[addon]
+id = "tv5monde"
+name = "TV5Monde"
+version = "1.0.0"
+api = 1
+description = "TV5Monde, live on YouTube"
+languages = ["fr"]
+
+[[channel]]
+name = "TV5Monde"
+youtube = "@TV5MONDE"
+number = 31
+group = "France"
+epg_id = "TV5MondeEurope.fr@SD"

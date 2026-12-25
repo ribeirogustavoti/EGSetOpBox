@@ -133,7 +133,10 @@ fn the_shipped_addons_give_their_numbered_channels() {
             (5, "Tipik", "Belgique"),
             (6, "La Trois", "Belgique"),
             (10, "RTP Notícias", "Portugal"),
-            (11, "RTP Mundo", "Portugal")
+            (11, "RTP Mundo", "Portugal"),
+            (30, "France 24 Français", "France"),
+            (31, "TV5Monde", "France"),
+            (43, "France 24 English", "International")
         ]
     );
     let protected: Vec<bool> = (channels.iter())
@@ -141,9 +144,11 @@ fn the_shipped_addons_give_their_numbered_channels() {
         .collect();
     assert_eq!(
         protected,
-        [false, false, false, true, true, true, false, false]
+        [
+            false, false, false, true, true, true, false, false, false, false, false
+        ]
     );
-    assert_eq!(addons.guide_channels().len(), 6);
+    assert_eq!(addons.guide_channels().len(), 9);
 }
 
 #[test]
