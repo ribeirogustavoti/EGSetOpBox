@@ -125,7 +125,10 @@ pub(crate) fn open(source: &TorrentSource, wanted: &Weak<()>) -> Result<Stream, 
     if let Some((engine, stream)) = ended {
         engine.stop(stream);
     }
-    Ok(Stream { video, audio: None })
+    Ok(Stream {
+        video,
+        ..Stream::default()
+    })
 }
 
 /// Ends the torrent that plays, unless the player now plays `url`, its address.

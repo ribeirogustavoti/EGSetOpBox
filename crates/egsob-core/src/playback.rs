@@ -8,7 +8,7 @@ mod tracks;
 
 pub use tracks::{SUBTITLE_SIZE_SETTING, SubtitleSize, Track, TrackKind};
 
-use egsob_player::{Margins, Player, PlayerConfig, PlayerEvent, VideoRenderer};
+use egsob_player::{Margins, Player, PlayerConfig, PlayerEvent, StreamHeaders, VideoRenderer};
 
 use crate::error::CoreError;
 use crate::live::Stream;
@@ -86,17 +86,24 @@ impl Playback {
         self.player.load(url).map_err(CoreError::service)
     }
 
-    /// Starts playing a resolved live `stream`, with its separate audio when it has one,
-    /// replacing the current item (Chat Master D-232, D-234).
+    /// Starts playing a resolved live `stream`, with its separate audio when it has one and
+    /// the headers its add-on names, replacing the current item (Chat Master D-232, D-234,
+    /// D-465).
     ///
     /// # Errors
     ///
     /// When libmpv rejects the command.
     pub fn load_stream(self, stream: &Stream) -> Result<(), CoreError> {
         torrent::release_unless(Some(&stream.video));
-        self.player
-            .load_with_audio(&stream.video, stream.audio.as_deref())
-            .map_err(CoreError::service)
+        let headers = StreamHeaders {
+            user_agent: stream.headers.user_agent.clone(),
+            referer: stream.headers.referer.clone(),
+        };
+        let audio = stream.audio.as_deref();
+        (self
+            .player
+            .load_with_headers(&stream.video, audio, &headers))
+        .map_err(CoreError::service)
     }
 
     /// Returns the next playback event without waiting, or `None` when there is none.

@@ -150,9 +150,20 @@ fn a_script_channel_resolves_when_it_plays() {
     };
     let stream = Stream {
         video: "https://example.org/scripted.m3u8".to_owned(),
-        audio: None,
+        ..Stream::default()
     };
     assert_eq!(wait(&LiveResolve::start_script(script)), Some(Ok(stream)));
+    fs::write(
+        dir.join("addons/test.multi/main.rhai"),
+        r#"fn live() { #{ url: "https://example.org/scripted.m3u8", user_agent: "Mozilla/5.0" } }"#,
+    )
+    .unwrap();
+    let Some(Ok(stream)) = wait(&LiveResolve::start_script(script)) else {
+        panic!("the script with headers did not resolve");
+    };
+    assert_eq!(stream.video, "https://example.org/scripted.m3u8");
+    assert_eq!(stream.headers.user_agent.as_deref(), Some("Mozilla/5.0"));
+    assert_eq!(stream.headers.referer, None);
     fs::write(
         dir.join("addons/test.multi/main.rhai"),
         "fn live() { throw \"down\" }",
