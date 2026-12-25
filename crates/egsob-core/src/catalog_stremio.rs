@@ -77,7 +77,7 @@ pub(crate) fn meta_details(
 }
 
 /// Puts `meta`'s facts, background and episodes in `details`.
-fn fill(cache: &ImageCache, details: &mut TitleDetails, meta: Meta) {
+pub(crate) fn fill(cache: &ImageCache, details: &mut TitleDetails, meta: Meta) {
     details.year = meta.year;
     details.runtime_minutes = meta.runtime_minutes;
     details.genres = meta.genres;

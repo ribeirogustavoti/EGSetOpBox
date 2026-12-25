@@ -3,10 +3,17 @@
 //! titles are shown and played as a Stremio add-on's are, with the add-on's id as their
 //! `addon` and `<add-on id>:<title id>` as their id.
 
-use egsob_addons::{Catalog, Context, ScriptCall, ScriptTitle, run_catalog};
+use egsob_addons::{
+    AddonError, Catalog, Context, ScriptCall, ScriptMeta, ScriptTitle, run_catalog, run_meta,
+    run_streams,
+};
+use egsob_catalog::{ImageCache, Meta, MetaPreview, Video};
 
-use crate::home::{HomeRow, MediaKind, Poster, StremioTitle};
+use crate::catalog::TitleDetails;
+use crate::catalog_stremio::{StreamChoice, fill};
+use crate::home::{HomeRow, MediaKind, Poster, StremioTitle, fetch_image};
 use crate::log;
+use crate::test_media::TestSource;
 
 /// The add-ons with catalogs that are on.
 #[derive(Debug, Clone, Default)]
@@ -67,6 +74,83 @@ impl ScriptCatalogs {
         }
         rows
     }
+
+    /// The details of `poster` when it is a title of one of these add-ons, from its `meta`.
+    pub(crate) fn details(
+        &self,
+        cache: &ImageCache,
+        poster: &Poster,
+    ) -> Option<Result<TitleDetails, AddonError>> {
+        let title = poster.stremio.as_ref()?;
+        let (addon, id) = self.own(&title.id)?;
+        let meta = run_meta(&addon.call, &Context::default(), id);
+        Some(meta.map(|meta| details(cache, poster.clone(), &addon.call.id, meta)))
+    }
+
+    /// The streams of the title or episode `id` when it is one of these add-ons'; a script that
+    /// fails gives none and is written to the journal.
+    pub(crate) fn streams(&self, id: &str) -> Option<Vec<StreamChoice>> {
+        let (addon, own) = self.own(id)?;
+        let found = run_streams(&addon.call, &Context::default(), own).unwrap_or_else(|error| {
+            log::warn(&format!("add-on {}: streams: {error}", addon.call.id));
+            Vec::new()
+        });
+        let choices = found.into_iter().map(|stream| StreamChoice {
+            addon: addon.name.clone(),
+            name: stream.name,
+            title: stream.title,
+            source: Some(TestSource::Url(stream.url)),
+        });
+        Some(choices.collect())
+    }
+
+    /// The add-on whose id starts `id`, and the rest of `id`.
+    fn own<'a>(&self, id: &'a str) -> Option<(&ScriptAddon, &'a str)> {
+        let (addon, own) = id.split_once(':')?;
+        let addon = self.addons.iter().find(|a| a.call.id == addon)?;
+        Some((addon, own))
+    }
+}
+
+/// `meta` as the details of `poster`, its episodes' ids starting with `addon:`.
+fn details(cache: &ImageCache, mut poster: Poster, addon: &str, meta: ScriptMeta) -> TitleDetails {
+    poster.title.clone_from(&meta.title.name);
+    poster.poster_url = meta.title.poster.clone().or(poster.poster_url);
+    poster.image = fetch_image(cache, poster.poster_url.as_deref());
+    let id = format!("{addon}:{}", meta.title.id);
+    let videos = (meta.videos.into_iter()).map(|video| Video {
+        id: format!("{addon}:{}", video.id),
+        name: video.name,
+        season: Some(video.season),
+        episode: Some(video.episode),
+    });
+    let meta = Meta {
+        preview: MetaPreview {
+            id: id.clone(),
+            kind: String::new(),
+            name: meta.title.name,
+            poster: meta.title.poster,
+        },
+        year: meta.year,
+        runtime_minutes: meta.runtime_minutes,
+        genres: meta.genres,
+        overview: meta.overview,
+        background: meta.background,
+        videos: videos.collect(),
+    };
+    let mut details = TitleDetails {
+        poster,
+        year: None,
+        runtime_minutes: None,
+        genres: Vec::new(),
+        overview: String::new(),
+        backdrop: None,
+        seasons: Vec::new(),
+        stream_id: Some(id),
+        episodes: Vec::new(),
+    };
+    fill(cache, &mut details, meta);
+    details
 }
 
 /// A title of the add-on `addon` as a poster.

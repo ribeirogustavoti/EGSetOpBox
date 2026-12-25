@@ -12,6 +12,7 @@ use egsob_catalog::{
     Details, IMAGE_BASE, IMAGES_DIR, ImageCache, Kind, MAX_IMAGES, TMDB_API, Tmdb,
 };
 
+use crate::catalog_script::ScriptCatalogs;
 use crate::catalog_stremio::{StreamChoice, meta_details, streams};
 use crate::home::{HomeRow, MediaKind, Poster, TMDB_KEY, fetch_image, poster};
 use crate::log;
@@ -163,13 +164,30 @@ impl CatalogQueries {
     /// `/var/lib/egsob/images`.
     #[must_use]
     pub fn start(store: Option<&Store>) -> Self {
-        Self::start_from((TMDB_API, IMAGE_BASE), Path::new(IMAGES_DIR), store)
+        Self::start_with(store, ScriptCatalogs::default())
+    }
+
+    /// Starts answering as [`CatalogQueries::start`] does; the titles of `scripts`' catalogs
+    /// (Chat Master D-470) get their details and streams from their add-on.
+    #[must_use]
+    pub fn start_with(store: Option<&Store>, scripts: ScriptCatalogs) -> Self {
+        Self::start_from(
+            (TMDB_API, IMAGE_BASE),
+            Path::new(IMAGES_DIR),
+            store,
+            scripts,
+        )
     }
 
     /// Starts answering queries from the TMDB API and image host in `tmdb` and from the
     /// Stremio add-ons in `store` that are on, with the images in `images`.
     #[must_use]
-    pub fn start_from(tmdb: (&str, &str), images: &Path, store: Option<&Store>) -> Self {
+    pub fn start_from(
+        tmdb: (&str, &str),
+        images: &Path,
+        store: Option<&Store>,
+        scripts: ScriptCatalogs,
+    ) -> Self {
         let (queries, asked) = mpsc::channel::<Query>();
         let (answer, answers) = mpsc::channel();
         let key = store.and_then(|store| store.secret(TMDB_KEY).ok().flatten());
@@ -180,10 +198,17 @@ impl CatalogQueries {
             for query in asked {
                 let sent = match (query, &tmdb) {
                     (Query::Streams { kind, id }, _) => {
-                        let streams = streams(&addons, kind, &id);
+                        let streams =
+                            (scripts.streams(&id)).unwrap_or_else(|| streams(&addons, kind, &id));
                         answer.send(Answer::Streams { id, streams }).is_ok()
                     }
-                    (Query::Meta(poster), _) => answer_meta(&cache, poster, &answer),
+                    (Query::Meta(poster), _) => match scripts.details(&cache, &poster) {
+                        Some(Ok(details)) => {
+                            answer.send(Answer::Details(Box::new(details))).is_ok()
+                        }
+                        Some(Err(error)) => failed(&poster.title, &error, &answer),
+                        None => answer_meta(&cache, poster, &answer),
+                    },
                     (Query::Search(text), tmdb) if tmdb.is_some() || !addons.is_empty() => {
                         search(tmdb.as_ref(), &addons, &cache, text, &answer)
                     }
