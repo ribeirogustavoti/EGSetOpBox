@@ -6,7 +6,7 @@ use std::io;
 
 use egsob_addons::{
     AddonError, Context, ScriptCall, ScriptStreamItem, ScriptTitle, ScriptVideo, run_catalog,
-    run_meta, run_streams,
+    run_meta, run_streams, run_streams_keeping,
 };
 
 const SCRIPT: &str = r#"
@@ -30,6 +30,17 @@ const SCRIPT: &str = r#"
     }
     fn streams(id) {
         if id == "number" { return 42; }
+        if id == "keep" { keep_session(session() + "+"); }
+        if id == "protected" {
+            return [
+                #{ url: "https://cdn.example/a.mpd", name: "Wrapped", licence: #{
+                    url: "https://lic.example/graphql", headers: #{ authorization: session() },
+                    body: `{"c":"{challenge}"}`, answer: "data.l",
+                } },
+                #{ url: "https://cdn.example/b.mpd", name: "Direct", licence: "https://lic.example/wv" },
+                #{ url: "https://cdn.example/c.mpd", name: "Plain", licence: "http://lic.example/wv" },
+            ];
+        }
         [
             #{ url: "https://cdn.example/" + id + ".m3u8", name: "Example", title: "720p" },
             #{ url: "http://cdn.example/plain.m3u8", name: "Plain" },
@@ -124,6 +135,7 @@ fn streams_keep_only_https_urls() {
             url: "https://cdn.example/e1.m3u8".to_owned(),
             name: "Example".to_owned(),
             title: "720p".to_owned(),
+            licence: None,
         }]
     );
     match run_streams(&run, &Context::default(), "number") {
@@ -132,5 +144,51 @@ fn streams_keep_only_https_urls() {
         }
         other => panic!("expected a script error, got {other:?}"),
     }
+    fs::remove_dir_all(run.folder).ok();
+}
+
+#[test]
+fn a_stream_carries_its_licence_and_a_plain_one_is_left_out() {
+    let run = call("protected").unwrap();
+    let context = Context {
+        session: "token".to_owned(),
+        ..Context::default()
+    };
+    let streams = run_streams(&run, &context, "protected").unwrap();
+    let names: Vec<&str> = streams.iter().map(|s| s.name.as_str()).collect();
+    assert_eq!(names, vec!["Wrapped", "Direct"]);
+    let wrapped: serde_json::Value =
+        serde_json::from_str(streams[0].licence.as_deref().unwrap()).unwrap();
+    assert_eq!(
+        wrapped,
+        serde_json::json!({
+            "url": "https://lic.example/graphql",
+            "headers": { "authorization": "token" },
+            "body": r#"{"c":"{challenge}"}"#,
+            "answer": "data.l",
+        })
+    );
+    assert_eq!(
+        streams[1].licence.as_deref(),
+        Some("https://lic.example/wv")
+    );
+    fs::remove_dir_all(run.folder).ok();
+}
+
+#[test]
+fn streams_keeping_leave_the_kept_session_in_the_context() {
+    let run = call("keeping").unwrap();
+    let mut context = Context {
+        session: "s".to_owned(),
+        ..Context::default()
+    };
+    run_streams(&run, &context, "keep").unwrap();
+    assert_eq!(context.session, "s");
+    run_streams_keeping(&run, &mut context, "keep").unwrap();
+    assert_eq!(context.session, "s+");
+    run_streams_keeping(&run, &mut context, "keep").unwrap();
+    assert_eq!(context.session, "s++");
+    run_streams_keeping(&run, &mut context, "e1").unwrap();
+    assert_eq!(context.session, "s++");
     fs::remove_dir_all(run.folder).ok();
 }

@@ -4,7 +4,7 @@
 
 use rhai::{Array, Dynamic, Map};
 
-use crate::script::run_with;
+use crate::script::{licence, run_keeping, run_with};
 use crate::{AddonError, Context, ScriptCall};
 
 /// A title of a catalog.
@@ -61,6 +61,9 @@ pub struct ScriptStreamItem {
     pub name: String,
     /// What it is, e.g. `Français · 720p`.
     pub title: String,
+    /// The licence server of a DASH stream protected by Widevine, as the helper reads it
+    /// (Chat Master D-476).
+    pub licence: Option<String>,
 }
 
 /// The titles of the catalog `catalog`.
@@ -112,7 +115,8 @@ pub fn run_meta(call: &ScriptCall, context: &Context, id: &str) -> Result<Script
     })
 }
 
-/// The streams that play the title or episode `id`; those without an HTTPS URL are left out.
+/// The streams that play the title or episode `id`; those without an HTTPS URL, or with a
+/// licence server that is not one, are left out.
 ///
 /// # Errors
 /// [`AddonError::Script`] when the script fails or returns something else; [`AddonError::Told`]
@@ -122,14 +126,36 @@ pub fn run_streams(
     context: &Context,
     id: &str,
 ) -> Result<Vec<ScriptStreamItem>, AddonError> {
-    let value = run_named(call, context, "streams", id)?;
+    run_streams_keeping(call, &mut context.clone(), id)
+}
+
+/// Like [`run_streams`]; what the script keeps becomes `context`'s session, e.g. a service's
+/// token, which the next run finds again (Chat Master D-476).
+///
+/// # Errors
+/// As [`run_streams`].
+pub fn run_streams_keeping(
+    call: &ScriptCall,
+    context: &mut Context,
+    id: &str,
+) -> Result<Vec<ScriptStreamItem>, AddonError> {
+    let call = ScriptCall {
+        function: "streams".to_owned(),
+        ..call.clone()
+    };
+    let value = run_keeping(&call, context, (id.to_owned(),))?;
     let items = items(&value, "streams")?;
     let streams = items.iter().filter_map(|item| {
         let map = item.read_lock::<Map>()?;
+        let licence = match map.get("licence") {
+            Some(given) => Some(licence("streams", given).ok()?),
+            None => None,
+        };
         Some(ScriptStreamItem {
             url: https(&map, "url")?,
             name: text(&map, "name").unwrap_or_default(),
             title: text(&map, "title").unwrap_or_default(),
+            licence,
         })
     });
     Ok(streams.collect())
