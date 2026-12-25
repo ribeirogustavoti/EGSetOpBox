@@ -50,7 +50,7 @@ Act as a senior software engineer experienced in embedded Linux, TV/set-top-box 
 | D-17 | Channel types | `youtube`, `hls`, `dash`, `direct`, each optionally with a Rhai resolver that obtains the current URL **at play time**. |
 | D-18 | Stable references | Never store final stream URLs; store stable identities (YouTube channel ID/handle, broadcaster page/API endpoint) and resolve on Play. |
 | D-19 | YouTube | **yt-dlp** resolves at play time (through mpv / the resolver); the box keeps **its own yt-dlp copy and self-updates it** on a schedule. **YouTube Data API is optional** (later add-on for search/listing). Implemented in M1 (D-167, D-168). |
-| D-20 | DRM | DRM is **never circumvented**: no key extraction, no reimplemented or leaked CDM. The one exception to "not supported" is **RTBF Auvio's live channels through Google's unmodified Widevine module** (D-350). For every other stream the resolver detects DRM in HLS/DASH manifests and the UI shows "DRM-protected – not playable" (D-309). RTBF Auvio: D-350…D-352. |
+| D-20 | DRM | DRM is **never circumvented**: no key extraction, no reimplemented or leaked CDM. The exceptions to "not supported" are **RTBF Auvio's live channels** (D-350) and **Brasil Paralelo** (D-474), through Google's unmodified Widevine module. For every other stream the resolver detects DRM in HLS/DASH manifests and the UI shows "DRM-protected – not playable" (D-309). RTBF Auvio: D-350…D-352. |
 | D-21 | Database | **SQLite via rusqlite**. |
 | D-22 | Secrets | **Encrypted in the database** (AEAD, e.g. XChaCha20-Poly1305) with a key file readable only by the service user. |
 | D-23 | Profiles | **Single user**. |
@@ -504,6 +504,9 @@ Act as a senior software engineer experienced in embedded Linux, TV/set-top-box 
 | D-471 | The `arte` add-on | `arte` 1.0.0 (API 3, no channels), `net_allow` `api.arte.tv`, catalogs **`documentaries`** (Arte's page `DOR`), **`news`** (`ACT`) and **`newest`** (`MOST_RECENT`; `new` is a Rhai keyword), shown as `Documentaries · Arte`, `News · Arte`, `New on Arte · Arte`. `catalog` reads `https://api.arte.tv/api/emac/v4/fr/app/pages/<code>` with the public bearer token of Arte's TV app (D-469) and takes the first **40** distinct programmes that have video streams, `title – subtitle`, poster `300x450` (Arte's image service crops to that size); a collection (`RC-…`) is a series, whose `meta` reads `tv/collections/<id>` and lists the zone `collection_videos_<id>` as its episodes. A programme's `meta` and `streams` read `https://api.arte.tv/api/player/v2/config/fr/<programId>` **without the token** (with it Arte answers 403); a programme refused for the viewer's country throws Arte's own message. `[script] test` is `test`: the first newest programme's stream (D-467). Tested on 2026-12-25 from Belgium: 40, 40 and 12 titles, details and 720p streams, a series' 6 episodes, on the VM from Home to playing in 2.3 s. |
 | D-472 | Posters loaded twice at once | Home loads its rows twice at start (no TMDB key), and both loads fetched the same posters into the same `<hash>.part` file, so one of them failed (16 of 92 Arte posters on the VM, 2026-12-25). `ImageCache::fetch` now writes each download to its own numbered partial file, and `trim` skips a file that another load renamed or removed meanwhile. |
 | D-473 | A failed DRM check's warning | The VM smoke test of 2026-12-25 failed `addresses` (D-399, D-411): Rai News 24's DRM check fetched its first variant, named `../../../598326/…` with an Akamai token in its path, without resolving the dot segments, got 404, and its warning held the whole address. Now the DRM check's join resolves `.` and `..` (RFC 3986 §5.2.4), and core writes an HTTP failure as `DRM check: <message>`, without the address. |
+| D-474 | Widevine for Brasil Paralelo | The engineer's choice (2026-12-25), widening D-20: EGSetOpBox plays **Brasil Paralelo's** protected titles through Google's unmodified Widevine module, as it does Auvio's channels (D-350…D-352), with the engineer's own account typed on the box and kept as encrypted secrets (D-22). Allowed and forbidden as in D-350. Brasil Paralelo's live broadcasts are **one Live TV channel, `Brasil Paralelo`, number 50, group `Brasil`**, which plays the broadcast on air or says that there is none. O-41 closed. |
+| D-475 | The `brasilparalelo` add-on | Tested from Belgium on 2026-12-25 with the engineer's account. `brasilparalelo` 1.0.0 (API 3), `net_allow` `hermes.brasilparalelo.com.br` (Brasil Paralelo's GraphQL API, as its TV app uses it), `account = "brasilparalelo"`, `account_label = "E-mail"`. **Login:** the mutation `login(input: { email, password })` gives a token (about 41 days), sent as `authorization` with `BP-CLIENT-ID: web`; the script keeps it as its session, and a refused login stops the box from trying again (D-372). **Channel 50:** `live` takes the first of `lives` whose `status` is `active` and plays its `mux_playback_url` (Mux HLS), else "Brasil Paralelo has no live broadcast now". **Rows** (Portuguese), from the TV app's pages without an account: **`Lançamentos`** (`home` / `lancamentos`), **`Épicos BP`** (`producoes` / `comece-por-aqui-epicos-bp`), **`Essenciais BP`** (`home` / `essenciais-bp`) and **`Buscando a verdade`** (`home` / `buscando-a-verdade`); each card is a playlist, named by one batched `playlist(slug)` request, poster from Brasil Paralelo's Cloudinary (`w_300`). **Details:** `playlist(slug)`: one media is a film, more are a series' episodes. **Streams:** `media(media_id, playlistslug) { manifest(type: "mpd") }` with the token gives a DASH manifest at `stream.brasilparalelo.com.br`, up to 1080p, Portuguese audio; its licence is the GraphQL query `drm_license_v_2(drm_type: "widevine", license_challenge, media_id)` (D-476). Left out: the `Filmes` page (BP Select films, which the engineer's plan does not include) and the courses. **`[script] test`** is `test`: the first row's titles load **without an account**, an exception to D-370, because Brasil Paralelo gives no stream without one. **Known:** the session is kept in memory only, so each start of `egsob` logs in again; Brasil Paralelo answers repeated logins with HTTP 429 for a while. |
+| D-476 | Wrapped licences, numbered and clear films | **Licence server:** a script's `licence` is an HTTPS URL (the module's message is posted as it is, D-354) or **`#{ url, headers, body, answer }`**: `body` is JSON with **`{challenge}`** where the message goes in base64, `headers` are sent with each request, and the licence is the base64 text at the dotted path `answer` of the JSON answer; a JSON answer without it gives its own `message`. The add-on checks the map and gives the helper one line of JSON. An API 3 stream (`streams(id)`, D-470) may carry the same `licence`, and then plays through the helper; it runs with the add-on's account, and the session that it keeps is there at the next run. **Numbered films:** a static DASH manifest whose `SegmentTemplate` names its files by `$Number$` (no `SegmentTimeline`) plays as a film: `$RepresentationID$` replaced, `ceil(mediaPresentationDuration × timescale / duration)` segments from `startNumber`. **Clear films:** a track without encryption (`encv`/`enca`) is written as it is, and a film whose tracks are all clear plays without a licence (Brasil Paralelo marks some clear titles as Widevine). Tested 2026-12-25: Pátria Educadora (encrypted, licence 0.69 s, 1080p) and A Divina Comédia: Inferno (clear, 0.50 s) on the VM. |
  
 ---
  
@@ -697,7 +700,7 @@ test = "one"                    # optional: a function that checks an update (D-
 | O-38 | Whether the Pi 4's Bluetooth comes up on Fedora 44 (`hci0`; Fedora ships no `BCM4345C0` `.hcd` patch, only the Wi-Fi files) and whether a speaker plays smoothly with Wi-Fi on 2.4 GHz (D-449). | M8 Pi check |
 | O-39 | ~~Why the guide's picture is a tall box on the Pi and the Bravia (D-450).~~ **Resolved → D-458 (the mask left of the picture, without an `x`, was centred over it).** | — |
 | O-40 | Whether RTP1 can play: its HLS asks for a castLabs DRMtoday key (`skd://drmtoday…`, 2026-12-25); a DASH stream with Widevine would go through the helper (D-352). | After Brasil Paralelo (M13 wave 4) |
-| O-41 | How Brasil Paralelo streams: DRM or not (assumed Widevine, like Auvio), its login, its API for lives and the catalog; its Android TV app is "unavailable" (its FAQ, August 2026). | M13 wave 4 |
+| O-41 | Closed 2026-12-25 by D-474…D-476: Brasil Paralelo plays with the engineer's account; documentaries are DASH with Widevine or clear, lives are Mux HLS. | — |
  
 ---
  
@@ -1417,7 +1420,7 @@ Decisions: D-456, D-457. Epics: E12.0 docs and tooling, E12.1 fixes from the Pi,
 
 ### M13 — World TV & Brasil Paralelo
 
-Decisions: D-462…D-473. Epics: E13.0 docs and version, E13.1 a stream's headers, E13.2 free channels, E13.3 RAI (and Arte live, left out: D-469), E13.4 add-on API 3 (catalogs) and Arte on demand, E13.5 Brasil Paralelo. Planned and run under D-456.
+Decisions: D-462…D-476. Epics: E13.0 docs and version, E13.1 a stream's headers, E13.2 free channels, E13.3 RAI (and Arte live, left out: D-469), E13.4 add-on API 3 (catalogs) and Arte on demand, E13.5 Brasil Paralelo. Planned and run under D-456.
 
 | ID | Title | Epic | Deps |
 |---|---|---|---|
@@ -1442,7 +1445,16 @@ Decisions: D-462…D-473. Epics: E13.0 docs and version, E13.1 a stream's header
 | M13-19 | `Add-ons — Arte on demand` (D-471) | E13.4 | 17, 18 |
 | M13-20 | `Resolver — a variant's dot segments are resolved` (D-473) | E13.3 | 19 |
 | M13-21 | `Core — a failed DRM check's warning holds no address` (D-473) | E13.3 | 20 |
-| — | Wave 4: Brasil Paralelo, its account, lives (50+) and documentaries (O-41); then RTP1 (O-40) | E13.5 | wave 3 |
+| M13-22 | `Docs — record wave 4's decisions` (D-474…D-476) | E13.0 | 21 |
+| M13-23 | `Widevine — a licence server may take the message inside JSON` (D-476) | E13.5 | 22 |
+| M13-24 | `Widevine — licences are asked as their server wants` (D-476) | E13.5 | 23 |
+| M13-25 | `Widevine — a DASH manifest may number its files` (D-476) | E13.5 | 24 |
+| M13-26 | `Widevine — numbered and clear films play` (D-476) | E13.5 | 25 |
+| M13-27 | `Add-ons — a licence server in JSON, and a catalog's protected streams` (D-476) | E13.5 | 26 |
+| M13-28 | `Core — a catalog's streams run with its account and through Widevine` (D-476) | E13.5 | 27 |
+| M13-29 | `Add-ons — Brasil Paralelo: its account, its live channel and its rows` (D-474, D-475) | E13.5 | 28 |
+| M13-30 | `Add-ons — Brasil Paralelo: details and streams` (D-475) | E13.5 | 29 |
+| — | Then RTP1 (O-40) | E13.5 | wave 4 |
 | — | Wave 5: version 0.13.0, smoke checks, Pi check, tag | E13.0 | wave 4 |
 ---
  
@@ -1565,3 +1577,4 @@ when the session ends.
 - **v85 (2026-12-25):** D-468 (RAI: Rai News 24 only, the `rai` add-on), D-469 (Arte live left out, Arte on demand first in wave 3), O-32 closed, §8 M13-09…M13-11 and wave 3.
 - **v86 (2026-12-25):** D-470 (add-on API 3: catalogs), D-471 (the `arte` add-on), D-472 (posters loaded twice at once), §8 M13-12…M13-19.
 - **v87 (2026-12-25):** D-473 (a failed DRM check's warning), §8 M13-20 and M13-21.
+- **v88 (2026-12-25):** D-20 widened to Brasil Paralelo; added D-474 (Widevine for Brasil Paralelo), D-475 (the `brasilparalelo` add-on), D-476 (wrapped licences, numbered and clear films); O-41 closed; §8 M13-22…M13-30.
