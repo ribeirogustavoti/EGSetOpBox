@@ -134,6 +134,7 @@ fn the_shipped_addons_give_their_numbered_channels() {
             (6, "La Trois", "Belgique"),
             (10, "RTP Notícias", "Portugal"),
             (11, "RTP Mundo", "Portugal"),
+            (20, "Rai News 24", "Italia"),
             (30, "France 24 Français", "France"),
             (31, "TV5Monde", "France"),
             (32, "Euronews Français", "France"),
@@ -148,7 +149,7 @@ fn the_shipped_addons_give_their_numbered_channels() {
         .collect();
     assert_eq!(protected[..6], [false, false, false, true, true, true]);
     assert!(protected[6..].iter().all(|protected| !protected));
-    assert_eq!(addons.guide_channels().len(), 12);
+    assert_eq!(addons.guide_channels().len(), 13);
 }
 
 #[test]
