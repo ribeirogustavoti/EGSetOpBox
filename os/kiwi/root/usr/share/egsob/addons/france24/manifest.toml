@@ -1,11 +1,11 @@
 # SPDX-License-Identifier: GPL-3.0-only
-# First-party channel add-on (Chat Master D-466): France 24's own HLS streams, in French
+# First-party channel add-on (Chat Master D-464): France 24's own HLS streams, in French
 # (number 30, group France) and in English (43, International).
 
 [addon]
 id = "france24"
 name = "France 24"
-version = "1.0.0"
+version = "1.0.1"
 api = 1
 description = "France 24 in French and in English, live"
 languages = ["fr", "en"]
