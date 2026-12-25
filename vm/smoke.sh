@@ -260,11 +260,11 @@ main() {
 	check_version
 	check_service
 	check_data
-	# The image ships seven add-ons: three news channels, RTBF Auvio, RTP, France 24 and
-	# TV5Monde (D-291, D-304, D-466).
-	check_journal addons "egsob: add-ons ready (7)"
-	# Their eleven channels (D-305, D-313, D-466).
-	check_journal channels "egsob: channels ready (11)"
+	# The image ships nine add-ons: three news channels, RTBF Auvio, RTP, France 24,
+	# TV5Monde, Euronews and Sky News (D-291, D-304, D-466).
+	check_journal addons "egsob: add-ons ready (9)"
+	# Their fourteen channels (D-305, D-313, D-466).
+	check_journal channels "egsob: channels ready (14)"
 	# The guide feed is downloaded and stored at start (D-311, D-313).
 	check_journal guide "egsob: guide ready ("
 	# The image adds the test Stremio add-on, whose catalog becomes a row of Home (D-337,

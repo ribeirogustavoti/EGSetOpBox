@@ -1,0 +1,25 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# First-party channel add-on (Chat Master D-466): the YouTube lives of Euronews in French
+# (number 32, group France) and in English (44, International).
+
+[addon]
+id = "euronews"
+name = "Euronews"
+version = "1.0.0"
+api = 1
+description = "Euronews in French and in English, live on YouTube"
+languages = ["fr", "en"]
+
+[[channel]]
+name = "Euronews Français"
+youtube = "@euronewsfr"
+number = 32
+group = "France"
+epg_id = "EuronewsFrench.fr@SD"
+
+[[channel]]
+name = "Euronews English"
+youtube = "@euronews"
+number = 44
+group = "International"
+epg_id = "EuronewsEnglish.fr@SD"
