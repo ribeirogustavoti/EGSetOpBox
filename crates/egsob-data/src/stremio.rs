@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! The Stremio add-ons typed in Settings (Chat Master D-332, D-336): their manifest URL,
-//! name, whether each is on, in the order they were added.
+//! The Stremio add-ons (Chat Master D-332, D-336, D-483): their manifest URL, name, whether
+//! each is on and whether it came from the Stremio account; the account's first, then the
+//! box's, each in its order.
 
 use rusqlite::params;
 
@@ -18,6 +19,8 @@ pub struct StremioEntry {
     pub name: String,
     /// Whether it is on.
     pub enabled: bool,
+    /// Whether it came from the Stremio account.
+    pub from_account: bool,
 }
 
 /// The `stremio_addons` table of `database`.
@@ -33,7 +36,8 @@ impl<'a> StremioAddons<'a> {
         Self { database }
     }
 
-    /// Every stored add-on, in the order they were added.
+    /// Every stored add-on but the hidden ones: the account's in the account's order, then
+    /// the box's in the order they were added.
     ///
     /// # Errors
     ///
@@ -43,7 +47,10 @@ impl<'a> StremioAddons<'a> {
         let mut statement = self
             .database
             .connection
-            .prepare("SELECT id, url, name, enabled FROM stremio_addons ORDER BY position, id")
+            .prepare(
+                "SELECT id, url, name, enabled, from_account FROM stremio_addons
+                 WHERE hidden = 0 ORDER BY from_account DESC, position, id",
+            )
             .map_err(sql)?;
         let rows = statement
             .query_map([], |row| {
@@ -52,14 +59,15 @@ impl<'a> StremioAddons<'a> {
                     url: row.get(1)?,
                     name: row.get(2)?,
                     enabled: row.get(3)?,
+                    from_account: row.get(4)?,
                 })
             })
             .map_err(sql)?;
         rows.collect::<Result<_, _>>().map_err(sql)
     }
 
-    /// Stores the add-on at `url` named `name`, on and last; a known `url` gets the new name
-    /// and keeps its place and its flag.
+    /// Stores the add-on at `url` named `name`, on and last; a known `url` gets the new name,
+    /// is shown again when it was hidden, and keeps its place and its flags.
     ///
     /// # Errors
     ///
@@ -71,11 +79,48 @@ impl<'a> StremioAddons<'a> {
                 "INSERT INTO stremio_addons (url, name, enabled, position, added_at)
                  VALUES (?1, ?2, 1,
                          (SELECT COALESCE(MAX(position), 0) + 1 FROM stremio_addons), ?3)
-                 ON CONFLICT (url) DO UPDATE SET name = ?2",
+                 ON CONFLICT (url) DO UPDATE SET name = ?2, hidden = 0",
                 params![url, name, now()],
             )
             .map_err(|source| DataError::sql(format!("store the stremio add-on {name}"), source))?;
         Ok(())
+    }
+
+    /// Makes the account's add-ons those of `addons` (URL and name, in the account's order):
+    /// a new URL is stored on, a known one (the box's too) becomes the account's and keeps
+    /// its flag and whether it is hidden, and the account's others are removed (D-483).
+    ///
+    /// # Errors
+    ///
+    /// [`DataError::Sql`] when it cannot be written; nothing changes then.
+    pub fn mirror(&self, addons: &[(&str, &str)]) -> Result<(), DataError> {
+        let sql = |source| DataError::sql("store the stremio account's add-ons", source);
+        let transaction = self
+            .database
+            .connection
+            .unchecked_transaction()
+            .map_err(sql)?;
+        transaction
+            .execute(
+                "UPDATE stremio_addons SET from_account = 2 WHERE from_account = 1",
+                [],
+            )
+            .map_err(sql)?;
+        for (position, (url, name)) in (1_i64..).zip(addons) {
+            transaction
+                .execute(
+                    "INSERT INTO stremio_addons
+                         (url, name, enabled, position, added_at, from_account)
+                     VALUES (?1, ?2, 1, ?3, ?4, 1)
+                     ON CONFLICT (url) DO UPDATE
+                         SET name = ?2, position = ?3, from_account = 1",
+                    params![url, name, position, now()],
+                )
+                .map_err(sql)?;
+        }
+        (transaction.execute("DELETE FROM stremio_addons WHERE from_account = 2", []))
+            .map_err(sql)?;
+        transaction.commit().map_err(sql)
     }
 
     /// Turns the add-on `id` on or off; nothing happens when there is none.
@@ -94,16 +139,25 @@ impl<'a> StremioAddons<'a> {
         Ok(())
     }
 
-    /// Removes the add-on `id`; nothing happens when there is none.
+    /// Removes the add-on `id`, or hides it when it came from the account (D-483); nothing
+    /// happens when there is none.
     ///
     /// # Errors
     ///
     /// [`DataError::Sql`] when it cannot be written.
     pub fn remove(&self, id: i64) -> Result<(), DataError> {
-        self.database
-            .connection
-            .execute("DELETE FROM stremio_addons WHERE id = ?1", [id])
-            .map_err(|source| DataError::sql(format!("remove the stremio add-on {id}"), source))?;
+        let sql = |source| DataError::sql(format!("remove the stremio add-on {id}"), source);
+        let connection = &self.database.connection;
+        (connection.execute(
+            "UPDATE stremio_addons SET hidden = 1 WHERE id = ?1 AND from_account = 1",
+            [id],
+        ))
+        .map_err(sql)?;
+        (connection.execute(
+            "DELETE FROM stremio_addons WHERE id = ?1 AND from_account = 0",
+            [id],
+        ))
+        .map_err(sql)?;
         Ok(())
     }
 }

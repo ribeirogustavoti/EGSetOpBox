@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! Opening the database and its migrations (Chat Master D-263, D-264, D-336).
+//! Opening the database and its migrations (Chat Master D-263, D-264, D-336, D-483).
 
 use std::fs;
 use std::io;
@@ -26,9 +26,9 @@ impl Drop for TempDir {
 }
 
 #[test]
-fn a_new_database_gets_schema_2() {
+fn a_new_database_gets_schema_3() {
     let database = Database::open_in_memory().unwrap();
-    assert_eq!(database.schema_version().unwrap(), 2);
+    assert_eq!(database.schema_version().unwrap(), 3);
 }
 
 #[test]
@@ -37,14 +37,14 @@ fn opening_again_applies_nothing_twice() {
     let path = dir.0.join("egsob.db");
     drop(Database::open(&path).unwrap());
     let database = Database::open(&path).unwrap();
-    assert_eq!(database.schema_version().unwrap(), 2);
+    assert_eq!(database.schema_version().unwrap(), 3);
     let connection = rusqlite::Connection::open(&path).unwrap();
     let rows: u32 = connection
         .query_row("SELECT COUNT(*) FROM schema_migrations", [], |row| {
             row.get(0)
         })
         .unwrap();
-    assert_eq!(rows, 2);
+    assert_eq!(rows, 3);
 }
 
 #[test]
@@ -121,7 +121,7 @@ fn a_database_from_a_newer_egsob_is_refused() {
         Database::open(&path),
         Err(DataError::TooNew {
             found: 99,
-            known: 2
+            known: 3
         })
     ));
 }

@@ -18,7 +18,7 @@ fn temp_dir(name: &str) -> io::Result<PathBuf> {
 fn a_new_store_creates_the_database_and_the_key() {
     let dir = temp_dir("new").unwrap();
     let store = Store::open_in(&dir).unwrap();
-    assert_eq!(store.schema_version(), 2);
+    assert_eq!(store.schema_version(), 3);
     assert!(store.key_created());
     assert!(dir.join("egsob.db").exists());
     drop(store);

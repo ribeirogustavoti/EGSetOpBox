@@ -120,7 +120,7 @@ check_select() {
 # egsob's database and key file in its state directory (D-271).
 check_data() {
 	local key
-	check_journal database "egsob: database ready (schema 2)"
+	check_journal database "egsob: database ready (schema 3)"
 	key="$(vm_ssh "stat -c '%a %U' /var/lib/egsob/secret.key" 2>&1 || true)"
 	echo "secret.key: ${key}"
 	if [[ "${key}" == "600 egsob" ]] && vm_ssh test -f /var/lib/egsob/egsob.db; then
