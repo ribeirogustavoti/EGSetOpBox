@@ -9,6 +9,7 @@ use std::path::PathBuf;
 mod load;
 mod manifest;
 mod script;
+mod titles;
 mod update_check;
 
 pub use load::{Loaded, MANIFEST, load_dir};
@@ -18,6 +19,9 @@ pub use manifest::{
 pub use script::{
     Account, Context, Resolved, ScriptCall, ScriptStream, StreamHeaders, check_script, run_resolve,
     run_script,
+};
+pub use titles::{
+    ScriptMeta, ScriptStreamItem, ScriptTitle, ScriptVideo, run_catalog, run_meta, run_streams,
 };
 pub use update_check::{AddonCopy, Verdict, check_copy};
 
