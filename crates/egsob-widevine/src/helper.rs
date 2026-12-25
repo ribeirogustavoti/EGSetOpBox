@@ -122,7 +122,14 @@ impl Helper {
             let video = Track::open(&self.fetcher, &streams.video, true)?;
             let audio = Track::open(&self.fetcher, &streams.audio, false)?;
             *self.title() = None;
-            (self.licences).acquire(licence, &[video.pssh()?, audio.pssh()?])?;
+            // A clear track needs no licence; a film with none plays without one.
+            let boxes = ([&video, &audio].into_iter())
+                .filter(|track| !track.is_clear())
+                .map(Track::pssh)
+                .collect::<Result<Vec<_>, _>>()?;
+            if !boxes.is_empty() {
+                self.licences.acquire(licence, &boxes)?;
+            }
             Source::Film(Arc::new([video, audio]))
         };
         let id = new_id()?;

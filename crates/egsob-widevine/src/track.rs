@@ -5,7 +5,7 @@
 use std::io::Write;
 
 use crate::WidevineError;
-use crate::dash::{ByteRange, MediaFile};
+use crate::dash::{ByteRange, MediaFile, Numbered};
 use crate::fetch::Fetcher;
 use crate::module::{Decryption, Module};
 use crate::mp4::segment::{encrypted_samples, segment_ranges};
@@ -22,17 +22,35 @@ pub struct Track {
     video: bool,
     init: Vec<u8>,
     protection: Protection,
-    segments: Vec<ByteRange>,
+    segments: Segments,
+}
+
+/// Where the segments are: parts of the file, or numbered files (Chat Master D-476).
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum Segments {
+    Ranges(Vec<ByteRange>),
+    Numbered(Numbered),
 }
 
 impl Track {
-    /// Reads the start and the index of `file`.
+    /// Reads the start and the index of `file`, or the init segment of its numbered files.
     ///
     /// # Errors
     ///
     /// [`WidevineError::Http`] when they cannot be downloaded, [`WidevineError::Mp4`] when
     /// they are damaged or not encrypted for Widevine.
     pub fn open(fetcher: &Fetcher, file: &MediaFile, video: bool) -> Result<Self, WidevineError> {
+        if let Some(numbered) = &file.numbered {
+            let mut init = fetcher.whole(&numbered.init)?;
+            let protection = clear_init(&mut init)?;
+            return Ok(Self {
+                url: numbered.media.clone(),
+                video,
+                init,
+                protection,
+                segments: Segments::Numbered(numbered.clone()),
+            });
+        }
         let mut init = fetcher.range(&file.url, file.init)?;
         let protection = clear_init(&mut init)?;
         let index = fetcher.range(&file.url, file.index)?;
@@ -41,8 +59,15 @@ impl Track {
             video,
             init,
             protection,
-            segments: segment_ranges(&index, file.index.1 + 1)?,
+            segments: Segments::Ranges(segment_ranges(&index, file.index.1 + 1)?),
         })
+    }
+
+    /// Whether the file is not encrypted: some services mark a clear title as protected
+    /// (Chat Master D-476).
+    #[must_use]
+    pub fn is_clear(&self) -> bool {
+        self.protection.scheme.is_empty()
     }
 
     /// Widevine's box, which a licence request starts from.
@@ -68,10 +93,25 @@ impl Track {
         out: &mut dyn Write,
     ) -> Result<(), WidevineError> {
         out.write_all(&self.init)?;
-        for range in &self.segments {
-            let mut segment = fetcher.range(&self.url, *range)?;
-            decrypt(module, &self.protection, self.video, &mut segment)?;
-            out.write_all(&segment)?;
+        let clear = self.is_clear();
+        let mut write = |mut segment: Vec<u8>| -> Result<(), WidevineError> {
+            if !clear {
+                decrypt(module, &self.protection, self.video, &mut segment)?;
+            }
+            Ok(out.write_all(&segment)?)
+        };
+        match &self.segments {
+            Segments::Ranges(ranges) => {
+                for range in ranges {
+                    write(fetcher.range(&self.url, *range)?)?;
+                }
+            }
+            Segments::Numbered(numbered) => {
+                for number in numbered.first..numbered.first + numbered.count {
+                    let url = numbered.media.replace("$Number$", &number.to_string());
+                    write(fetcher.whole(&url)?)?;
+                }
+            }
         }
         Ok(())
     }
