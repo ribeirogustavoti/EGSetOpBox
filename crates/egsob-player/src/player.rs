@@ -133,11 +133,17 @@ impl Player {
     ///
     /// [`PlayerError::Command`] when libmpv rejects a command.
     pub fn load_with_audio(&self, url: &str, audio: Option<&str>) -> Result<(), PlayerError> {
+        self.set_audio_files(audio)?;
+        self.command("loadfile", &[url])
+    }
+
+    /// Makes `audio`, if given, the only external audio track of the next item.
+    pub(crate) fn set_audio_files(&self, audio: Option<&str>) -> Result<(), PlayerError> {
         self.command("change-list", &["audio-files", "clr", ""])?;
         if let Some(audio) = audio {
             self.command("change-list", &["audio-files", "append", audio])?;
         }
-        self.command("loadfile", &[url])
+        Ok(())
     }
 
     /// Writes mpv's messages from `level` on, at once, as [`PlayerConfig::log_level`] does
@@ -332,7 +338,7 @@ impl Player {
         &self.mpv
     }
 
-    fn command(&self, name: &str, args: &[&str]) -> Result<(), PlayerError> {
+    pub(crate) fn command(&self, name: &str, args: &[&str]) -> Result<(), PlayerError> {
         self.mpv
             .command(name, args)
             .map_err(|source| PlayerError::Command {
