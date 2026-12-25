@@ -22,6 +22,7 @@ pub use script::{
 };
 pub use titles::{
     ScriptMeta, ScriptStreamItem, ScriptTitle, ScriptVideo, run_catalog, run_meta, run_streams,
+    run_streams_keeping,
 };
 pub use update_check::{AddonCopy, Verdict, check_copy};
 

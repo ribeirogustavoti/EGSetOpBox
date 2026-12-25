@@ -9,11 +9,13 @@ use std::time::{Duration, Instant};
 use rhai::{AST, Dynamic, Engine, EvalAltResult, FuncArgs, Map, Scope};
 
 use self::context::SessionCell;
+pub(crate) use self::licence::licence;
 use crate::AddonError;
 
 mod check;
 mod context;
 mod http;
+mod licence;
 mod text;
 
 pub use check::check_script;
@@ -74,7 +76,7 @@ pub struct Resolved {
     /// The stream, or why there is none.
     pub stream: Result<ScriptStream, AddonError>,
     /// The licence server of a DASH stream protected by Widevine, which the script returns as
-    /// `#{ manifest, licence }`.
+    /// `#{ manifest, licence }`: a URL, or one line of JSON (Chat Master D-476).
     pub licence: Option<String>,
     /// The headers to send with the stream.
     pub headers: StreamHeaders,
@@ -125,6 +127,19 @@ pub(crate) fn run_with(
     args: impl FuncArgs,
 ) -> Result<Dynamic, AddonError> {
     run(call, context, &context.session_cell(), args)
+}
+
+/// Like [`run_with`]; what the script keeps becomes `context`'s session, for the next run
+/// (an API 3 catalog's streams with an account, Chat Master D-476).
+pub(crate) fn run_keeping(
+    call: &ScriptCall,
+    context: &mut Context,
+    args: impl FuncArgs,
+) -> Result<Dynamic, AddonError> {
+    let session = context.session_cell();
+    let returned = run(call, context, &session, args);
+    context.session = session.take();
+    returned
 }
 
 /// Runs `call.function` with `args`, in a fresh engine with the add-on's context.
@@ -229,7 +244,8 @@ fn stream(function: &str, value: Dynamic) -> Result<Returned, AddonError> {
             });
         }
         let stream = ScriptStream::Url(url("manifest")?);
-        let licence = Some(url("licence")?);
+        let given = map.get("licence").cloned().unwrap_or_default();
+        let licence = Some(licence(function, &given)?);
         return Ok(Returned {
             stream,
             licence,
