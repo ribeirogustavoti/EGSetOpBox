@@ -6,7 +6,7 @@ It plays live channels delivered as add-ons, browses movie and series catalogs, 
 
 ## Status
 
-Milestone M8 (Subtitles) is complete: with release `v0.11.0`, movies and episodes show subtitles from the stream, OpenSubtitles and the Stremio add-ons, picked from the Options panel or the OSD button, one turning on by itself when the sound is in another language, at a size set in Settings; a Bluetooth speaker pairs in Settings and takes the sound; and the TV switched off with its remote stays off. Before it, M7 (Torrent streaming, `v0.10.0`) played a Stremio add-on's torrent streams from memory, M10 (RTBF Auvio live, `v0.9.0`) played La Une, Tipik and La Trois with the viewer's Auvio account, and M11 (UI/UX revamp, `v0.8.0`) gave every screen a new look.
+Milestone M12 (Pi fixes) is complete: with release `v0.12.0`, the guide's picture over a live channel shows whole on the Pi, the Pi's Bluetooth loads its own patch and a speaker takes the sound, WirePlumber waits for PipeWire, and the journal names the title whose details open and holds no file's tags. Before it, M8 (Subtitles, `v0.11.0`) brought subtitles from the stream, OpenSubtitles and the Stremio add-ons, Bluetooth speakers and a TV that stays off, M7 (Torrent streaming, `v0.10.0`) played a Stremio add-on's torrent streams from memory, and M10 (RTBF Auvio live, `v0.9.0`) played La Une, Tipik and La Trois with the viewer's Auvio account.
 
 ## Project documents
 
@@ -26,7 +26,7 @@ sudo dnf install rustup gcc gcc-c++ clang pkgconf-pkg-config \
 rustup-init -y
 cargo build --workspace
 cargo test --workspace
-cargo run -p egsob-app    # prints "egsob 0.11.0 (<git hash>, <build time> UTC)"
+cargo run -p egsob-app    # prints "egsob 0.12.0 (<git hash>, <build time> UTC)"
 ```
 
 ## Images and releases
