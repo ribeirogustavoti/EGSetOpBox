@@ -141,7 +141,8 @@ fn the_shipped_addons_give_their_numbered_channels() {
             (40, "Sky News", "International"),
             (41, "DW English", "International"),
             (43, "France 24 English", "International"),
-            (44, "Euronews English", "International")
+            (44, "Euronews English", "International"),
+            (50, "Brasil Paralelo", "Brasil")
         ]
     );
     let protected: Vec<bool> = (channels.iter())
@@ -153,9 +154,9 @@ fn the_shipped_addons_give_their_numbered_channels() {
 }
 
 #[test]
-fn the_shipped_addons_give_one_addon_with_catalogs() {
+fn the_shipped_addons_give_two_addons_with_catalogs() {
     let addons = LoadedAddons::load(Path::new(SHIPPED), None);
-    assert_eq!(addons.script_catalogs(None).len(), 1);
+    assert_eq!(addons.script_catalogs(None).len(), 2);
 }
 
 #[test]

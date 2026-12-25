@@ -1,0 +1,43 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# First-party add-on: Brasil Paralelo, with the viewer's own account and Google's Widevine
+# module: its live broadcasts as a channel, and rows of its own productions on Home
+# (Chat Master D-474, D-475).
+
+[addon]
+id = "brasilparalelo"
+name = "Brasil Paralelo"
+version = "1.0.0"
+api = 3
+description = "Brasil Paralelo's live broadcasts and productions, with a Brasil Paralelo account"
+languages = ["pt"]
+
+[[channel]]
+name = "Brasil Paralelo"
+resolve = "live"
+number = 50
+group = "Brasil"
+
+[[catalog]]
+id = "launches"
+name = "Lançamentos"
+
+[[catalog]]
+id = "epics"
+name = "Épicos BP"
+
+[[catalog]]
+id = "essentials"
+name = "Essenciais BP"
+
+[[catalog]]
+id = "truth"
+name = "Buscando a verdade"
+
+[script]
+entry = "main.rhai"
+net_allow = ["hermes.brasilparalelo.com.br"]
+account = "brasilparalelo"
+account_label = "E-mail"
+# The daily update checks a new copy with a visitor's catalog: Brasil Paralelo gives no
+# stream without an account (Chat Master D-475, an exception to D-370).
+test = "test"
