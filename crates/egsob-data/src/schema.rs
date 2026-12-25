@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! The schema migrations (Chat Master D-264, D-336). Times are Unix seconds (UTC).
+//! The schema migrations (Chat Master D-264, D-336, D-483). Times are Unix seconds (UTC).
 
 /// The migrations, in order: entry `n` brings the schema to version `n + 1`. Never change
 /// an entry once released; add a new one.
-pub(crate) const MIGRATIONS: &[&str] = &[V1, V2];
+pub(crate) const MIGRATIONS: &[&str] = &[V1, V2, V3];
 
 /// Schema 1: every table of Chat Master §4.4.
 const V1: &str = "
@@ -82,4 +82,11 @@ ALTER TABLE watch_progress ADD COLUMN kind TEXT;
 ALTER TABLE watch_progress ADD COLUMN title TEXT;
 ALTER TABLE watch_progress ADD COLUMN poster_url TEXT;
 ALTER TABLE watch_progress ADD COLUMN tmdb_id INTEGER;
+";
+
+/// Schema 3: whether a Stremio add-on came from the Stremio account, and whether it was
+/// removed on the box while it is still in the account (D-483).
+const V3: &str = "
+ALTER TABLE stremio_addons ADD COLUMN from_account INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE stremio_addons ADD COLUMN hidden INTEGER NOT NULL DEFAULT 0;
 ";
