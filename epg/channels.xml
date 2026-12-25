@@ -15,4 +15,5 @@
   <channel site="pickx.be" site_id="UID0154" lang="fr" xmltv_id="EuronewsFrench.fr@SD">Euronews Français</channel>
   <channel site="pickx.be" site_id="UID50085" lang="en" xmltv_id="EuronewsEnglish.fr@SD">Euronews English</channel>
   <channel site="meo.pt" site_id="SKYN" lang="en" xmltv_id="SkyNewsInternational.uk@SD">Sky News</channel>
+  <channel site="raiplay.it" site_id="rai-news-24" lang="it" xmltv_id="RaiNews24.it@SD">Rai News 24</channel>
 </channels>

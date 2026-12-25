@@ -1,0 +1,24 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# First-party add-on: Rai News 24 live from RaiPlay, the only RAI channel open outside Italy
+# (Chat Master D-468).
+
+[addon]
+id = "rai"
+name = "RAI"
+version = "1.0.0"
+api = 2
+description = "Rai News 24 live, from RaiPlay"
+languages = ["it"]
+
+[[channel]]
+name = "Rai News 24"
+resolve = "rai_news_24"
+number = 20
+group = "Italia"
+epg_id = "RaiNews24.it@SD"
+
+[script]
+entry = "main.rhai"
+net_allow = ["www.raiplay.it", "mediapolis.rai.it"]
+# The daily update checks a new copy with Rai News 24 (Chat Master D-370).
+test = "rai_news_24"
