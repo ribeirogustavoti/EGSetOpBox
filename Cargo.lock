@@ -1729,8 +1729,10 @@ dependencies = [
 name = "egsob-widevine"
 version = "0.12.0"
 dependencies = [
+ "base64",
  "cc",
  "quick-xml 0.42.0",
+ "serde_json",
  "tracing",
  "ureq",
 ]

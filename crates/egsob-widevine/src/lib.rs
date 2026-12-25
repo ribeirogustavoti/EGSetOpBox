@@ -15,6 +15,7 @@ pub mod module;
 pub mod mp4;
 pub mod server;
 pub mod track;
+pub mod wrap;
 
 use std::{fmt, io};
 
