@@ -105,7 +105,8 @@ impl LoadedAddons {
                 net_allow: script.net_allow.clone(),
                 function: String::new(),
             };
-            catalogs.push(&manifest.addon.name, call, manifest.catalogs.clone());
+            let (catalogs_of, account) = (manifest.catalogs.clone(), script.account.clone());
+            catalogs.push(&manifest.addon.name, call, catalogs_of, account);
         }
         catalogs
     }

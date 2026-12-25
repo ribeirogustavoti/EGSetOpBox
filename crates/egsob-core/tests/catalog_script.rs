@@ -8,7 +8,7 @@ use std::time::{Duration, Instant};
 
 use egsob_core::{
     Answer, CatalogQueries, EpisodeInfo, LoadedAddons, MediaKind, Poster, Query, SeasonInfo, Store,
-    StremioTitle, TestSource,
+    StremioTitle, TestSource, WidevineStream,
 };
 
 const MANIFEST: &str = r#"
@@ -120,4 +120,51 @@ fn an_add_on_s_series_has_its_details_episodes_and_streams() {
     assert_eq!(streams[0].addon, "Docs");
     let url = "https://cdn.example/c1-2.m3u8".to_owned();
     assert_eq!(streams[0].source, Some(TestSource::Url(url)));
+}
+
+/// One stream protected by Widevine, one clear.
+const PROTECTED: &str = r#"
+    fn streams(id) {
+        [
+            #{ url: "https://cdn.example/" + id + ".mpd", name: "Docs", title: "DRM",
+               licence: "https://licence.example/widevine" },
+            #{ url: "https://cdn.example/" + id + ".m3u8", name: "Docs", title: "Clear" },
+        ]
+    }
+"#;
+
+#[test]
+fn a_stream_with_a_licence_plays_through_widevine_and_one_without_is_a_url() {
+    let dir = temp_dir("widevine").unwrap();
+    let folder = dir.join("addons/docs.test");
+    fs::write(folder.join("manifest.toml"), MANIFEST).unwrap();
+    fs::write(folder.join("main.rhai"), PROTECTED).unwrap();
+    let store = Store::open_in(&dir).unwrap();
+    let addons = LoadedAddons::load(&dir.join("addons"), Some(&store));
+    let scripts = addons.script_catalogs(Some(&store));
+    let none = "http://127.0.0.1:9";
+    let queries = CatalogQueries::start_from((none, none), &dir.join("images"), None, scripts);
+    let id = "docs.test:f1".to_owned();
+    queries.ask(Query::Streams {
+        kind: MediaKind::Movie,
+        id: id.clone(),
+    });
+    let Answer::Streams { id: asked, streams } = answer(&queries) else {
+        panic!("no streams");
+    };
+    assert_eq!(asked, id);
+    let sources: Vec<_> = streams.into_iter().map(|stream| stream.source).collect();
+    let widevine = WidevineStream {
+        manifest: "https://cdn.example/f1.mpd".to_owned(),
+        licence: "https://licence.example/widevine".to_owned(),
+    };
+    let url = "https://cdn.example/f1.m3u8".to_owned();
+    assert_eq!(
+        sources,
+        [
+            Some(TestSource::Widevine(widevine)),
+            Some(TestSource::Url(url))
+        ]
+    );
+    fs::remove_dir_all(dir).unwrap();
 }
