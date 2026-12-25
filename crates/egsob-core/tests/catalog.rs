@@ -5,13 +5,13 @@
 use std::fs;
 use std::io::{self, BufRead, BufReader, Write};
 use std::net::TcpListener;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::thread;
 use std::time::{Duration, Instant};
 
 use egsob_core::{
-    Answer, CatalogQueries, MediaKind, Poster, Query, Store, StremioAdd, StremioTitle, TMDB_KEY,
-    TestSource, TorrentSource,
+    Answer, CatalogQueries, MediaKind, Poster, Query, ScriptCatalogs, Store, StremioAdd,
+    StremioTitle, TMDB_KEY, TestSource, TorrentSource,
 };
 
 const ROUTES: &[(&str, &str)] = &[
@@ -90,6 +90,12 @@ fn serve() -> io::Result<String> {
     Ok(format!("http://{address}"))
 }
 
+/// The queries of the TMDB API and image host in `tmdb` and of `store`, with no add-on
+/// catalogs.
+fn start(tmdb: (&str, &str), images: &Path, store: Option<&Store>) -> CatalogQueries {
+    CatalogQueries::start_from(tmdb, images, store, ScriptCatalogs::default())
+}
+
 /// The queries of a store with a key, against the local server.
 fn queries(name: &str) -> io::Result<(CatalogQueries, PathBuf)> {
     let dir = temp_dir(name)?;
@@ -99,10 +105,7 @@ fn queries(name: &str) -> io::Result<(CatalogQueries, PathBuf)> {
         .map_err(io::Error::other)?;
     let base = serve()?;
     let images = dir.join("images");
-    Ok((
-        CatalogQueries::start_from((&base, &base), &images, Some(&store)),
-        images,
-    ))
+    Ok((start((&base, &base), &images, Some(&store)), images))
 }
 
 /// The next `count` answers, waiting at most 5 s.
@@ -213,7 +216,7 @@ fn a_search_finds_movies_and_series_only() {
 fn without_a_key_or_a_server_each_query_says_so() {
     let dir = temp_dir("nokey").unwrap();
     let store = Store::open_in(&dir).unwrap();
-    let none = CatalogQueries::start_from(
+    let none = start(
         ("http://127.0.0.1:9", "http://127.0.0.1:9"),
         &dir,
         Some(&store),
@@ -221,7 +224,7 @@ fn without_a_key_or_a_server_each_query_says_so() {
     none.ask(Query::Search("x".to_owned()));
     assert_eq!(answers(&none, 1), [Answer::NoKey]);
     store.set_secret(TMDB_KEY, "secret-key").unwrap();
-    let failing = CatalogQueries::start_from(
+    let failing = start(
         ("http://127.0.0.1:9", "http://127.0.0.1:9"),
         &dir,
         Some(&store),
@@ -246,7 +249,7 @@ fn without_a_key_a_stremio_title_has_its_details_and_streams() {
         assert!(Instant::now() < until, "the add-on was not added");
         thread::sleep(Duration::from_millis(20));
     }
-    let queries = CatalogQueries::start_from((&base, &base), &dir.join("images"), Some(&store));
+    let queries = start((&base, &base), &dir.join("images"), Some(&store));
     let poster = Poster {
         kind: MediaKind::Series,
         tmdb_id: 0,
