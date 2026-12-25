@@ -13,7 +13,7 @@ mod update_check;
 
 pub use load::{Loaded, MANIFEST, load_dir};
 pub use manifest::{
-    API, AddonInfo, Channel, ChannelSource, Manifest, Script, is_newer, parse_manifest,
+    API, AddonInfo, Catalog, Channel, ChannelSource, Manifest, Script, is_newer, parse_manifest,
 };
 pub use script::{
     Account, Context, Resolved, ScriptCall, ScriptStream, StreamHeaders, check_script, run_resolve,
