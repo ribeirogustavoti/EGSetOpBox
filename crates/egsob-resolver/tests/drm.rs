@@ -64,6 +64,17 @@ fn the_first_variant_of_a_master_playlist_is_made_absolute() {
 }
 
 #[test]
+fn a_variant_s_dot_segments_are_resolved() {
+    let master =
+        "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1\n../../../5/news/news/hd/./chunks.m3u8?s=2\n";
+    let base = "https://a.tld/hls/live/5/news/news/playlist.m3u8?token=1";
+    assert_eq!(
+        hls_first_variant(master, base).as_deref(),
+        Some("https://a.tld/hls/live/5/news/news/hd/chunks.m3u8?s=2")
+    );
+}
+
+#[test]
 fn dash_drm_is_a_content_protection_other_than_mp4_protection() {
     let widevine = r#"<MPD><Period><AdaptationSet>
 <ContentProtection value="cenc" schemeIdUri="urn:mpeg:dash:mp4protection:2011"/>

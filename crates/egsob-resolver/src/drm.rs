@@ -138,9 +138,29 @@ fn join(base: &str, uri: &str) -> String {
         return format!("{}/{path}", &base[..origin_end]);
     }
     match base.rfind('/') {
-        Some(slash) => format!("{}/{uri}", &base[..slash]),
+        Some(slash) => without_dots(&format!("{}/{uri}", &base[..slash])),
         None => uri.to_owned(),
     }
+}
+
+/// `url` with its path's `.` and `..` segments resolved (RFC 3986 §5.2.4), as a player does:
+/// a server may answer 404 to a path that still has them.
+fn without_dots(url: &str) -> String {
+    let (head, query) = url.split_at(url.find(['?', '#']).unwrap_or(url.len()));
+    let path_start = (head.find("://").map(|at| at + 3))
+        .and_then(|host| head[host..].find('/').map(|slash| host + slash))
+        .unwrap_or(head.len());
+    let mut segments: Vec<&str> = Vec::new();
+    for segment in head[path_start..].split('/').skip(1) {
+        match segment {
+            "." => {}
+            ".." => {
+                segments.pop();
+            }
+            _ => segments.push(segment),
+        }
+    }
+    format!("{}/{}{query}", &head[..path_start], segments.join("/"))
 }
 
 /// The text at `url`, at most [`MAX_MANIFEST`] bytes.
