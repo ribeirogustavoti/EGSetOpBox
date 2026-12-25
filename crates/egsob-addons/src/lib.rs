@@ -16,7 +16,8 @@ pub use manifest::{
     API, AddonInfo, Channel, ChannelSource, Manifest, Script, is_newer, parse_manifest,
 };
 pub use script::{
-    Account, Context, Resolved, ScriptCall, ScriptStream, check_script, run_resolve, run_script,
+    Account, Context, Resolved, ScriptCall, ScriptStream, StreamHeaders, check_script, run_resolve,
+    run_script,
 };
 pub use update_check::{AddonCopy, Verdict, check_copy};
 
