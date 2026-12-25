@@ -6,7 +6,7 @@ use std::fs;
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
-use rhai::{AST, Dynamic, Engine, EvalAltResult, Map, Scope};
+use rhai::{AST, Dynamic, Engine, EvalAltResult, FuncArgs, Map, Scope};
 
 use self::context::SessionCell;
 use crate::AddonError;
@@ -99,7 +99,7 @@ pub fn run_resolve(call: &ScriptCall) -> Result<ScriptStream, AddonError> {
 #[must_use]
 pub fn run_script(call: &ScriptCall, context: &Context) -> Resolved {
     let session = context.session_cell();
-    let returned = run(call, context, &session);
+    let returned = run(call, context, &session, ());
     let (stream, licence, headers) = match returned.and_then(|v| stream(&call.function, v)) {
         Ok(Returned {
             stream,
@@ -117,7 +117,23 @@ pub fn run_script(call: &ScriptCall, context: &Context) -> Resolved {
 }
 
 /// What the script's function returns.
-fn run(call: &ScriptCall, context: &Context, session: &SessionCell) -> Result<Dynamic, AddonError> {
+/// Runs `call.function` with `args` and gives what it returned (an API 3 catalog's call,
+/// Chat Master D-470).
+pub(crate) fn run_with(
+    call: &ScriptCall,
+    context: &Context,
+    args: impl FuncArgs,
+) -> Result<Dynamic, AddonError> {
+    run(call, context, &context.session_cell(), args)
+}
+
+/// Runs `call.function` with `args`, in a fresh engine with the add-on's context.
+fn run(
+    call: &ScriptCall,
+    context: &Context,
+    session: &SessionCell,
+    args: impl FuncArgs,
+) -> Result<Dynamic, AddonError> {
     let text = source(call)?;
     let mut engine = engine(call, Instant::now());
     context::register(&mut engine, context, session);
@@ -125,7 +141,7 @@ fn run(call: &ScriptCall, context: &Context, session: &SessionCell) -> Result<Dy
         .compile(text)
         .map_err(|error| AddonError::Script(format!("{}: {error}", call.entry)))?;
     engine
-        .call_fn(&mut Scope::new(), &ast, &call.function, ())
+        .call_fn(&mut Scope::new(), &ast, &call.function, args)
         .map_err(|error| failure(&call.function, &error))
 }
 
