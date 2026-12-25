@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! Add-on manifests (Chat Master D-285, D-310).
 
-use egsob_addons::{AddonError, ChannelSource, Script, is_newer, parse_manifest};
+use egsob_addons::{AddonError, Catalog, ChannelSource, Script, is_newer, parse_manifest};
 
 const HEADER: &str = r#"
 [addon]
@@ -88,9 +88,6 @@ fn tables_of_later_kinds_are_ignored() {
 name = "News"
 url = "https://example.org/live.m3u8"
 
-[[catalog]]
-anything = "goes"
-
 [[stremio]]
 transport_url = "https://example.org/manifest.json"
 "#,
@@ -111,13 +108,16 @@ fn the_id_version_and_api_are_checked() {
     assert!(invalid_reason(&bad_id).starts_with("id \"Bad_Id\""));
     let bad_version = format!("{}{channel}", HEADER.replace("1.2.0", "1.2"));
     assert!(invalid_reason(&bad_version).starts_with("version \"1.2\""));
-    let bad_api = format!("{}{channel}", HEADER.replace("api = 1", "api = 3"));
-    assert!(invalid_reason(&bad_api).starts_with("api 3 is not supported"));
+    let bad_api = format!("{}{channel}", HEADER.replace("api = 1", "api = 4"));
+    assert!(invalid_reason(&bad_api).starts_with("api 4 is not supported"));
 }
 
 #[test]
 fn channels_need_exactly_one_source_and_resolve_a_script() {
-    assert_eq!(invalid_reason(&manifest("")), "there is no [[channel]]");
+    assert_eq!(
+        invalid_reason(&manifest("")),
+        "there is no [[channel]] or [[catalog]]"
+    );
     let both = manifest("[[channel]]\nname = \"A\"\nurl = \"https://a.b/c\"\nyoutube = \"@a\"\n");
     assert!(invalid_reason(&both).contains("exactly one of url, youtube and resolve"));
     let no_script = manifest("[[channel]]\nname = \"A\"\nresolve = \"live\"\n");
@@ -189,4 +189,36 @@ fn versions_are_ordered_as_semantic_versions() {
     assert!(!is_newer("1.0.0", "1.0.1"));
     assert!(!is_newer("2.0", "1.0.0"));
     assert!(!is_newer("2.0.0", "x"));
+}
+
+#[test]
+fn an_api_3_add_on_may_give_catalogs_without_channels() {
+    let api3 = HEADER.replace("api = 1", "api = 3");
+    let catalogs = "[[catalog]]\nid = \"documentaries\"\nname = \"Documentaries\"\n\n\
+        [[catalog]]\nid = \"news\"\nname = \"News\"\n";
+    let script = "[script]\nentry = \"main.rhai\"\nnet_allow = [\"example.org\"]\n";
+    let read = parse_manifest(&format!("{api3}{catalogs}{script}")).unwrap();
+    assert_eq!(read.channels.len(), 0);
+    assert_eq!(
+        read.catalogs,
+        [
+            Catalog {
+                id: "documentaries".to_owned(),
+                name: "Documentaries".to_owned(),
+            },
+            Catalog {
+                id: "news".to_owned(),
+                name: "News".to_owned(),
+            },
+        ]
+    );
+    let needs = "[[catalog]] needs api 3 and a [script]";
+    let api2 = HEADER.replace("api = 1", "api = 2");
+    assert_eq!(invalid_reason(&format!("{api2}{catalogs}{script}")), needs);
+    assert_eq!(invalid_reason(&format!("{api3}{catalogs}")), needs);
+    let repeated = format!("{api3}{catalogs}[[catalog]]\nid = \"news\"\nname = \"More\"\n{script}");
+    assert_eq!(
+        invalid_reason(&repeated),
+        "catalog id \"news\" is empty or repeated"
+    );
 }

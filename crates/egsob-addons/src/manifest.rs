@@ -6,7 +6,7 @@ use serde::Deserialize;
 use crate::AddonError;
 
 /// The newest add-on API version this egsob runs; it runs the ones before too.
-pub const API: u32 = 2;
+pub const API: u32 = 3;
 
 /// A checked manifest.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -15,6 +15,8 @@ pub struct Manifest {
     pub addon: AddonInfo,
     /// The `[[channel]]` tables, in order; at least one.
     pub channels: Vec<Channel>,
+    /// Its catalogs (API 3, Chat Master D-470), shown as rows of Home.
+    pub catalogs: Vec<Catalog>,
     /// The `[script]` table, when the add-on has one.
     pub script: Option<Script>,
 }
@@ -53,6 +55,17 @@ pub struct Channel {
     pub licence: Option<String>,
     /// The channel's id in the guide feed (XMLTV), e.g. `JovemPanNews.br@SD` (D-310).
     pub epg_id: Option<String>,
+}
+
+/// A catalog of an API 3 add-on (Chat Master D-470): its script's `catalog(id)` gives its
+/// titles, shown as a row of Home named `<name> · <add-on name>`.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Catalog {
+    /// The id given to `catalog`, e.g. `documentaries`.
+    pub id: String,
+    /// The row's name, e.g. `Documentaries`.
+    pub name: String,
 }
 
 /// Where a channel's stream comes from.
@@ -97,8 +110,8 @@ struct ManifestFile {
     #[serde(default)]
     channel: Vec<ChannelTable>,
     script: Option<Script>,
-    #[serde(default, rename = "catalog")]
-    _catalog: Vec<toml::Table>,
+    #[serde(default)]
+    catalog: Vec<Catalog>,
     #[serde(default, rename = "stream")]
     _stream: Vec<toml::Table>,
     #[serde(default, rename = "subtitles")]
@@ -148,8 +161,9 @@ pub fn parse_manifest(text: &str) -> Result<Manifest, AddonError> {
     if let Some(script) = &file.script {
         check_script(script, file.addon.api)?;
     }
-    if file.channel.is_empty() {
-        return Err(invalid("there is no [[channel]]".to_owned()));
+    check_catalogs(&file)?;
+    if file.channel.is_empty() && file.catalog.is_empty() {
+        return Err(invalid("there is no [[channel]] or [[catalog]]".to_owned()));
     }
     let channels = file
         .channel
@@ -159,8 +173,28 @@ pub fn parse_manifest(text: &str) -> Result<Manifest, AddonError> {
     Ok(Manifest {
         addon: file.addon,
         channels,
+        catalogs: file.catalog,
         script: file.script,
     })
+}
+
+/// Checks that catalogs come with API 3 and a `[script]`, and that their ids are unique.
+fn check_catalogs(file: &ManifestFile) -> Result<(), AddonError> {
+    if file.catalog.is_empty() {
+        return Ok(());
+    }
+    if file.addon.api < 3 || file.script.is_none() {
+        return Err(invalid("[[catalog]] needs api 3 and a [script]".to_owned()));
+    }
+    for (index, catalog) in file.catalog.iter().enumerate() {
+        if catalog.id.is_empty() || file.catalog[..index].iter().any(|c| c.id == catalog.id) {
+            return Err(invalid(format!(
+                "catalog id \"{}\" is empty or repeated",
+                catalog.id
+            )));
+        }
+    }
+    Ok(())
 }
 
 /// Checks the id's characters, the version and the API.
