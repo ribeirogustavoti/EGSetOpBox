@@ -30,11 +30,13 @@ impl Playback {
 }
 
 /// The device for the first connected speaker that mpv lists (`PipeWire` names it
-/// `pipewire/bluez_output.AA_BB_CC_DD_EE_FF.1`) and the speaker's name; the TV otherwise.
+/// `pipewire/bluez_output.AA_BB_CC_DD_EE_FF.1`, in capitals, while `BlueZ` gives the address
+/// in small letters) and the speaker's name; the TV otherwise.
 fn device(devices: &[AudioDevice], speakers: &[Speaker]) -> (String, String) {
     (speakers.iter().filter(|speaker| speaker.connected))
         .find_map(|speaker| {
-            let node = format!("bluez_output.{}", speaker.address.replace(':', "_"));
+            let address = speaker.address.replace(':', "_").to_ascii_uppercase();
+            let node = format!("bluez_output.{address}");
             (devices.iter())
                 .find(|device| device.name.starts_with("pipewire/") && device.name.contains(&node))
                 .map(|device| (device.name.clone(), speaker.name.clone()))
