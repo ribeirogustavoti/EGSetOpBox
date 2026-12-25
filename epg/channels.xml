@@ -8,4 +8,5 @@
   <channel site="telenet.tv" site_id="launehd" lang="fr" xmltv_id="LaUne.be@SD">La Une</channel>
   <channel site="mon-programme-tv.be" site_id="1916/programme-television-tipik" lang="fr" xmltv_id="Tipik.be@SD">Tipik</channel>
   <channel site="telenet.tv" site_id="latrois" lang="fr" xmltv_id="LaTrois.be@SD">La Trois</channel>
+  <channel site="meo.pt" site_id="RTPN" lang="pt" xmltv_id="RTPNoticias.pt@HD">RTP Notícias</channel>
 </channels>

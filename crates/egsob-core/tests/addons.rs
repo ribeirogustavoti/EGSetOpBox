@@ -131,14 +131,19 @@ fn the_shipped_addons_give_their_numbered_channels() {
             (3, "Revista Oeste", "News"),
             (4, "La Une", "Belgique"),
             (5, "Tipik", "Belgique"),
-            (6, "La Trois", "Belgique")
+            (6, "La Trois", "Belgique"),
+            (10, "RTP Notícias", "Portugal"),
+            (11, "RTP Mundo", "Portugal")
         ]
     );
     let protected: Vec<bool> = (channels.iter())
         .map(|channel| channel.source.uses_widevine())
         .collect();
-    assert_eq!(protected, [false, false, false, true, true, true]);
-    assert_eq!(addons.guide_channels().len(), 5);
+    assert_eq!(
+        protected,
+        [false, false, false, true, true, true, false, false]
+    );
+    assert_eq!(addons.guide_channels().len(), 6);
 }
 
 #[test]

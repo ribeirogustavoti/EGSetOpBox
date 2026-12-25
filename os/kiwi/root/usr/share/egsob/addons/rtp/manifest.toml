@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# First-party add-on: RTP's live channels from RTP Play (Chat Master D-466).
+
+[addon]
+id = "rtp"
+name = "RTP"
+version = "1.0.0"
+api = 2
+description = "RTP Notícias and RTP Mundo live, from RTP Play"
+languages = ["pt"]
+
+[[channel]]
+name = "RTP Notícias"
+resolve = "rtp_noticias"
+number = 10
+group = "Portugal"
+epg_id = "RTPNoticias.pt@HD"
+
+[[channel]]
+name = "RTP Mundo"
+resolve = "rtp_mundo"
+number = 11
+group = "Portugal"
+
+[script]
+entry = "main.rhai"
+net_allow = ["www.rtp.pt"]
+# The daily update checks a new copy with RTP Notícias (Chat Master D-370).
+test = "rtp_noticias"
