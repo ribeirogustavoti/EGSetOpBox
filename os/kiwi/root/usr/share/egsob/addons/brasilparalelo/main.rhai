@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // The brasilparalelo add-on: Brasil Paralelo's GraphQL API, as its TV app uses it. Rows come
-// from the TV app's pages without an account; the live broadcast needs the account's token
-// (Chat Master D-475). Nothing here writes the account or a token to the log.
+// from the TV app's pages without an account; a title's details from its playlist; its stream
+// is a DASH manifest protected by Widevine, whose licence the same API gives with the account's
+// token (Chat Master D-475, D-476). Nothing here writes the account or a token to the log.
 
 const API = "https://hermes.brasilparalelo.com.br/api";
 const IMAGES = "https://res.cloudinary.com/hvzbb2hdx/image/upload/";
@@ -96,9 +97,56 @@ fn image(path, size) {
     global::IMAGES + size + "/" + path
 }
 
-// Without an account: the first row has titles.
+fn playlist(slug) {
+    ask(`query($s: String) { playlist(slug: $s) { name description release_date
+        dvd { image } hero { image } medias { id name duration } } }`, #{ s: slug }, "").playlist
+}
+
+fn meta(id) {
+    let found = playlist(id);
+    let medias = found?.medias ?? [];
+    let year = if found.release_date == () { () } else { parse_int(found.release_date.sub_string(0, 4)) };
+    let details = #{ id: id, name: found.name, overview: found.description, year: year,
+                     background: image(found?.hero?.image, "w_1920"), poster: image(found?.dvd?.image, "w_300") };
+    if medias.len() == 1 {
+        details.kind = "movie";
+        details.runtime_minutes = (medias[0].duration / 60.0).to_int();
+        return details;
+    }
+    details.kind = "series";
+    details.videos = [];
+    for media in medias {
+        details.videos.push(#{ id: id + "/" + media.id, name: media.name, season: 1,
+                               episode: details.videos.len() + 1 });
+    }
+    details
+}
+
+// `id` is a film's slug, or `<slug>/<media id>` for an episode.
+fn streams(id) {
+    let parts = id.split("/");
+    let slug = parts[0];
+    let media = if parts.len() > 1 { parts[1] } else { playlist(slug).medias[0].id };
+    let token = token();
+    let found = ask(`query($m: String, $p: String) { media(media_id: $m, playlistslug: $p) {
+        allowed manifest(type: "mpd") { url drm { technology } } } }`,
+        #{ m: media, p: slug }, token).media;
+    let url = found?.manifest?.url;
+    if url == () || found.allowed != true {
+        throw #{ reason: "Your Brasil Paralelo plan does not include this title" };
+    }
+    let query = `{ drm_license_v_2(drm_type: "widevine", license_challenge: "{challenge}", media_id: "`
+        + media + `") { ... on license { license } ... on error { message } } }`;
+    [#{ url: url, name: "Brasil Paralelo", title: "Português · 1080p",
+        licence: #{ url: global::API, answer: "data.drm_license_v_2.license",
+                    headers: #{ authorization: token, "BP-CLIENT-ID": "web" },
+                    body: #{ query: query }.to_json() } }]
+}
+
+// Without an account: the first row has titles, and the first one has details.
 fn test() {
     let titles = catalog("launches");
     if titles.is_empty() { throw #{ reason: "Brasil Paralelo gave no titles" }; }
+    meta(titles[0].id);
     titles[0].poster
 }
