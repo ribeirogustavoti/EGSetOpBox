@@ -7,10 +7,11 @@ mod film;
 mod support;
 
 use std::io::{self, BufRead, BufReader, PipeReader, PipeWriter, Read, Write};
-use std::net::TcpStream;
+use std::net::{TcpListener, TcpStream};
 use std::path::Path;
 use std::process::Command;
-use std::sync::{LazyLock, Mutex, PoisonError};
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Arc, LazyLock, Mutex, PoisonError};
 use std::thread;
 use std::time::Duration;
 
@@ -96,6 +97,92 @@ fn has(data: &[u8], text: &[u8]) -> bool {
     data.windows(text.len()).any(|window| window == text)
 }
 
+/// The init segment of a clear video or audio track: no `encv`/`enca`, no `pssh`.
+fn clear_init(entry: [u8; 4]) -> Vec<u8> {
+    let stsd = [vec![0; 8], support::mp4_box(entry, &[0; 78])].concat();
+    [*b"stbl", *b"minf", *b"mdia", *b"trak", *b"moov"]
+        .into_iter()
+        .fold(support::mp4_box(*b"stsd", &stsd), |inner, kind| {
+            support::mp4_box(kind, &inner)
+        })
+}
+
+/// The numbered files of a clear film of two segments for each track.
+fn clear_files() -> Vec<(String, Vec<u8>)> {
+    let mut files = vec![
+        ("/video/init.mp4".to_owned(), clear_init(*b"avc1")),
+        ("/audio/init.mp4".to_owned(), clear_init(*b"mp4a")),
+    ];
+    for kind in ["video", "audio"] {
+        for number in 1..=2 {
+            let segment = format!("{kind} segment {number}: gsnl").into_bytes();
+            files.push((format!("/{kind}/{number}.m4s"), segment));
+        }
+    }
+    files
+}
+
+/// Serves a clear film at `/clear.mpd`, its numbered files and a licence server at
+/// `/licence` that counts the requests in `asked`; returns the server's URL.
+fn serve_clear(asked: Arc<AtomicUsize>) -> String {
+    let set = |kind: &str, codec: &str| {
+        format!(
+            r#"<AdaptationSet contentType="{kind}"><SegmentTemplate timescale="1" duration="2"
+            startNumber="1" initialization="$RepresentationID$/init.mp4"
+            media="$RepresentationID$/$Number$.m4s"/><Representation id="{kind}"
+            codecs="{codec}" height="720" bandwidth="1"/></AdaptationSet>"#
+        )
+    };
+    let sets = set("video", "avc1.640028") + &set("audio", "mp4a.40.2");
+    let manifest = format!(
+        r#"<MPD type="static" mediaPresentationDuration="PT4S"><Period>{sets}</Period></MPD>"#
+    );
+    let mut files = clear_files();
+    files.push(("/clear.mpd".to_owned(), manifest.into_bytes()));
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap_or_else(|e| panic!("{e}"));
+    let port = listener.local_addr().map_or(0, |address| address.port());
+    thread::spawn(move || {
+        for mut connection in listener.incoming().flatten() {
+            let mut line = String::new();
+            BufReader::new(&connection).read_line(&mut line).ok();
+            let path = line.split(' ').nth(1).unwrap_or_default();
+            if path == "/licence" {
+                asked.fetch_add(1, Ordering::SeqCst);
+            }
+            let found = files.iter().find(|(name, _)| name == path);
+            let content = found.map_or(&b"no"[..], |(_, content)| content);
+            let head = format!(
+                "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                content.len()
+            );
+            connection.write_all(head.as_bytes()).ok();
+            connection.write_all(content).ok();
+        }
+    });
+    format!("http://127.0.0.1:{port}")
+}
+
+/// A clear film opens without a licence request, and its segments are sent unchanged
+/// (Chat Master D-476).
+fn a_clear_film_plays_without_a_licence() {
+    let asked = Arc::new(AtomicUsize::new(0));
+    let clear = serve_clear(Arc::clone(&asked));
+    let streams = play_at(&clear, "/clear.mpd", "/licence");
+    assert_eq!(streams[0], "streams", "{streams:?}");
+    assert_eq!(asked.load(Ordering::SeqCst), 0);
+    let files = clear_files();
+    for (url, kind) in streams[1..].iter().zip(["video", "audio"]) {
+        let (sent, ended) = read(url);
+        assert!(ended, "{url}");
+        let parts = files
+            .iter()
+            .filter(|(name, _)| name.starts_with(&format!("/{kind}/")));
+        for (name, content) in parts {
+            assert!(has(&sent, content), "{name} was not sent unchanged");
+        }
+    }
+}
+
 /// A frame of `size` bytes that the stand-in has no key for.
 fn refused(size: usize) -> Vec<u8> {
     vec![0xee; size]
@@ -142,6 +229,8 @@ fn the_helper_plays_protected_films() {
         let (sent, ended) = read(url);
         assert!(!ended && !has(&sent, b"film!from"), "{url}");
     }
+
+    a_clear_film_plays_without_a_licence();
 }
 
 #[test]
