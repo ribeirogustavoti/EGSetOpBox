@@ -9,8 +9,8 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use egsob_core::{
-    CONTINUE_WATCHING, CoreError, HomeFeed, HomeRows, MediaKind, Saved, Store, StremioAdd,
-    StremioTitle, TMDB_KEY, Watch, episode_id, movie_id,
+    CONTINUE_WATCHING, CoreError, HomeFeed, HomeRows, LoadedAddons, MediaKind, Saved,
+    ScriptCatalogs, Store, StremioAdd, StremioTitle, TMDB_KEY, Watch, episode_id, movie_id,
 };
 
 const MOVIES: &str =
@@ -89,12 +89,14 @@ fn without_a_key_home_says_so() {
         ("http://127.0.0.1:9", "http://127.0.0.1:9"),
         &dir.join("images"),
         Some(&store),
+        ScriptCatalogs::default(),
     );
     assert_eq!(feed.take(), Some(HomeRows::NoKey(Vec::new())));
     let feed = HomeFeed::start_from(
         ("http://127.0.0.1:9", "http://127.0.0.1:9"),
         &dir.join("images"),
         None,
+        ScriptCatalogs::default(),
     );
     assert_eq!(feed.take(), Some(HomeRows::NoKey(Vec::new())));
 }
@@ -141,7 +143,12 @@ fn continue_watching_comes_first_one_tile_per_title() {
     half_watched(&store, episode_id("tt9", 1, 1), MediaKind::Series, 9, 300).unwrap();
     half_watched(&store, episode_id("tt9", 1, 2), MediaKind::Series, 9, 400).unwrap();
     half_watched(&store, episode_id("tt5", 1, 1), MediaKind::Series, 0, 500).unwrap();
-    let feed = HomeFeed::start_from((&base, &base), &dir.join("images"), Some(&store));
+    let feed = HomeFeed::start_from(
+        (&base, &base),
+        &dir.join("images"),
+        Some(&store),
+        ScriptCatalogs::default(),
+    );
     let Some(HomeRows::Rows(rows)) = last_rows(&feed) else {
         panic!("no rows");
     };
@@ -175,7 +182,12 @@ fn without_a_key_the_stremio_catalogs_still_show() {
     let base = serve().unwrap();
     let url = format!("{base}/manifest.json");
     add_addon(&store, &url);
-    let feed = HomeFeed::start_from((&base, &base), &dir.join("images"), Some(&store));
+    let feed = HomeFeed::start_from(
+        (&base, &base),
+        &dir.join("images"),
+        Some(&store),
+        ScriptCatalogs::default(),
+    );
     let Some(HomeRows::NoKey(rows)) = last_rows(&feed) else {
         panic!("no rows");
     };
@@ -199,7 +211,12 @@ fn the_popular_rows_come_with_their_posters() {
     let store = Store::open_in(&dir).unwrap();
     store.set_secret(TMDB_KEY, "key").unwrap();
     let base = serve().unwrap();
-    let feed = HomeFeed::start_from((&base, &base), &dir.join("images"), Some(&store));
+    let feed = HomeFeed::start_from(
+        (&base, &base),
+        &dir.join("images"),
+        Some(&store),
+        ScriptCatalogs::default(),
+    );
     let Some(HomeRows::Rows(rows)) = last_rows(&feed) else {
         panic!("no rows");
     };
@@ -228,6 +245,7 @@ fn a_row_that_fails_is_left_out() {
         ("http://127.0.0.1:9", "http://127.0.0.1:9"),
         &dir.join("images"),
         Some(&store),
+        ScriptCatalogs::default(),
     );
     let until = Instant::now() + Duration::from_secs(5);
     let mut rows = None;
@@ -236,4 +254,70 @@ fn a_row_that_fails_is_left_out() {
         thread::sleep(Duration::from_millis(20));
     }
     assert_eq!(rows, Some(HomeRows::Rows(Vec::new())));
+}
+
+/// An API 3 add-on with two catalogs, the second one throwing.
+const DOCS_MANIFEST: &str = r#"
+[addon]
+id = "test.docs"
+name = "Docs"
+version = "1.0.0"
+api = 3
+
+[[catalog]]
+id = "new"
+name = "New"
+
+[[catalog]]
+id = "broken"
+name = "Broken"
+
+[script]
+entry = "main.rhai"
+"#;
+
+const DOCS_SCRIPT: &str = r#"
+    fn catalog(id) {
+        if id == "broken" { throw #{ reason: "No titles today" } }
+        [
+            #{ id: "p1", name: "Film", poster: "https://img.example/1.jpg" },
+            #{ id: "s1", name: "Series", kind: "series" },
+        ]
+    }
+"#;
+
+#[test]
+fn an_add_on_s_catalogs_are_rows_after_the_others() {
+    let dir = temp_dir("script").unwrap();
+    let folder = dir.join("addons/test.docs");
+    fs::create_dir_all(&folder).unwrap();
+    fs::write(folder.join("manifest.toml"), DOCS_MANIFEST).unwrap();
+    fs::write(folder.join("main.rhai"), DOCS_SCRIPT).unwrap();
+    let store = Store::open_in(&dir).unwrap();
+    let addons = LoadedAddons::load(&dir.join("addons"), Some(&store));
+    let scripts = addons.script_catalogs(Some(&store));
+    assert_eq!(scripts.len(), 1);
+    let none = "http://127.0.0.1:9";
+    let feed = HomeFeed::start_from((none, none), &dir.join("images"), Some(&store), scripts);
+    let Some(HomeRows::NoKey(rows)) = last_rows(&feed) else {
+        panic!("no rows");
+    };
+    let titles: Vec<&str> = rows.iter().map(|row| row.title.as_str()).collect();
+    assert_eq!(titles, ["New · Docs"]);
+    let shown: Vec<(MediaKind, &str, Option<&StremioTitle>)> = (rows[0].posters.iter())
+        .map(|poster| (poster.kind, poster.title.as_str(), poster.stremio.as_ref()))
+        .collect();
+    let title = |id: &str| StremioTitle {
+        addon: "test.docs".to_owned(),
+        id: format!("test.docs:{id}"),
+    };
+    let (film, series) = (title("p1"), title("s1"));
+    let expected = [
+        (MediaKind::Movie, "Film", Some(&film)),
+        (MediaKind::Series, "Series", Some(&series)),
+    ];
+    assert_eq!(shown, expected);
+    assert_eq!(rows[0].posters[1].poster_url, None);
+    store.set_addon_enabled("test.docs", false).unwrap();
+    assert!(addons.script_catalogs(Some(&store)).is_empty());
 }
