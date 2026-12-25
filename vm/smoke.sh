@@ -260,9 +260,9 @@ main() {
 	check_version
 	check_service
 	check_data
-	# The image ships eleven add-ons: three news channels, RTBF Auvio, RTP, France 24, TV5Monde,
-	# Euronews, Sky News, DW and RAI (D-291, D-304, D-464, D-468).
-	check_journal addons "egsob: add-ons ready (11)"
+	# The image ships twelve add-ons: three news channels, RTBF Auvio, RTP, France 24, TV5Monde,
+	# Euronews, Sky News, DW, RAI and Arte (D-291, D-304, D-464, D-468, D-469).
+	check_journal addons "egsob: add-ons ready (12)"
 	# Their sixteen channels (D-305, D-313, D-464, D-468).
 	check_journal channels "egsob: channels ready (16)"
 	# The guide feed is downloaded and stored at start (D-311, D-313).
@@ -271,6 +271,8 @@ main() {
 	# D-345).
 	check_journal stremio "egsob: stremio add-ons ready ("
 	check_journal stremio-row 'egsob: stremio catalog "Blender open movies · EGSetOpBox test": 2 titles'
+	# Arte's catalogs are rows of Home too (D-469, D-470).
+	check_journal arte-row 'egsob: add-on catalog "Documentaries · Arte": '
 	check_journal mode "Rendering at 1920x1080"
 	check_bluetooth
 	check_cec

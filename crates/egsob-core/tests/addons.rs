@@ -153,6 +153,12 @@ fn the_shipped_addons_give_their_numbered_channels() {
 }
 
 #[test]
+fn the_shipped_addons_give_one_addon_with_catalogs() {
+    let addons = LoadedAddons::load(Path::new(SHIPPED), None);
+    assert_eq!(addons.script_catalogs(None).len(), 1);
+}
+
+#[test]
 fn a_script_channel_resolves_when_it_plays() {
     let dir = temp_dir("script").unwrap();
     let items = LoadedAddons::load(&dir.join("addons"), None).channels(None);

@@ -1,0 +1,28 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# First-party add-on: Arte on demand, in French, as rows of Home (Chat Master D-469, D-470).
+
+[addon]
+id = "arte"
+name = "Arte"
+version = "1.0.0"
+api = 3
+description = "Arte's documentaries, news and newest programmes, on demand"
+languages = ["fr"]
+
+[[catalog]]
+id = "documentaries"
+name = "Documentaries"
+
+[[catalog]]
+id = "news"
+name = "News"
+
+[[catalog]]
+id = "newest"
+name = "New on Arte"
+
+[script]
+entry = "main.rhai"
+net_allow = ["api.arte.tv"]
+# The daily update checks a new copy with the newest programme's stream (Chat Master D-370).
+test = "test"
