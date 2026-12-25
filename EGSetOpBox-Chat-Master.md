@@ -498,6 +498,8 @@ Act as a senior software engineer experienced in embedded Linux, TV/set-top-box 
 | D-465 | A stream's User-Agent and Referer | Add-on API 2: `resolve` may also return **`#{ url, user_agent, referer }`** (`url` HTTPS; the others optional). The player sends them with that stream only, as `loadfile` options (`user-agent`, `referrer`, each value written `%<bytes>%<value>` so that a comma stays inside); the next item has mpv's own again. RTP's servers answer mpv's `libmpv` and FFmpeg's `Lavf` with an empty `204` and a browser's User-Agent with the stream. A script without an account gets its headers too. |
 | D-466 | The `rtp` add-on | `rtp` 1.0.0 (API 2): reads `https://www.rtp.pt/play/direto/<channel>` (`rtpnoticias`, `rtpmundo`) with a browser's User-Agent, takes the first `https://streaming-live.rtp.pt/…m3u8…` address in it and returns it with that User-Agent and `Referer: https://www.rtp.pt/` (D-465). `net_allow = ["www.rtp.pt"]`; `test = "rtp_noticias"`. |
 | D-467 | Updates of the new add-ons | Every scripted add-on of M13 names a **`[script] test`** function that gives a stream without an account (D-370), so it updates each day as `rtbf.auvio` does (D-367…D-371); the plain `url` and `youtube` add-ons update the same way when their files change. |
+| D-468 | RAI and the `rai` add-on | Tested from Belgium on 2026-12-25: of RaiPlay's live channels only **Rai News 24** is open (720p HLS, no DRM, mpv's own User-Agent accepted); Rai 1, 2, 3, 4, 5, Movie, Premium, Gulp, YoYo, Storia and Sport answer with `video_no_available.mp4` and are **left out** (D-462). `rai` 1.0.0 (API 2): reads `https://www.raiplay.it/dirette/<channel>.json` (`rainews24`), takes `video.content_url` (a `mediapolis.rai.it` relinker), asks it with `&output=64` and returns the HLS address in its XML's `<url type="content">` CDATA, refusing `video_no_available`; `net_allow` `www.raiplay.it` and `mediapolis.rai.it`; the address carries an Akamai token valid about 150 s, and playback goes on past it (230 s tested). `Rai News 24` is number **20**, group **`Italia`**, guide `RaiNews24.it@SD` from `raiplay.it`. `[script] test` is `rai_news_24` (D-467). |
+| D-469 | Arte on demand | The engineer's choices (2026-12-25), which change D-462 for Arte: **Arte live is left out** (its live stream is geo-blocked per programme, `DE_FR` for films; O-32 closed), and **Arte on demand** comes instead, as the **first user of add-on API 3** (wave 3), before Brasil Paralelo (wave 4). Home shows three Arte rows in **French**: **Documentaries** (Arte's page `DOR`), **News** (`ACT`) and **New on Arte**; a series (`RC-…`) opens to its episodes. The catalog is Arte's `api.arte.tv/api/emac/v4/fr/…` (pages, collections, programs), which needs the public bearer token of Arte's own TV app (as *Catch-up TV & More* reads it); if Arte changes it, the rows stop until the add-on is updated. A programme's stream is `api.arte.tv/api/player/v2/config/fr/<programId>` (720p HLS on `manifest-arte.akamaized.net`, no DRM, mpv's own User-Agent accepted); of 135 documentaries and news items sampled on 2026-12-25, all had a stream for Belgium (`ALL`, `EUR_PLUS`, `SAT`, `EUR_DE_FR`). A programme refused for Belgium shows the usual "not playing" message. |
  
 ---
  
@@ -682,7 +684,7 @@ test = "one"                    # optional: a function that checks an update (D-
 | O-29 | Whether `/dev/cec0` on the Pi is the adapter of HDMI 0, where the Bravia is (D-68): `cec-ctl -d /dev/cec0` shows a physical address other than f.f.f.f with the TV on. | M2 wave 1 Pi run |
 | O-30 | Which CEC user control codes the Bravia remote sends for BACK, OK and the playback keys (the `not mapped` lines of D-255). | M2 wave 1 Pi run |
 | O-31 | When to remove the VM image's pre-added test Stremio add-on (the `EGSOB_STREMIO_ADDON` drop-in and its smoke checks, D-345). | At the engineer's request |
-| O-32 | Whether Arte live can be added (D-359): its own service refused it for Belgium at each check on 2026-12-16 (18:31, 18:46, 19:01). If it opens for some programmes: French, number 7, group `Belgique`. | At the engineer's request |
+| O-32 | Closed 2026-12-25 by D-469: Arte live is left out (geo-blocked per programme); Arte on demand comes in wave 3. | — |
 | O-33 | ~~Whether the Bravia sends CH+/CH− over CEC.~~ **Resolved → D-386** (it does not). | — |
 | O-34 | Whether 50 Hz makes Auvio's movement clearly better on the Bravia, and what it does to streams of 30 and 60 pictures a second (D-412). | The engineer's try on the Pi |
 | O-35 | ~~Which CEC codes the Bravia sends with Tuning and Menu Keys.~~ **Resolved → D-453** (CH± 0x30/0x31, Subtitles 0x51, AUDIO 0x33; ACTION MENU stays in the TV). | — |
@@ -1411,7 +1413,7 @@ Decisions: D-456, D-457. Epics: E12.0 docs and tooling, E12.1 fixes from the Pi,
 
 ### M13 — World TV & Brasil Paralelo
 
-Decisions: D-462…D-467. Epics: E13.0 docs and version, E13.1 a stream's headers, E13.2 free channels, E13.3 RAI and Arte, E13.4 add-on API 3 (catalogs), E13.5 Brasil Paralelo. Planned and run under D-456.
+Decisions: D-462…D-469. Epics: E13.0 docs and version, E13.1 a stream's headers, E13.2 free channels, E13.3 RAI (and Arte live, left out: D-469), E13.4 add-on API 3 (catalogs) and Arte on demand, E13.5 Brasil Paralelo. Planned and run under D-456.
 
 | ID | Title | Epic | Deps |
 |---|---|---|---|
@@ -1423,8 +1425,10 @@ Decisions: D-462…D-467. Epics: E13.0 docs and version, E13.1 a stream's header
 | M13-06 | `Add-ons — France 24 in French and English, and TV5Monde` (D-464) | E13.2 | 05 |
 | M13-07 | `Add-ons — Euronews in French and English, and Sky News` (D-464) | E13.2 | 06 |
 | M13-08 | `Add-ons — DW English` (D-464) | E13.2 | 07 |
-| — | Wave 2: RAI (Rai News 24 first) and Arte (O-32), drafted after wave 1 | E13.3 | 08 |
-| — | Wave 3: add-on API 3, a script's catalogs as Home rows, details and streams | E13.4 | — |
+| M13-09 | `Docs — record wave 2's decisions` (D-468, D-469) | E13.0 | 08 |
+| M13-10 | `Add-ons — Rai News 24 from RaiPlay` (D-468) | E13.3 | 09 |
+| M13-11 | `Add-ons — the channel add-ons' comments cite D-464` (D-464) | E13.2 | 10 |
+| — | Wave 3: add-on API 3, a script's catalogs as Home rows, details and streams; built and tested with Arte on demand (D-469) | E13.4 | 11 |
 | — | Wave 4: Brasil Paralelo, its account, lives (50+) and documentaries (O-41); then RTP1 (O-40) | E13.5 | wave 3 |
 | — | Wave 5: version 0.13.0, smoke checks, Pi check, tag | E13.0 | wave 4 |
 ---
@@ -1545,3 +1549,4 @@ when the session ends.
 - **v82 (2026-12-25):** Added D-461 (the images carry the Pi's Bluetooth patch `BCM4345C0.hcd`).
 - **v83 (2026-12-25):** M13 planning. Added D-462 (M13 — World TV & Brasil Paralelo), D-463 (groups, numbers, quality, guide), D-464 (wave 1 channels), D-465 (a stream's User-Agent and Referer), D-466 (`rtp`), D-467 (updates of the new add-ons), O-40 (RTP1) and O-41 (Brasil Paralelo); §8 M13.
 - **v84 (2026-12-25):** D-462, D-464 and §8 M13-08: Al Jazeera English is left out (the engineer's choice).
+- **v85 (2026-12-25):** D-468 (RAI: Rai News 24 only, the `rai` add-on), D-469 (Arte live left out, Arte on demand first in wave 3), O-32 closed, §8 M13-09…M13-11 and wave 3.
