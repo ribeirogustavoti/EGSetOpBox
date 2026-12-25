@@ -29,12 +29,24 @@ const DRM_CHECK_TIMEOUT: Duration = Duration::from_secs(10);
 pub const DRM_REASON: &str = "DRM-protected – not playable";
 
 /// A stream the player can play: the video URL and, when it is separate, the audio URL.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Stream {
     /// The video stream, with the audio when `audio` is `None`.
     pub video: String,
     /// The separate audio stream, if any.
     pub audio: Option<String>,
+    /// What the player sends with it.
+    pub headers: Headers,
+}
+
+/// The `User-Agent` and `Referer` an add-on's script names for its stream (D-465); `None`
+/// keeps the player's own.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Headers {
+    /// The `User-Agent` header.
+    pub user_agent: Option<String>,
+    /// The `Referer` header.
+    pub referer: Option<String>,
 }
 
 /// An add-on channel whose stream its script's `resolve` function gives at play time.
@@ -134,7 +146,7 @@ impl LiveResolve {
             check_drm(&url)?;
             Ok(Stream {
                 video: url,
-                audio: None,
+                ..Stream::default()
             })
         })
     }
@@ -193,6 +205,7 @@ fn resolve(paths: &ToolPaths, page: &Page) -> Result<Stream, CoreError> {
     Ok(Stream {
         video: live.video,
         audio: live.audio,
+        ..Stream::default()
     })
 }
 
@@ -207,14 +220,23 @@ fn resolve_script(
     let result = account::run(state_dir, script);
     let ScriptCall { id, function, .. } = &script.call;
     log::info(&format!("add-on {id}: {function} {}", log::took(start)));
-    match result? {
+    let (stream, licence, headers) = result?;
+    match (stream, licence) {
         (ScriptStream::Url(manifest), Some(licence)) => {
             let stream = WidevineStream { manifest, licence };
             widevine::open(widevine::module_path(), &stream, wanted)
         }
         (ScriptStream::Url(video), None) => {
             check_drm(&video)?;
-            Ok(Stream { video, audio: None })
+            let headers = Headers {
+                user_agent: headers.user_agent,
+                referer: headers.referer,
+            };
+            Ok(Stream {
+                video,
+                audio: None,
+                headers,
+            })
         }
         (ScriptStream::YouTube(handle), _) => {
             resolve(&ToolPaths::new(state_dir), &Page::Live(handle))

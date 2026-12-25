@@ -8,7 +8,7 @@ use std::path::Path;
 use std::sync::{Mutex, PoisonError};
 
 use egsob_addons::{
-    Account, AddonError, Context, ScriptCall, ScriptStream, run_resolve, run_script,
+    Account, AddonError, Context, ScriptCall, ScriptStream, StreamHeaders, run_script,
 };
 use egsob_data::random_id;
 
@@ -22,16 +22,17 @@ const DEVICE: &str = "device.id";
 /// The last session of each add-on, and the account that it belongs to.
 static SESSIONS: Mutex<BTreeMap<String, (Account, String)>> = Mutex::new(BTreeMap::new());
 
-/// Runs `script`; one that names an account gets it from the store in `state_dir`. Returns
-/// the stream, and its licence server when it is protected.
-pub(crate) fn run(
-    state_dir: &Path,
-    script: &AddonScript,
-) -> Result<(ScriptStream, Option<String>), CoreError> {
+/// What a script gave: the stream, its licence server when it is protected and the headers
+/// to send with it (D-465).
+pub(crate) type Ran = (ScriptStream, Option<String>, StreamHeaders);
+
+/// Runs `script`; one that names an account gets it from the store in `state_dir`.
+pub(crate) fn run(state_dir: &Path, script: &AddonScript) -> Result<Ran, CoreError> {
     let AddonScript { call, account, .. } = script;
     let Some(name) = account else {
-        let stream = run_resolve(call).map_err(|error| failure(call, &error))?;
-        return Ok((stream, None));
+        let resolved = run_script(call, &Context::default());
+        let stream = (resolved.stream).map_err(|error| failure(call, &error))?;
+        return Ok((stream, None, resolved.headers));
     };
     let store = Store::open_in(state_dir)?;
     if let Some(reason) = store.secret(&refused(name))? {
@@ -59,7 +60,7 @@ pub(crate) fn run(
         store.set_secret(&refused(name), reason)?;
     }
     let stream = (resolved.stream).map_err(|error| failure(call, &error))?;
-    Ok((stream, resolved.licence))
+    Ok((stream, resolved.licence, resolved.headers))
 }
 
 /// The secret that says why the account `name` was refused.

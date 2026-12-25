@@ -113,6 +113,7 @@ pub(crate) fn open(
     Ok(Stream {
         video: streams.video,
         audio: Some(streams.audio),
+        ..Stream::default()
     })
 }
 
