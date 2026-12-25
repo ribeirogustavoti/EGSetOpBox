@@ -10,6 +10,7 @@ use std::time::{Duration, Instant};
 use crate::WidevineError;
 use crate::fetch::Fetcher;
 use crate::module::{Module, ModuleEvent};
+use crate::wrap::LicenceServer;
 
 /// Longest wait for the keys of a stream.
 const KEYS_TIME: Duration = Duration::from_secs(25);
@@ -28,7 +29,7 @@ pub struct Licences {
 /// The sessions of the open stream.
 #[derive(Debug, Default)]
 struct State {
-    server: String,
+    server: LicenceServer,
     /// The numbers of the calls that asked for sessions.
     asked: Vec<u32>,
     /// The sessions, and whether each has a usable key.
@@ -82,13 +83,14 @@ impl Licences {
     /// [`WidevineError::Licence`] when a licence is refused, gives no usable key, or does
     /// not come in time.
     pub fn acquire(&self, server: &str, boxes: &[&[u8]]) -> Result<(), WidevineError> {
+        let server = LicenceServer::parse(server)?;
         let start = Instant::now();
         let mut state = self.lock();
         let before = std::mem::take(&mut *state);
         for (session, _) in before.sessions {
             self.module.close_session(&session);
         }
-        server.clone_into(&mut state.server);
+        state.server = server;
         for pssh in boxes {
             let call = self.module.create_session(pssh);
             state.asked.push(call);

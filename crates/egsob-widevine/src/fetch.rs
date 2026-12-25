@@ -9,6 +9,7 @@ use ureq::http::StatusCode;
 
 use crate::WidevineError;
 use crate::dash::ByteRange;
+use crate::wrap::LicenceServer;
 
 /// Longest time of one request.
 const TIMEOUT: Duration = Duration::from_secs(20);
@@ -112,12 +113,18 @@ impl Fetcher {
     /// # Errors
     ///
     /// [`WidevineError::Http`] when the request fails.
-    pub fn post(&self, url: &str, message: &[u8]) -> Result<Vec<u8>, WidevineError> {
-        let request = (self.agent.post(url)).header("Content-Type", "application/octet-stream");
-        let mut response = request.send(message).map_err(|e| http(url, &e))?;
-        (response.body_mut().with_config().limit(MAX_TEXT))
+    pub fn post(&self, server: &LicenceServer, message: &[u8]) -> Result<Vec<u8>, WidevineError> {
+        let url = &server.url;
+        let (body, kind) = server.request(message);
+        let mut request = (self.agent.post(url)).header("Content-Type", kind);
+        for (name, value) in &server.headers {
+            request = request.header(name, value);
+        }
+        let mut response = request.send(&body[..]).map_err(|e| http(url, &e))?;
+        let answer = (response.body_mut().with_config().limit(MAX_TEXT))
             .read_to_vec()
-            .map_err(|e| http(url, &e))
+            .map_err(|e| http(url, &e))?;
+        server.licence(answer)
     }
 }
 
