@@ -45,3 +45,13 @@ fn otherwise_the_tv_does() {
     assert_eq!(device(&[audio("auto")], &unlisted).1, "TV");
     assert_eq!(device(&devices, &[]).0, "auto");
 }
+
+#[test]
+fn a_speaker_in_small_letters_gets_its_device() {
+    let stockwell = "pipewire/bluez_output.04_21_44_60_9F_87.1";
+    let devices = [audio("auto"), audio(stockwell)];
+    let speakers = [speaker("04:21:44:60:9f:87", true)];
+    let (name, speaker) = device(&devices, &speakers);
+    assert_eq!(name, stockwell);
+    assert_eq!(speaker, "Speaker 04:21:44:60:9f:87");
+}
