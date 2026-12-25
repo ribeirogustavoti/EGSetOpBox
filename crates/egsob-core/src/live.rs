@@ -10,7 +10,9 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use egsob_addons::{ScriptCall, ScriptStream};
-use egsob_resolver::{Manifest, Tool, ToolPaths, has_drm, resolve_live, resolve_video};
+use egsob_resolver::{
+    Manifest, ResolverError, Tool, ToolPaths, has_drm, resolve_live, resolve_video,
+};
 
 use crate::account;
 use crate::error::CoreError;
@@ -253,6 +255,11 @@ fn check_drm(url: &str) -> Result<(), CoreError> {
     match has_drm(url, manifest, DRM_CHECK_TIMEOUT) {
         Ok(true) => Err(CoreError::message(DRM_REASON)),
         Ok(false) => Ok(()),
+        // Without the address, which can hold a token (D-399, D-411).
+        Err(ResolverError::Http { message, .. }) => {
+            log::warn(&format!("DRM check: {message}"));
+            Ok(())
+        }
         Err(error) => {
             log::warn(&format!("DRM check: {error}"));
             Ok(())

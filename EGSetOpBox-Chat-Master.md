@@ -503,6 +503,7 @@ Act as a senior software engineer experienced in embedded Linux, TV/set-top-box 
 | D-470 | Add-on API 3: catalogs | `API` becomes **3**. An API 3 manifest may have **`[[catalog]]`** tables (`id`, `name`; ids unique) and then needs a `[script]`; an add-on with catalogs may have no `[[channel]]`. Its script has three functions, each run in a fresh engine with the API 2 limits and `net_allow`: **`catalog(id)`** returns an array of `#{ id, name, poster, kind }` (`kind` `"series"` for a title with episodes, otherwise a single programme); **`meta(id)`** returns `#{ id, name, kind, overview, background, year, runtime_minutes, genres, videos }`, `videos` being `#{ id, name, season (default 1), episode }`; **`streams(id)`** returns an array of `#{ url, name, title }`. URLs must be HTTPS (others are dropped); a script may `throw #{ reason }` as in API 2. Core shows each catalog that is on as a **row of Home** after the Stremio add-ons' rows, named `<catalog name> · <add-on name>` (journal `add-on catalog "<row>": <n> titles`), and its titles as a Stremio add-on's are: `StremioTitle.addon` is the add-on's id and every id is **`<add-on id>:<script id>`**, so `Query::Meta` and `Query::Streams` go to the script, the details screen and its episodes work unchanged, and a stream plays as a plain URL (no headers or licence yet). Not yet: search, Continue watching for these titles, Home refreshing when such an add-on is turned on or off (next start), accounts (wave 4). |
 | D-471 | The `arte` add-on | `arte` 1.0.0 (API 3, no channels), `net_allow` `api.arte.tv`, catalogs **`documentaries`** (Arte's page `DOR`), **`news`** (`ACT`) and **`newest`** (`MOST_RECENT`; `new` is a Rhai keyword), shown as `Documentaries · Arte`, `News · Arte`, `New on Arte · Arte`. `catalog` reads `https://api.arte.tv/api/emac/v4/fr/app/pages/<code>` with the public bearer token of Arte's TV app (D-469) and takes the first **40** distinct programmes that have video streams, `title – subtitle`, poster `300x450` (Arte's image service crops to that size); a collection (`RC-…`) is a series, whose `meta` reads `tv/collections/<id>` and lists the zone `collection_videos_<id>` as its episodes. A programme's `meta` and `streams` read `https://api.arte.tv/api/player/v2/config/fr/<programId>` **without the token** (with it Arte answers 403); a programme refused for the viewer's country throws Arte's own message. `[script] test` is `test`: the first newest programme's stream (D-467). Tested on 2026-12-25 from Belgium: 40, 40 and 12 titles, details and 720p streams, a series' 6 episodes, on the VM from Home to playing in 2.3 s. |
 | D-472 | Posters loaded twice at once | Home loads its rows twice at start (no TMDB key), and both loads fetched the same posters into the same `<hash>.part` file, so one of them failed (16 of 92 Arte posters on the VM, 2026-12-25). `ImageCache::fetch` now writes each download to its own numbered partial file, and `trim` skips a file that another load renamed or removed meanwhile. |
+| D-473 | A failed DRM check's warning | The VM smoke test of 2026-12-25 failed `addresses` (D-399, D-411): Rai News 24's DRM check fetched its first variant, named `../../../598326/…` with an Akamai token in its path, without resolving the dot segments, got 404, and its warning held the whole address. Now the DRM check's join resolves `.` and `..` (RFC 3986 §5.2.4), and core writes an HTTP failure as `DRM check: <message>`, without the address. |
  
 ---
  
@@ -1416,7 +1417,7 @@ Decisions: D-456, D-457. Epics: E12.0 docs and tooling, E12.1 fixes from the Pi,
 
 ### M13 — World TV & Brasil Paralelo
 
-Decisions: D-462…D-472. Epics: E13.0 docs and version, E13.1 a stream's headers, E13.2 free channels, E13.3 RAI (and Arte live, left out: D-469), E13.4 add-on API 3 (catalogs) and Arte on demand, E13.5 Brasil Paralelo. Planned and run under D-456.
+Decisions: D-462…D-473. Epics: E13.0 docs and version, E13.1 a stream's headers, E13.2 free channels, E13.3 RAI (and Arte live, left out: D-469), E13.4 add-on API 3 (catalogs) and Arte on demand, E13.5 Brasil Paralelo. Planned and run under D-456.
 
 | ID | Title | Epic | Deps |
 |---|---|---|---|
@@ -1439,6 +1440,8 @@ Decisions: D-462…D-472. Epics: E13.0 docs and version, E13.1 a stream's header
 | M13-17 | `App — Home and details use the add-ons' catalogs` (D-470) | E13.4 | 16 |
 | M13-18 | `Catalog — two loads of one poster at once both succeed` (D-472) | E13.4 | 12 |
 | M13-19 | `Add-ons — Arte on demand` (D-471) | E13.4 | 17, 18 |
+| M13-20 | `Resolver — a variant's dot segments are resolved` (D-473) | E13.3 | 19 |
+| M13-21 | `Core — a failed DRM check's warning holds no address` (D-473) | E13.3 | 20 |
 | — | Wave 4: Brasil Paralelo, its account, lives (50+) and documentaries (O-41); then RTP1 (O-40) | E13.5 | wave 3 |
 | — | Wave 5: version 0.13.0, smoke checks, Pi check, tag | E13.0 | wave 4 |
 ---
@@ -1561,3 +1564,4 @@ when the session ends.
 - **v84 (2026-12-25):** D-462, D-464 and §8 M13-08: Al Jazeera English is left out (the engineer's choice).
 - **v85 (2026-12-25):** D-468 (RAI: Rai News 24 only, the `rai` add-on), D-469 (Arte live left out, Arte on demand first in wave 3), O-32 closed, §8 M13-09…M13-11 and wave 3.
 - **v86 (2026-12-25):** D-470 (add-on API 3: catalogs), D-471 (the `arte` add-on), D-472 (posters loaded twice at once), §8 M13-12…M13-19.
+- **v87 (2026-12-25):** D-473 (a failed DRM check's warning), §8 M13-20 and M13-21.
