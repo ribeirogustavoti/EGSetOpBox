@@ -125,17 +125,15 @@ impl ScriptCatalogs {
             log::warn(&format!("add-on {}: streams: {error}", addon.call.id));
             Vec::new()
         });
-        let choices = found.into_iter().map(|stream| StreamChoice {
-            addon: addon.name.clone(),
-            name: stream.name,
-            title: stream.title,
-            source: Some(match stream.licence {
+        let choices = found.into_iter().map(|stream| {
+            let source = match stream.licence {
                 Some(licence) => TestSource::Widevine(WidevineStream {
                     manifest: stream.url,
                     licence,
                 }),
                 None => TestSource::Url(stream.url),
-            }),
+            };
+            StreamChoice::new(&addon.name, &stream.name, &stream.title, Some(source))
         });
         Some(choices.collect())
     }

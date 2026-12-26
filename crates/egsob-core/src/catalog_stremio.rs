@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! The catalog's Stremio answers (Chat Master D-330, D-333, D-334): a title's details from
-//! its add-on's meta, and a title's streams from every add-on that is on.
+//! its add-on's meta, and a title's streams from every add-on that is on, grouped by add-on
+//! in the add-ons' order, each with the lines its add-on gives (D-482, D-489).
 
 use std::collections::BTreeMap;
 use std::thread;
@@ -10,6 +11,7 @@ use egsob_catalog::{CatalogError, ImageCache, Meta, StreamTarget, Stremio};
 use crate::catalog::{EpisodeInfo, SeasonInfo, TitleDetails};
 use crate::home::{MediaKind, Poster, fetch_image};
 use crate::log;
+use crate::stream_text::clean;
 use crate::test_media::TestSource;
 use crate::torrent::TorrentSource;
 
@@ -18,12 +20,25 @@ use crate::torrent::TorrentSource;
 pub struct StreamChoice {
     /// The add-on's name.
     pub addon: String,
-    /// The stream's name.
+    /// The stream's name lines, or the add-on's name when the stream has none.
     pub name: String,
-    /// The stream's title.
+    /// The stream's title (or description) lines.
     pub title: String,
     /// What plays it.
     pub source: Option<TestSource>,
+}
+
+impl StreamChoice {
+    /// The stream `name`/`title` of `addon`, their lines kept without emoji (D-489).
+    pub(crate) fn new(addon: &str, name: &str, title: &str, source: Option<TestSource>) -> Self {
+        let name = clean(name);
+        Self {
+            addon: addon.to_owned(),
+            name: if name.is_empty() { clean(addon) } else { name },
+            title: clean(title),
+            source,
+        }
+    }
 }
 
 /// Stremio's type of `kind`.
@@ -157,12 +172,7 @@ fn addon_streams(url: &str, name: &str, kind: &str, id: &str) -> Vec<StreamChoic
                 })),
                 StreamTarget::External(_) => return None,
             };
-            Some(StreamChoice {
-                addon: name.to_owned(),
-                name: stream.name,
-                title: stream.title,
-                source,
-            })
+            Some(StreamChoice::new(name, &stream.name, &stream.title, source))
         })
         .collect()
 }

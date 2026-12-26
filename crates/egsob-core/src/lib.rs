@@ -23,6 +23,7 @@ mod playback;
 mod remote;
 mod speakers;
 mod store;
+mod stream_text;
 mod stremio;
 mod stremio_account;
 mod stremio_catalog;
