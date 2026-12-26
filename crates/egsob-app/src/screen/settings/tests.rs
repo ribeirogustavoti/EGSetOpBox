@@ -97,8 +97,9 @@ fn the_addons_section_starts_on_its_first_addon_and_back_leaves_it() {
     assert_eq!(focus.categories(), [Category::Addons]);
     assert_eq!(
         (focus.category(), focus.rows(), focus.row()),
-        (Category::Addons, 3, Some(1))
+        (Category::Addons, 3, Some(2))
     );
+    focus.act(Action::Up);
     focus.act(Action::Up);
     assert_eq!(focus.row(), Some(0));
     for _ in 0..3 {
@@ -160,10 +161,9 @@ fn the_clear_rows_name_the_key_they_remove() {
     assert_eq!(Category::OpenSubtitles.cleared(1), None);
 }
 
-/// The Add-ons section of 4 rows with the focus on the trash of row 2.
+/// The Add-ons section of 4 rows with the focus on the trash of row 2, its first add-on.
 fn on_the_trash() -> SettingsFocus {
     let mut focus = SettingsFocus::addons(4);
-    focus.act(Action::Down);
     focus.set_on_trash(true);
     assert_eq!((focus.row(), focus.on_trash()), (Some(2), true));
     focus
@@ -236,7 +236,8 @@ fn scrolled(focus: &mut SettingsFocus, action: Action, times: usize) -> Vec<(usi
 #[test]
 fn down_and_up_scroll_only_to_keep_the_focus_on_screen() {
     let mut focus = SettingsFocus::addons(9);
-    assert_eq!((focus.row(), focus.top()), (Some(1), 0));
+    assert_eq!((focus.row(), focus.top()), (Some(2), 0));
+    focus.act(Action::Up);
     assert_eq!(
         scrolled(&mut focus, Action::Down, 8),
         [

@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! The stored Stremio add-ons of the Add-ons section (Chat Master D-332, D-345, D-402):
-//! adding one from its URL, turning one on or off, and removing one with the trash on its row.
+//! The stored Stremio add-ons of the Add-ons section (Chat Master D-332, D-345, D-402,
+//! D-483): adding one from its URL, turning one on or off, removing one with the trash on its
+//! row, and the Stremio account's state and sign-out.
 
 use egsob_core::{
-    Action, Store, StremioAdd, StremioAddon, log, remove_stremio, set_stremio_enabled,
-    stremio_at_start,
+    Action, STREMIO_API, Store, StremioAdd, StremioAddon, log, remove_stremio, set_stremio_enabled,
+    stremio_account, stremio_at_start, stremio_sign_out,
 };
 
 use super::SettingsScreen;
@@ -17,13 +18,16 @@ pub const STREMIO_URL: &str = "stremio.url";
 /// The text-entry screen's title for a Stremio add-on's URL.
 pub const URL_TITLE: &str = "Stremio add-on URL";
 
-/// The stored Stremio add-ons, the one being added, and whether they changed since Home
-/// last asked.
+/// The stored Stremio add-ons, the one being added, the account, and whether the add-ons
+/// changed since Home last asked.
 #[derive(Default)]
 pub struct StremioRows {
     addons: Vec<StremioAddon>,
     adding: Option<StremioAdd>,
     changed: bool,
+    account: Option<String>,
+    /// Stremio's API ([`STREMIO_API`]; a test's own server).
+    api: String,
 }
 
 impl StremioRows {
@@ -34,6 +38,8 @@ impl StremioRows {
         };
         let mut rows = Self {
             adding: stremio_at_start(store),
+            account: stremio_account(store),
+            api: STREMIO_API.to_owned(),
             ..Self::default()
         };
         rows.reload(store);
@@ -104,6 +110,34 @@ impl StremioRows {
         true
     }
 
+    /// What the account's row shows (D-483): `Sign in`, the question before a sign-out, or
+    /// the e-mail and how many add-ons came from the account.
+    pub fn account_state(&self, confirming: bool) -> String {
+        match &self.account {
+            None => "Sign in".to_owned(),
+            Some(_) if confirming => "Sign out? Press OK again".to_owned(),
+            Some(email) => {
+                let count = self
+                    .addons
+                    .iter()
+                    .filter(|addon| addon.from_account)
+                    .count();
+                format!("{email} · {count} add-ons")
+            }
+        }
+    }
+
+    /// Whether the box is signed in to the account.
+    pub fn signed_in(&self) -> bool {
+        self.account.is_some()
+    }
+
+    /// Signs out (D-483): the imported add-ons stay.
+    fn sign_out(&mut self, store: &Store) {
+        stremio_sign_out(&self.api, store);
+        self.account = None;
+    }
+
     /// Whether an add-on was added, turned on or off or removed since the last call.
     pub fn take_changed(&mut self) -> bool {
         std::mem::take(&mut self.changed)
@@ -120,10 +154,10 @@ impl StremioRows {
 }
 
 impl SettingsScreen {
-    /// How many rows the Add-ons section has: `Add Stremio add-on`, the loaded add-ons and the
-    /// Stremio add-ons.
+    /// How many rows the Add-ons section has: the account, `Add Stremio add-on`, the loaded
+    /// add-ons and the Stremio add-ons.
     pub(super) fn addon_rows(&self) -> usize {
-        1 + self.addons.names().count() + self.stremio.len()
+        2 + self.addons.names().count() + self.stremio.len()
     }
 
     /// OK, Left or Right on row `row` of the Add-ons section (D-402): on the first row OK asks
@@ -132,12 +166,27 @@ impl SettingsScreen {
     /// OK turns it on or off, Right goes to its trash, where OK removes it, and Left back.
     pub(super) fn on_addon_row(&mut self, row: usize, action: Action) -> bool {
         match self.addon_at(row) {
+            AddonRow::Account => self.on_account_row(action),
             AddonRow::Loaded(index) => return self.on_loaded_row(index, action),
             AddonRow::Add if action == Action::Ok => self.ask_url(),
             AddonRow::Add => {}
             AddonRow::Stremio(index) => self.on_stremio_row(index, action),
         }
         false
+    }
+
+    /// OK on the account's row (D-483): signed in, the first OK asks `Sign out?` (on the
+    /// focus's trash place, which any move leaves) and the second signs out. Left and Right
+    /// leave the question.
+    fn on_account_row(&mut self, action: Action) {
+        let (Some(focus), Ok(store)) = (&mut self.focus, &self.store) else {
+            return;
+        };
+        let confirming = focus.on_trash();
+        focus.set_on_trash(action == Action::Ok && self.stremio.signed_in() && !confirming);
+        if action == Action::Ok && confirming {
+            self.stremio.sign_out(store);
+        }
     }
 
     /// Opens the text-entry screen for a URL, with a database, unless one is being added.
@@ -189,5 +238,7 @@ impl SettingsScreen {
     }
 }
 
+#[cfg(test)]
+mod account_tests;
 #[cfg(test)]
 mod tests;
