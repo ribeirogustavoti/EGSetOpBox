@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! The Stremio account (Chat Master D-478, D-483): signing in on a background thread and
-//! signing out. The key and the e-mail are encrypted
+//! The Stremio account (Chat Master D-478, D-479, D-483): signing in on a background thread,
+//! importing the account's add-ons, and signing out. The key and the e-mail are encrypted
 //! secrets; neither is ever written to the journal.
 
 use std::sync::mpsc::{self, Receiver, TryRecvError};
 use std::thread;
 
-use egsob_catalog::{AccountAnswer, AuthKey, StremioAccount};
+use egsob_catalog::{AccountAnswer, AuthKey, Stremio, StremioAccount};
 
 use crate::log;
 use crate::store::Store;
@@ -87,6 +87,107 @@ pub fn stremio_account(store: &Store) -> Option<String> {
     let key = store.secret(STREMIO_KEY).ok().flatten()?;
     let email = store.secret(STREMIO_EMAIL).ok().flatten();
     (!key.is_empty()).then(|| email.unwrap_or_default())
+}
+
+/// What an import gave: the add-ons kept and how many were left out, Stremio's refusal, or
+/// why Stremio could not be asked.
+enum Imported {
+    Addons(Vec<(String, String)>, usize),
+    Refused(String),
+    Failed(String),
+}
+
+/// An import of the account's add-ons being made on its own thread (D-479).
+pub struct StremioImport {
+    receiver: Receiver<Imported>,
+}
+
+impl StremioImport {
+    /// Starts importing the add-ons of the account `store` is signed in to, from the API at
+    /// `api`; `None` when it is not signed in.
+    #[must_use]
+    pub fn start(api: &str, store: &Store) -> Option<Self> {
+        let key = AuthKey::new(store.secret(STREMIO_KEY).ok().flatten()?);
+        let (sender, receiver) = mpsc::channel();
+        let api = api.to_owned();
+        thread::spawn(move || {
+            // The receiver is gone when the import was abandoned.
+            sender.send(fetch(&api, &key)).ok();
+        });
+        Some(Self { receiver })
+    }
+
+    /// Once the add-ons came, makes them the account's in `store` and writes `stremio
+    /// account: <n> add-ons imported, <m> left out`; a refused key is forgotten (D-483);
+    /// otherwise a warning, and the last list stays. `Some(true)` when the add-ons were
+    /// stored, `None` while the import runs.
+    #[must_use]
+    pub fn poll(&self, store: &Store) -> Option<bool> {
+        let imported = match self.receiver.try_recv() {
+            Ok(imported) => imported,
+            Err(TryRecvError::Empty) => return None,
+            Err(TryRecvError::Disconnected) => Imported::Failed("the import stopped".to_owned()),
+        };
+        Some(match imported {
+            Imported::Addons(addons, left_out) => store_addons(store, &addons, left_out),
+            Imported::Refused(message) => {
+                forget(store);
+                log::warn(&format!("stremio account: refused: {message}; signed out"));
+                false
+            }
+            Imported::Failed(reason) => {
+                log::warn(&format!("stremio account: {reason}"));
+                false
+            }
+        })
+    }
+}
+
+/// Asks the API at `api` for the add-ons of session `key`, and keeps those that are not
+/// Stremio's own and whose manifest answers (D-479), each asked on its own thread.
+fn fetch(api: &str, key: &AuthKey) -> Imported {
+    let addons = match StremioAccount::new(api).addons(key) {
+        Ok(AccountAnswer::Done(addons)) => addons,
+        Ok(AccountAnswer::Refused(message)) => return Imported::Refused(message),
+        Err(error) => return Imported::Failed(error.to_string()),
+    };
+    let candidates: Vec<_> = addons.into_iter().filter(|a| !a.official).collect();
+    let answers: Vec<bool> = thread::scope(|scope| {
+        let checks: Vec<_> = (candidates.iter())
+            .map(|addon| {
+                scope.spawn(|| Stremio::new(&addon.url).is_some_and(|s| s.manifest().is_ok()))
+            })
+            .collect();
+        checks
+            .into_iter()
+            .map(|check| check.join().unwrap_or(false))
+            .collect()
+    });
+    let left_out = answers.iter().filter(|answers| !**answers).count();
+    let kept = (candidates.into_iter().zip(answers))
+        .filter_map(|(addon, answers)| answers.then_some((addon.url, addon.name)))
+        .collect();
+    Imported::Addons(kept, left_out)
+}
+
+/// Stores `addons` as the account's and writes how many there are; true when stored.
+fn store_addons(store: &Store, addons: &[(String, String)], left_out: usize) -> bool {
+    let pairs: Vec<(&str, &str)> = (addons.iter())
+        .map(|(url, name)| (url.as_str(), name.as_str()))
+        .collect();
+    match store.mirror_stremio(&pairs) {
+        Ok(()) => {
+            log::info(&format!(
+                "stremio account: {} add-ons imported, {left_out} left out",
+                addons.len()
+            ));
+            true
+        }
+        Err(error) => {
+            log::warn(&format!("stremio account: {error}"));
+            false
+        }
+    }
 }
 
 /// Signs the box out of the account (D-483): the key and the e-mail are forgotten, the
