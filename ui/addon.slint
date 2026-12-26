@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// A row of the Add-ons page (Chat Master D-384, D-401): `Add Stremio add-on` with its field,
-// or an add-on with its tile, its name and type, its description, its version and channels,
-// its switch and, on a Stremio add-on, the trash. Icons: Lucide 1.94.0, ISC.
+// A row of the Add-ons page (Chat Master D-384, D-401, D-486): `Add Stremio add-on` with its
+// field, or an add-on with its tile, its name and type, its description, its version and
+// channels, its switch and, on a Stremio add-on, the trash. Icons: Lucide 1.94.0, ISC.
 
 import { Theme, FocusRing } from "theme.slint";
 import { InitialsTile } from "tile.slint";
@@ -13,6 +13,8 @@ export struct AddonItem {
     add: bool,
     // true: a Stremio add-on, with the trash.
     stremio: bool,
+    // true: a community add-on of `Browse add-ons`, not on the box yet (D-486).
+    community: bool,
     name: string,
     initials: string,
     // The tile's colour (`InitialsTile.hue`).
@@ -95,7 +97,7 @@ export component AddonCard inherits Rectangle {
                 tag := Text {
                     horizontal-alignment: center;
                     vertical-alignment: center;
-                    text: root.addon.stremio ? "Stremio add-on" : "Box add-on";
+                    text: root.addon.community ? "Community add-on" : root.addon.stremio ? "Stremio add-on" : "Box add-on";
                     color: Theme.text-mid;
                     font-size: 24px;
                 }

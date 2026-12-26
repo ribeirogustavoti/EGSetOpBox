@@ -15,6 +15,9 @@ use super::addon_rows::AddonRow;
 use super::browse::{BrowseOutcome, BrowsePage};
 use crate::screen::entry_screen::EntryScreen;
 
+/// The header's message on the `Browse add-ons` page.
+const BROWSE_MESSAGE: &str = "Browse add-ons";
+
 /// The text-entry screen's name for a Stremio add-on's URL (it is not a secret).
 pub const STREMIO_URL: &str = "stremio.url";
 
@@ -138,6 +141,10 @@ impl StremioRows {
             self.account = stremio_account(store);
             self.reload(store);
         }
+        if let (Some(browse), Some(_)) = (&mut self.browse, added) {
+            let urls: Vec<&str> = self.addons.iter().map(|addon| addon.url.as_str()).collect();
+            browse.installed(&urls);
+        }
         listed || done.iter().any(Option::is_some)
     }
 
@@ -248,15 +255,32 @@ impl SettingsScreen {
         }
     }
 
-    /// Does `action` on the `Browse add-ons` page: Back returns to the Add-ons section.
+    /// Does `action` on the `Browse add-ons` page: Back returns to the Add-ons section; OK on
+    /// an add-on installs it (D-332), not while an add-on is being added.
     pub(super) fn on_browse(&mut self, action: Action) -> bool {
         let Some(browse) = &mut self.stremio.browse else {
             return false;
         };
-        if browse.act(action) == BrowseOutcome::Close {
-            self.stremio.browse = None;
+        match browse.act(action) {
+            BrowseOutcome::Close => self.stremio.browse = None,
+            BrowseOutcome::Install(index) if self.stremio.adding.is_none() => {
+                if let Some(url) = browse.addon(index).map(|addon| addon.url.clone()) {
+                    browse.set_installing(index);
+                    self.stremio.add(&url);
+                }
+            }
+            BrowseOutcome::Install(_) | BrowseOutcome::Stay => {}
         }
         false
+    }
+
+    /// The header's message on the `Browse add-ons` page (D-486).
+    pub fn frame_message(&self) -> &'static str {
+        if self.stremio.browse.is_some() {
+            BROWSE_MESSAGE
+        } else {
+            ""
+        }
     }
 
     /// Opens the text-entry screen for a URL, with a database, unless one is being added.
