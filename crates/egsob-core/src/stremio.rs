@@ -27,6 +27,8 @@ pub struct StremioAddon {
     pub name: String,
     /// Whether it is on.
     pub enabled: bool,
+    /// Whether it came from the Stremio account (D-483).
+    pub from_account: bool,
 }
 
 /// An add-on being added: its manifest is read on its own thread.

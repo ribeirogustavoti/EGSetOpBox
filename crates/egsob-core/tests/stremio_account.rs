@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! Signing in to and out of the Stremio account (Chat Master D-478, D-483).
+//! Signing in to the Stremio account, importing its add-ons and signing out (Chat Master
+//! D-478, D-479, D-483).
 
 use std::fs;
 use std::io::{self, BufRead, BufReader, Write};
@@ -9,8 +10,12 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use egsob_core::{
-    STREMIO_KEY, SecretStatus, Store, StremioSignIn, stremio_account, stremio_sign_out,
+    STREMIO_KEY, SecretStatus, Store, StremioImport, StremioSignIn, stremio_account,
+    stremio_sign_out,
 };
+
+const MANIFEST: &str =
+    r#"{"id":"org.live","name":"Live","resources":["stream"],"types":["movie"]}"#;
 
 fn temp_dir(name: &str) -> io::Result<PathBuf> {
     let dir = std::env::temp_dir().join(format!("egsob-account-{name}-{}", std::process::id()));
@@ -59,6 +64,15 @@ fn wait(mut poll: impl FnMut() -> Option<bool>) -> bool {
     }
 }
 
+fn collection() -> String {
+    r#"{"result":{"addons":[
+      {"transportUrl":"{base}/official/manifest.json","manifest":{"name":"Cinemeta"},"flags":{"official":true}},
+      {"transportUrl":"{base}/live/manifest.json","manifest":{"name":"Live"},"flags":{}},
+      {"transportUrl":"{base}/gone/manifest.json","manifest":{"name":"Gone"},"flags":{}}
+    ]}}"#
+        .to_owned()
+}
+
 fn signed_in(store: &Store, base: &str) {
     let sign_in = StremioSignIn::start(base, " a@example.org ", "pw");
     assert!(wait(|| sign_in.poll(store)));
@@ -88,18 +102,60 @@ fn a_refused_sign_in_keeps_nothing() {
 }
 
 #[test]
-fn signing_out_forgets_the_account() {
-    let store = Store::open_in(&temp_dir("out").unwrap()).unwrap();
+fn the_import_keeps_the_accounts_addons_that_answer() {
+    let store = Store::open_in(&temp_dir("import").unwrap()).unwrap();
     let base = serve(vec![
         ("/login", r#"{"result":{"authKey":"k1"}}"#.to_owned()),
-        ("/logout", r#"{"result":{"success":true}}"#.to_owned()),
+        ("/addonCollectionGet", collection()),
+        ("/official/manifest.json", MANIFEST.to_owned()),
+        ("/live/manifest.json", MANIFEST.to_owned()),
+    ])
+    .unwrap();
+    assert!(StremioImport::start(&base, &store).is_none());
+    signed_in(&store, &base);
+    let import = StremioImport::start(&base, &store).unwrap();
+    assert!(wait(|| import.poll(&store)));
+    let addons = store.stremio_addons().unwrap();
+    let names: Vec<_> = addons
+        .iter()
+        .map(|a| (a.name.as_str(), a.from_account))
+        .collect();
+    assert_eq!(names, [("Live", true)]);
+}
+
+#[test]
+fn a_refused_key_is_forgotten_and_the_addons_stay() {
+    let store = Store::open_in(&temp_dir("forgotten").unwrap()).unwrap();
+    let refused = r#"{"error":{"code":1,"message":"Session does not exist"}}"#.to_owned();
+    let base = serve(vec![
+        ("/login", r#"{"result":{"authKey":"k1"}}"#.to_owned()),
+        ("/addonCollectionGet", refused),
     ])
     .unwrap();
     signed_in(&store, &base);
-    stremio_sign_out(&base, &store);
+    let import = StremioImport::start(&base, &store).unwrap();
+    assert!(!wait(|| import.poll(&store)));
     assert_eq!(stremio_account(&store), None);
     assert_eq!(
         store.secret_status(STREMIO_KEY).unwrap(),
         SecretStatus::NotSet
     );
+}
+
+#[test]
+fn signing_out_forgets_the_account_and_keeps_the_addons() {
+    let store = Store::open_in(&temp_dir("out").unwrap()).unwrap();
+    let base = serve(vec![
+        ("/login", r#"{"result":{"authKey":"k1"}}"#.to_owned()),
+        ("/addonCollectionGet", collection()),
+        ("/live/manifest.json", MANIFEST.to_owned()),
+        ("/logout", r#"{"result":{"success":true}}"#.to_owned()),
+    ])
+    .unwrap();
+    signed_in(&store, &base);
+    let import = StremioImport::start(&base, &store).unwrap();
+    assert!(wait(|| import.poll(&store)));
+    stremio_sign_out(&base, &store);
+    assert_eq!(stremio_account(&store), None);
+    assert_eq!(store.stremio_addons().unwrap().len(), 1);
 }

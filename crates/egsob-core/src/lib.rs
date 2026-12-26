@@ -59,7 +59,8 @@ pub use stremio::{
     stremio_at_start,
 };
 pub use stremio_account::{
-    STREMIO_API, STREMIO_EMAIL, STREMIO_KEY, StremioSignIn, stremio_account, stremio_sign_out,
+    STREMIO_API, STREMIO_EMAIL, STREMIO_KEY, StremioImport, StremioSignIn, stremio_account,
+    stremio_sign_out,
 };
 pub use subtitles::{Fetched, OnlineSubtitle, SubtitleFetch, SubtitleSearch, SubtitleSource};
 pub use task::Task;

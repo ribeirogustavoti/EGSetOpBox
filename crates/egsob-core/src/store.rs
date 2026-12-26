@@ -253,7 +253,8 @@ impl Store {
             .map_err(CoreError::service)
     }
 
-    /// The Stremio add-ons, in the order they were added (D-332).
+    /// The Stremio add-ons but the hidden ones: the account's first, in its order, then the
+    /// box's in the order they were added (D-332, D-483).
     ///
     /// # Errors
     ///
@@ -266,8 +267,15 @@ impl Store {
                 url: entry.url,
                 name: entry.name,
                 enabled: entry.enabled,
+                from_account: entry.from_account,
             })
             .collect())
+    }
+
+    /// Makes the account's Stremio add-ons those of `addons` (URL and name, in order,
+    /// D-483).
+    pub(crate) fn mirror_stremio(&self, addons: &[(&str, &str)]) -> Result<(), CoreError> {
+        (StremioAddons::new(&self.database).mirror(addons)).map_err(CoreError::service)
     }
 
     /// Stores the Stremio add-on at `url` named `name`, on and last.
