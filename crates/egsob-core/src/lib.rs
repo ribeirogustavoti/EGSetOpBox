@@ -25,6 +25,7 @@ mod speakers;
 mod store;
 mod stremio;
 mod stremio_account;
+mod stremio_catalog;
 mod subtitles;
 mod task;
 mod test_media;
@@ -62,6 +63,7 @@ pub use stremio_account::{
     STREMIO_API, STREMIO_EMAIL, STREMIO_KEY, StremioImport, StremioSignIn, stremio_account,
     stremio_sign_out,
 };
+pub use stremio_catalog::{Browsed, COMMUNITY_ADDONS, CommunityAddon, StremioBrowse};
 pub use subtitles::{Fetched, OnlineSubtitle, SubtitleFetch, SubtitleSearch, SubtitleSource};
 pub use task::Task;
 pub use test_media::{TestItem, TestSource};
