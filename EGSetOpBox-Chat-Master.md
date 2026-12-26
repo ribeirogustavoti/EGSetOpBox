@@ -44,7 +44,7 @@ Act as a senior software engineer experienced in embedded Linux, TV/set-top-box 
 | D-11 | Torrents | **Generic torrent engine** in the core (content sources are the user's responsibility); engine **librqbit**, **RAM cache** (bounded; size in settings). No disk cache on the microSD. |
 | D-12 | API host | All APIs run **locally on the Pi**. |
 | D-13 | API stack | **Rust + axum**. |
-| D-14 | Add-on model | **Kodi-like packages without Python**: folder or archive with `manifest.toml`, installable/removable/enable-disable from the UI. Capabilities: `channel`, `catalog`, `stream`, `subtitles`, plus a **Stremio-bridge** kind pointing to a Stremio-compatible HTTP endpoint. Add-ons return *what* to play; the core owns *how* (mpv, torrent engine, resolvers). Stremio add-ons are added by URL in Settings from M6 (D-332). |
+| D-14 | Add-on model | **Kodi-like packages without Python**: folder or archive with `manifest.toml`, installable/removable/enable-disable from the UI. Capabilities: `channel`, `catalog`, `stream`, `subtitles`, plus a **Stremio-bridge** kind pointing to a Stremio-compatible HTTP endpoint. Add-ons return *what* to play; the core owns *how* (mpv, torrent engine, resolvers). Stremio add-ons are added by URL in Settings from M6 (D-332). Changed by D-477: Stremio add-ons come from the Stremio account and a catalog. |
 | D-15 | Add-on scripting | **Rhai** embedded runtime for add-ons that need logic. Simple channels are manifest-only. |
 | D-16 | Add-on distribution | Separate GitHub repository (**`EGSetOpBox-addons`**) with an `index.json`; the box checks it for updates. **Deferred** (D-284): add-ons ship in the image. |
 | D-17 | Channel types | `youtube`, `hls`, `dash`, `direct`, each optionally with a Rhai resolver that obtains the current URL **at play time**. |
@@ -513,7 +513,9 @@ Act as a senior software engineer experienced in embedded Linux, TV/set-top-box 
 | D-480 | Add-on catalog | A **`Browse add-ons`** row on the Add-ons page lists Stremio's **community** add-ons, read from Cinemeta's fixed address `https://v3-cinemeta.strem.io/addon_catalog/all/community.json` (`addons[]` with `transportUrl`, `manifest`; 134 on 2026-12-25); Cinemeta itself is not installed and Stremio's official list is not shown. Left out: the add-ons whose manifest has `behaviorHints.configurationRequired` and those already on the box. OK on one installs it as a box add-on (D-332). Its screen is drafted in wave 3. |
 | D-481 | No official add-ons | None of Stremio's official add-ons (Cinemeta, YouTube, WatchHub, Public Domain Movies, OpenSubtitles, Local Files) is pre-installed or imported; TMDB (D-328) stays the box's catalog. |
 | D-482 | Stream list as Stremio | Changes D-334's list. Streams are **grouped by add-on**, in the add-ons' order (D-483), each add-on's streams in the order it sends them, each with the lines the add-on gives (`name`, then `title` or `description`); the box sorts nothing. A **filter** at the top reads `All` or the name of an add-on that gave streams; Left and Right change it. Its screen is drafted in wave 4. |
-| D-483 | Import rules | The engineer's choices (2026-12-25). **One address, one row** (`url` stays unique): an address in the account is the account's row, keeping its on/off, even one installed from the catalog. Schema **3**: `stremio_addons` gains **`from_account`** and **`hidden`** (0 or 1). The list shows the account's add-ons first, in the account's order, then the box's in the order they were added. **Trash:** a box add-on is removed; an account add-on is **hidden** and later imports skip it, until it is installed again from the catalog. **Sign out** keeps the imported add-ons. **A failed import** (no network, Stremio down) keeps the last list; a **refused key** also forgets the key, so the box shows `Sign in` again. **`Add Stremio add-on`** (D-332, D-401) is removed in the milestone's last item, once the rest works, with no regression (the VM's test add-on comes from its drop-in, D-345). |
+| D-483 | Import rules | The engineer's choices (2026-12-25). **One address, one row** (`url` stays unique): an address in the account is the account's row, keeping its on/off, even one installed from the catalog. Schema **3**: `stremio_addons` gains **`from_account`** and **`hidden`** (0 or 1). The list shows the account's add-ons first, in the account's order, then the box's in the order they were added. **Trash:** a box add-on is removed; an account add-on is **hidden** and later imports skip it, until it is installed again from the catalog. **Sign out** keeps the imported add-ons (D-484, D-485). **A failed import** (no network, Stremio down) keeps the last list; a **refused key** also forgets the key, so the box shows `Sign in` again. **`Add Stremio add-on`** (D-332, D-401) is removed in the milestone's last item, once the rest works, with no regression (the VM's test add-on comes from its drop-in, D-345). |
+| D-484 | The account's row | The engineer's choices (2026-12-26). Wave 2. Changes D-401 and D-402. The Add-ons page's **first row** is **`Stremio account`**, drawn as `Add Stremio add-on` is (a field on the right), which becomes the second row; the page still opens on its first add-on. The field reads **`Sign in`**, **`signing in…`**, or **`<e-mail> · <n> add-ons`** (`n`: the add-ons from the account). Signed out, OK opens the text entry **`Stremio e-mail`**, then **`Stremio password`** (dots, as D-372); Done there signs in, Back cancels. Signed in, the first OK makes the field read **`Sign out? Press OK again`** and a second OK signs out; any other key, a move or the mouse leaves the question (it is the focus's trash place, D-402, which the mouse never takes on this row). |
+| D-485 | The account in core | Wave 2. The sign-in runs on its own thread (D-478) and keeps the key and the e-mail as the encrypted secrets **`stremio.auth_key`** and **`stremio.email`**; it writes **`egsob: stremio account: signed in`** or **`egsob: warning: stremio account: refused: <message>`**. When the box is signed in, an import (D-479) starts **at each start** and **after each sign-in**; each add-on's manifest is asked on its own thread; it writes **`egsob: stremio account: <n> add-ons imported, <m> left out`**, or **`egsob: warning: stremio account: refused: <message>; signed out`** when the key is refused (D-483), or a warning with the reason. **`Sign out`** forgets both secrets at once, tells Stremio on its own thread and writes **`egsob: stremio account: signed out`**. The journal never holds the e-mail, the password, the key or an address. |
  
 ---
  
@@ -1469,7 +1471,7 @@ M13 is paused before wave 5 (D-477).
 
 ### M14 — Stremio account & add-on catalog
 
-Decisions: D-477…D-483. Epics: E14.0 docs and version, E14.1 the Stremio account, E14.2 the add-on catalog, E14.3 the stream list. Planned and run under D-456.
+Decisions: D-477…D-485. Epics: E14.0 docs and version, E14.1 the Stremio account, E14.2 the add-on catalog, E14.3 the stream list. Planned and run under D-456.
 
 | ID | Title | Epic | Deps |
 |---|---|---|---|
@@ -1477,7 +1479,11 @@ Decisions: D-477…D-483. Epics: E14.0 docs and version, E14.1 the Stremio accou
 | M14-02 | `Data — schema 3: the Stremio account's add-ons` (D-483) | E14.1 | 01 |
 | M14-03 | `Catalog — sign in to and out of the Stremio account` (D-478) | E14.1 | 02 |
 | M14-04 | `Catalog — the Stremio account's add-ons` (D-479) | E14.1 | 03 |
-| — | Wave 2: the account in core and on the Add-ons page | E14.1 | wave 1 |
+| M14-05 | `Docs — record M14 wave 2's decisions` (D-484, D-485) | E14.0 | 04 |
+| M14-06 | `Core — sign in to and out of the Stremio account` (D-478, D-485) | E14.1 | 05 |
+| M14-07 | `Core — import the Stremio account's add-ons` (D-479, D-483, D-485) | E14.1 | 06 |
+| M14-08 | `App — the Stremio account's row first on the Add-ons page` (D-484) | E14.1 | 07 |
+| M14-09 | `App — sign in from the Stremio account's row` (D-484, D-485) | E14.1 | 08 |
 | — | Wave 3: the add-on catalog | E14.2 | wave 2 |
 | — | Wave 4: the stream list | E14.3 | wave 3 |
 | — | Wave 5: `Add Stremio add-on` removed (D-483), version 0.14.0, smoke checks, Pi check, tag | E14.0 | wave 4 |
@@ -1604,3 +1610,4 @@ when the session ends.
 - **v87 (2026-12-25):** D-473 (a failed DRM check's warning), §8 M13-20 and M13-21.
 - **v88 (2026-12-25):** D-20 widened to Brasil Paralelo; added D-474 (Widevine for Brasil Paralelo), D-475 (the `brasilparalelo` add-on), D-476 (wrapped licences, numbered and clear films); O-41 closed; §8 M13-22…M13-30.
 - **v89 (2026-12-25):** M14 planning, M13 paused. Added D-477 (M14 scope and 0.14.0), D-478 (Stremio sign-in), D-479 (the account's add-ons), D-480 (add-on catalog), D-481 (no official add-ons), D-482 (stream list as Stremio), D-483 (import rules); O-42 opened and closed; §8 M14.
+- **v90 (2026-12-26):** M14 wave 2. Added D-484 (the account's row) and D-485 (the account in core); D-14 points to D-477 and D-483 to D-484 and D-485; §8 M14-05…M14-09.
