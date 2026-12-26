@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! Catalog: TMDB, Stremio bridge, the Stremio account and search (Chat Master D-328, D-329,
-//! D-478).
+//! D-478, D-480).
 
+mod addon_catalog;
 mod details;
 mod images;
 mod stremio;
@@ -11,6 +12,7 @@ mod tmdb;
 
 use std::fmt;
 
+pub use addon_catalog::{COMMUNITY_ADDONS, CommunityAddon, CommunityList, community_addons};
 pub use details::{Details, Episode, Season};
 pub use images::{IMAGES_DIR, ImageCache, MAX_IMAGES};
 pub use stremio::{
