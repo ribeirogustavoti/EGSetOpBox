@@ -24,6 +24,7 @@ mod remote;
 mod speakers;
 mod store;
 mod stremio;
+mod stremio_account;
 mod subtitles;
 mod task;
 mod test_media;
@@ -56,6 +57,9 @@ pub use store::{SecretStatus, Store};
 pub use stremio::{
     STREMIO_ADDON_ENV, StremioAdd, StremioAddon, remove_stremio, set_stremio_enabled,
     stremio_at_start,
+};
+pub use stremio_account::{
+    STREMIO_API, STREMIO_EMAIL, STREMIO_KEY, StremioSignIn, stremio_account, stremio_sign_out,
 };
 pub use subtitles::{Fetched, OnlineSubtitle, SubtitleFetch, SubtitleSearch, SubtitleSource};
 pub use task::Task;
