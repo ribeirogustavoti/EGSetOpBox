@@ -27,6 +27,7 @@ fn on_account_row(name: &str) -> (SettingsScreen, PathBuf) {
     screen.stremio.api = NO_API.to_owned();
     screen.open_addons();
     screen.act(Action::Up);
+    screen.act(Action::Up);
     assert_eq!(screen.focus.as_ref().unwrap().row(), Some(0));
     (screen, dir)
 }

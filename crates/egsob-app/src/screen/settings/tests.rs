@@ -161,11 +161,11 @@ fn the_clear_rows_name_the_key_they_remove() {
     assert_eq!(Category::OpenSubtitles.cleared(1), None);
 }
 
-/// The Add-ons section of 4 rows with the focus on the trash of row 2, its first add-on.
+/// The Add-ons section of 5 rows with the focus on the trash of row 3, its first add-on.
 fn on_the_trash() -> SettingsFocus {
-    let mut focus = SettingsFocus::addons(4);
+    let mut focus = SettingsFocus::addons(5);
     focus.set_on_trash(true);
-    assert_eq!((focus.row(), focus.on_trash()), (Some(2), true));
+    assert_eq!((focus.row(), focus.on_trash()), (Some(3), true));
     focus
 }
 
@@ -173,7 +173,7 @@ fn on_the_trash() -> SettingsFocus {
 fn the_focus_goes_to_the_trash_of_a_row_and_back() {
     let mut focus = on_the_trash();
     focus.set_on_trash(false);
-    assert_eq!((focus.row(), focus.on_trash()), (Some(2), false));
+    assert_eq!((focus.row(), focus.on_trash()), (Some(3), false));
     let mut categories = SettingsFocus::default();
     categories.set_on_trash(true);
     assert!(!categories.on_trash(), "no row has the focus");
@@ -181,7 +181,7 @@ fn the_focus_goes_to_the_trash_of_a_row_and_back() {
 
 #[test]
 fn up_down_and_back_leave_the_trash() {
-    for (action, row) in [(Action::Up, 1), (Action::Down, 3), (Action::Back, 2)] {
+    for (action, row) in [(Action::Up, 2), (Action::Down, 4), (Action::Back, 3)] {
         let mut focus = on_the_trash();
         focus.act(action);
         assert_eq!(
@@ -207,7 +207,7 @@ fn the_mouse_on_a_row_leaves_the_trash() {
 
 #[test]
 fn a_change_of_the_number_of_rows_leaves_the_trash() {
-    for (rows, row) in [(3, 2), (2, 1), (5, 2)] {
+    for (rows, row) in [(4, 3), (2, 1), (6, 3)] {
         let mut focus = on_the_trash();
         focus.set_addon_rows(rows);
         assert_eq!((focus.row(), focus.on_trash()), (Some(row), false));
@@ -236,7 +236,8 @@ fn scrolled(focus: &mut SettingsFocus, action: Action, times: usize) -> Vec<(usi
 #[test]
 fn down_and_up_scroll_only_to_keep_the_focus_on_screen() {
     let mut focus = SettingsFocus::addons(9);
-    assert_eq!((focus.row(), focus.top()), (Some(2), 0));
+    assert_eq!((focus.row(), focus.top()), (Some(3), 0));
+    focus.act(Action::Up);
     focus.act(Action::Up);
     assert_eq!(
         scrolled(&mut focus, Action::Down, 8),

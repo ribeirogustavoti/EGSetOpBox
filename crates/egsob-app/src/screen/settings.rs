@@ -175,11 +175,11 @@ impl SettingsFocus {
     }
 
     /// The Add-ons section of `addons` rows, the focus on its first add-on, under the Stremio
-    /// account and `Add Stremio add-on` (D-402, D-483).
+    /// account, `Browse add-ons` and `Add Stremio add-on` (D-402, D-484, D-486).
     pub fn addons(addons: usize) -> Self {
         Self {
             list: &ADDONS,
-            row: addons.checked_sub(1).map(|last| last.min(2)),
+            row: addons.checked_sub(1).map(|last| last.min(3)),
             ..Self::new(addons)
         }
     }

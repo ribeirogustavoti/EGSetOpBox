@@ -12,11 +12,11 @@ use super::tile::{hue, initials};
 use crate::logging::Logging;
 use crate::ui::{AddonsView, Placeholder, SettingsCard, SettingsRow};
 use addon_page::AddonPage;
-use addon_rows::AddonRow;
 use stremio::StremioRows;
 
 mod addon_page;
 mod addon_rows;
+mod browse;
 mod secrets;
 pub mod speakers;
 mod stremio;
@@ -116,11 +116,13 @@ impl SettingsScreen {
         std::mem::take(&mut self.leaving)
     }
 
-    /// Closes the screen, its add-on page and its text-entry screen.
+    /// Closes the screen, its add-on page, the `Browse add-ons` page and its text-entry
+    /// screen.
     pub fn close(&mut self) {
         self.focus = None;
         self.page = None;
         self.entry = None;
+        self.stremio.browse = None;
     }
 
     /// Does `action` on the open screen, or on the text-entry screen over it; Back on the
@@ -133,6 +135,9 @@ impl SettingsScreen {
         }
         if self.page.is_some() {
             return self.on_page(action);
+        }
+        if self.stremio.browse.is_some() {
+            return self.on_browse(action);
         }
         let Some(focus) = &mut self.focus else {
             return false;
@@ -255,17 +260,6 @@ impl SettingsScreen {
             page.hover(usize::try_from(row).unwrap_or(usize::MAX), rows);
         } else if let (Some(focus), Ok(row)) = (&mut self.focus, usize::try_from(row)) {
             focus.hover_row(row);
-        }
-    }
-
-    /// The mouse is over the Add-ons row at place `place` on screen, on its trash or not
-    /// (D-251); only a Stremio add-on has one.
-    pub fn hover_addon(&mut self, place: i32, on_trash: bool) {
-        self.hover_row(place);
-        let row = self.focus.as_ref().and_then(SettingsFocus::row);
-        let stremio = row.is_some_and(|row| matches!(self.addon_at(row), AddonRow::Stremio(_)));
-        if let Some(focus) = &mut self.focus {
-            focus.set_on_trash(on_trash && stremio);
         }
     }
 
