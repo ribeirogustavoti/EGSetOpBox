@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! The `Browse add-ons` page (Chat Master D-486): its row while the list is read, when it
-//! cannot be, and once it came; Back. No test reaches Cinemeta.
+//! The `Browse add-ons` page (Chat Master D-486): its rows while the list is read, when it
+//! cannot be, and once it came; moving, scrolling, the mouse and Back. No test reaches
+//! Cinemeta.
 
 use std::fmt::Write as _;
 use std::fs;
@@ -111,11 +112,63 @@ fn a_list_that_cannot_be_read_shows_one_row_and_ok_reads_it_again() {
 }
 
 #[test]
-fn once_the_list_came_its_row_counts_the_addons() {
-    let store = store("count");
+fn each_addon_shows_its_tile_types_and_description() {
+    let store = store("rows");
     let mut page = BrowsePage::open(&serve(list(2)));
     wait(&mut page, &store);
-    assert_eq!(texts(&page), [text("Community add-ons", "2 add-ons")]);
+    let (shown, focus) = rows(&page);
+    assert_eq!((shown.len(), focus), (2, 0));
+    let first = &shown[0];
+    assert_eq!((first.add, first.stremio), (false, false));
+    assert_eq!(first.name.as_str(), "Add-on 0");
+    assert_eq!(first.initials.as_str(), "A0");
+    assert_eq!(first.facts.as_str(), "movie · series");
+    assert_eq!(first.description.as_str(), "Number 0");
+    assert_eq!(first.state.as_str(), "Install");
+    assert_eq!(
+        page.addon(1).unwrap().url,
+        "https://a1.example.org/manifest.json"
+    );
+}
+
+#[test]
+fn an_empty_list_says_every_addon_is_on_the_box() {
+    let store = store("empty");
+    let mut page = BrowsePage::open(&serve(list(0)));
+    wait(&mut page, &store);
+    assert_eq!(texts(&page), [text("Community add-ons", "All on the box")]);
     assert_eq!(page.act(Action::Ok), BrowseOutcome::Stay);
-    assert_eq!(texts(&page)[0].1, "2 add-ons");
+}
+
+#[test]
+fn down_scrolls_six_rows_at_a_time_and_stops_at_the_last() {
+    let store = store("scroll");
+    let mut page = BrowsePage::open(&serve(list(8)));
+    wait(&mut page, &store);
+    for _ in 0..6 {
+        page.act(Action::Down);
+    }
+    let (shown, focus) = rows(&page);
+    assert_eq!((shown.len(), focus), (6, 5));
+    assert_eq!(shown[0].name.as_str(), "Add-on 1");
+    page.act(Action::Down);
+    page.act(Action::Down);
+    assert_eq!(rows(&page).1, 5);
+    assert_eq!(page.act(Action::Ok), BrowseOutcome::Install(7));
+    for _ in 0..7 {
+        page.act(Action::Up);
+    }
+    let (shown, focus) = rows(&page);
+    assert_eq!((shown[0].name.as_str(), focus), ("Add-on 0", 0));
+}
+
+#[test]
+fn the_mouse_focuses_the_row_under_it_but_not_past_the_last() {
+    let store = store("mouse");
+    let mut page = BrowsePage::open(&serve(list(3)));
+    wait(&mut page, &store);
+    page.hover(2);
+    assert_eq!(page.act(Action::Ok), BrowseOutcome::Install(2));
+    page.hover(5);
+    assert_eq!(page.act(Action::Ok), BrowseOutcome::Install(2));
 }

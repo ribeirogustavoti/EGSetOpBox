@@ -6,7 +6,8 @@
 use egsob_core::{Action, Browsed, CommunityAddon, Store, StremioBrowse};
 use slint::{ModelRc, VecModel};
 
-use crate::screen::frame::count;
+use crate::screen::settings::ROWS;
+use crate::screen::tile::{hue, initials};
 use crate::ui::{AddonItem, AddonsView};
 
 /// The message rows' name.
@@ -15,8 +16,14 @@ const COMMUNITY: &str = "Community add-ons";
 /// Its field while the list is being read.
 const LOADING: &str = "Loading add-ons…";
 
+/// Its field when every add-on of the list is on the box.
+const NONE_LEFT: &str = "All on the box";
+
 /// The row when the list could not be read, and its field: OK reads it again.
 const FAILED: (&str, &str) = ("Cannot read the add-on list", "Press OK to try again");
+
+/// An add-on's field.
+const INSTALL: &str = "Install";
 
 /// What the page lists.
 enum Listing {
@@ -31,16 +38,20 @@ enum Listing {
 /// What an action on the page asks of the Add-ons section.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum BrowseOutcome {
-    /// Nothing more.
+    /// Nothing more: the focus may have moved.
     Stay,
     /// Back: return to the Add-ons page.
     Close,
+    /// OK on the add-on at this index.
+    Install(usize),
 }
 
-/// The open page: the list's address and what it lists.
+/// The open page: the list, the focused row and the first row on screen.
 pub struct BrowsePage {
     address: String,
     listing: Listing,
+    row: usize,
+    top: usize,
 }
 
 impl BrowsePage {
@@ -50,6 +61,8 @@ impl BrowsePage {
         Self {
             address: address.to_owned(),
             listing: Listing::Loading(StremioBrowse::start(address)),
+            row: 0,
+            top: 0,
         }
     }
 
@@ -68,32 +81,87 @@ impl BrowsePage {
         true
     }
 
-    /// Does `action`: Back closes, OK on the failure's row reads the list again.
+    /// The add-on at `index`, once the list was read.
+    pub fn addon(&self, index: usize) -> Option<&CommunityAddon> {
+        match &self.listing {
+            Listing::Addons(addons) => addons.get(index),
+            _ => None,
+        }
+    }
+
+    /// How many rows the page has: one while there is no add-on to show.
+    fn rows(&self) -> usize {
+        match &self.listing {
+            Listing::Addons(addons) => addons.len().max(1),
+            _ => 1,
+        }
+    }
+
+    /// Does `action`: Up and Down move, Back closes, OK on the failure's row reads the list
+    /// again, OK on an add-on is the section's.
     pub fn act(&mut self, action: Action) -> BrowseOutcome {
         match action {
+            Action::Up => self.focus(self.row.saturating_sub(1)),
+            Action::Down => self.focus(self.row + 1),
             Action::Back => return BrowseOutcome::Close,
             Action::Ok if matches!(self.listing, Listing::Failed) => {
                 *self = Self::open(&self.address);
+            }
+            Action::Ok if self.addon(self.row).is_some() => {
+                return BrowseOutcome::Install(self.row);
             }
             _ => {}
         }
         BrowseOutcome::Stay
     }
 
-    /// The page's one row: the list being read, why it could not be, or how many add-ons
-    /// it has.
+    /// The mouse is over the row at `place` on screen (D-251).
+    pub fn hover(&mut self, place: usize) {
+        if self.top + place < self.rows() {
+            self.row = self.top + place;
+        }
+    }
+
+    /// Focuses row `row`, within the page, with it on screen.
+    fn focus(&mut self, row: usize) {
+        self.row = row.min(self.rows() - 1);
+        self.top = self
+            .top
+            .min(self.row)
+            .max((self.row + 1).saturating_sub(ROWS));
+    }
+
+    /// The rows on screen, the focused one ringed; each add-on reads `Install`.
     pub fn view(&self) -> AddonsView {
-        let row = match &self.listing {
-            Listing::Loading(_) => message_item(COMMUNITY, LOADING),
-            Listing::Failed => message_item(FAILED.0, FAILED.1),
-            Listing::Addons(addons) => message_item(COMMUNITY, &count(addons.len(), "add-on", "")),
+        let rows: Vec<AddonItem> = match &self.listing {
+            Listing::Addons(addons) if !addons.is_empty() => (addons.iter().enumerate())
+                .skip(self.top)
+                .take(ROWS)
+                .map(|(_, addon)| addon_item(addon, INSTALL))
+                .collect(),
+            Listing::Addons(_) => vec![message_item(COMMUNITY, NONE_LEFT)],
+            Listing::Loading(_) => vec![message_item(COMMUNITY, LOADING)],
+            Listing::Failed => vec![message_item(FAILED.0, FAILED.1)],
         };
         AddonsView {
             visible: true,
-            rows: ModelRc::new(VecModel::from(vec![row])),
-            focus: 0,
+            rows: ModelRc::new(VecModel::from(rows)),
+            focus: i32::try_from(self.row - self.top).unwrap_or_default(),
             on_trash: false,
         }
+    }
+}
+
+/// The row of `addon`: its tile, its name, its types, its description and `state`.
+fn addon_item(addon: &CommunityAddon, state: &str) -> AddonItem {
+    AddonItem {
+        name: addon.name.as_str().into(),
+        initials: initials(&addon.name).into(),
+        hue: hue(&addon.name),
+        facts: addon.types.join(" · ").into(),
+        description: addon.description.as_str().into(),
+        state: state.into(),
+        ..AddonItem::default()
     }
 }
 

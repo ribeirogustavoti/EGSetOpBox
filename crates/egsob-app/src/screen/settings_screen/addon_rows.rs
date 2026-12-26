@@ -56,9 +56,10 @@ impl SettingsScreen {
     }
 
     /// The mouse is over the Add-ons row at place `place` on screen, on its trash or not
-    /// (D-251); only a Stremio add-on has one. Not on the `Browse add-ons` page.
+    /// (D-251); only a Stremio add-on has one. On `Browse add-ons`, its row.
     pub fn hover_addon(&mut self, place: i32, on_trash: bool) {
-        if self.stremio.browse.is_some() {
+        if let (Some(browse), Ok(place)) = (&mut self.stremio.browse, usize::try_from(place)) {
+            browse.hover(place);
             return;
         }
         self.hover_row(place);
