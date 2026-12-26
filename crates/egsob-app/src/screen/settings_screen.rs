@@ -13,7 +13,7 @@ use crate::logging::Logging;
 use crate::ui::{AddonsView, Placeholder, SettingsCard, SettingsRow};
 use addon_page::AddonPage;
 use addon_rows::AddonRow;
-use stremio::{STREMIO_URL, StremioRows};
+use stremio::StremioRows;
 
 mod addon_page;
 mod addon_rows;
@@ -220,19 +220,19 @@ impl SettingsScreen {
         }
     }
 
-    /// Closes the text-entry screen on Done, storing the text, or on Cancel.
+    /// Closes the text-entry screen on Done, taking the text, or on Cancel.
     fn finish_entry(&mut self, outcome: EntryOutcome) {
-        let Some(entry) = &self.entry else {
+        let Some(name) = self.entry.as_ref().map(|entry| entry.name().to_owned()) else {
             return;
         };
-        let name = entry.name();
         match outcome {
-            EntryOutcome::Stay => return,
-            EntryOutcome::Done(text) if name == STREMIO_URL => self.stremio.add(&text),
-            EntryOutcome::Done(text) => self.store_secret(name, &text),
-            EntryOutcome::Cancel => {}
+            EntryOutcome::Stay => {}
+            EntryOutcome::Done(text) => {
+                self.entry = None;
+                self.take_entry(&name, &text);
+            }
+            EntryOutcome::Cancel => self.entry = None,
         }
-        self.entry = None;
     }
 
     /// The mouse is over category `index` (D-251).

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! The Stremio account's row (Chat Master D-483): signed in, OK asks before signing out. No
-//! test reaches Stremio.
+//! The Stremio account's row (Chat Master D-483): signing in asks the e-mail then the
+//! password; signed in, OK asks before signing out. No test reaches Stremio.
 
 use std::fs;
 use std::path::PathBuf;
@@ -8,7 +8,9 @@ use std::path::PathBuf;
 use egsob_core::{Action, LoadedAddons, STREMIO_EMAIL, STREMIO_KEY, Store, stremio_account};
 use slint::Model;
 
+use super::{EMAIL_ENTRY, PASSWORD_ENTRY};
 use crate::logging::Logging;
+use crate::screen::entry_screen::EntryScreen;
 use crate::screen::settings_screen::SettingsScreen;
 
 /// No server listens there.
@@ -37,13 +39,38 @@ fn account_state(screen: &SettingsScreen) -> String {
     row.state.into()
 }
 
+/// The name of the open text-entry screen.
+fn entry_name(screen: &SettingsScreen) -> Option<&str> {
+    screen.entry.as_ref().map(EntryScreen::name)
+}
+
 #[test]
-fn signed_out_the_row_reads_sign_in_and_ok_does_nothing() {
-    let (mut screen, dir) = on_account_row("signed-out");
+fn signed_out_ok_asks_the_email_then_the_password() {
+    let (mut screen, dir) = on_account_row("sign-in");
     assert_eq!(account_state(&screen), "Sign in");
     screen.act(Action::Ok);
+    assert_eq!(entry_name(&screen), Some(EMAIL_ENTRY));
+    screen.typed("a@example.org\n");
+    assert_eq!(entry_name(&screen), Some(PASSWORD_ENTRY));
+    screen.act(Action::Back);
+    assert_eq!(
+        (entry_name(&screen), screen.stremio.signing_in.is_some()),
+        (None, false)
+    );
     assert_eq!(account_state(&screen), "Sign in");
-    assert!(!screen.is_typing());
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn a_typed_password_starts_the_sign_in_and_the_email_is_not_a_secret() {
+    let (mut screen, dir) = on_account_row("signing");
+    screen.act(Action::Ok);
+    screen.typed("a@example.org\n");
+    screen.typed("pw\n");
+    assert_eq!(entry_name(&screen), None);
+    assert_eq!(account_state(&screen), "signing in…");
+    let store = screen.store.as_ref().unwrap();
+    assert_eq!(stremio_account(store), None);
     fs::remove_dir_all(dir).unwrap();
 }
 
