@@ -172,3 +172,26 @@ fn the_mouse_focuses_the_row_under_it_but_not_past_the_last() {
     page.hover(5);
     assert_eq!(page.act(Action::Ok), BrowseOutcome::Install(2));
 }
+
+#[test]
+fn an_installed_addon_leaves_and_the_focus_stays_on_the_page() {
+    let store = store("installed");
+    let mut page = BrowsePage::open(&serve(list(2)));
+    wait(&mut page, &store);
+    page.act(Action::Down);
+    page.set_installing(1);
+    assert_eq!(texts(&page)[1], text("Add-on 1", "installing…"));
+    page.installed(&[]);
+    assert_eq!(
+        texts(&page)[1],
+        text("Add-on 1", "Install"),
+        "not stored: it stays"
+    );
+    page.set_installing(1);
+    page.installed(&["https://a1.example.org/manifest.json"]);
+    assert_eq!(texts(&page), [text("Add-on 0", "Install")]);
+    assert_eq!(rows(&page).1, 0);
+    page.set_installing(0);
+    page.installed(&["https://a0.example.org/manifest.json"]);
+    assert_eq!(texts(&page), [text("Community add-ons", "All on the box")]);
+}

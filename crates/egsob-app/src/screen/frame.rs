@@ -34,7 +34,7 @@ pub(super) fn show(window: &Placeholder, state: &mut State, screen: &Screen) {
         (
             entry,
             entry.name().to_owned(),
-            String::new(),
+            state.settings.frame_message().to_owned(),
             state.sidebar.focus(),
         )
     } else if state.home.is_open() {

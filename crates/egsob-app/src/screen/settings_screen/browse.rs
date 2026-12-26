@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! The `Browse add-ons` page (Chat Master D-480, D-486): Stremio's community add-ons not on
 //! the box, read each time the page opens, drawn as the Add-ons page's rows; a row says
-//! when the list is being read or could not be, and OK there reads it again.
+//! when the list is being read or could not be, and OK there reads it again. OK on an add-on
+//! installs it as a box add-on; once stored, its row leaves the page.
 
 use egsob_core::{Action, Browsed, CommunityAddon, Store, StremioBrowse};
 use slint::{ModelRc, VecModel};
@@ -25,6 +26,9 @@ const FAILED: (&str, &str) = ("Cannot read the add-on list", "Press OK to try ag
 /// An add-on's field.
 const INSTALL: &str = "Install";
 
+/// Its field while it is being installed.
+const INSTALLING: &str = "installing…";
+
 /// What the page lists.
 enum Listing {
     /// The list being read.
@@ -46,12 +50,14 @@ pub enum BrowseOutcome {
     Install(usize),
 }
 
-/// The open page: the list, the focused row and the first row on screen.
+/// The open page: the list, the focused row, the first row on screen and the add-on being
+/// installed.
 pub struct BrowsePage {
     address: String,
     listing: Listing,
     row: usize,
     top: usize,
+    installing: Option<String>,
 }
 
 impl BrowsePage {
@@ -63,6 +69,7 @@ impl BrowsePage {
             listing: Listing::Loading(StremioBrowse::start(address)),
             row: 0,
             top: 0,
+            installing: None,
         }
     }
 
@@ -86,6 +93,25 @@ impl BrowsePage {
         match &self.listing {
             Listing::Addons(addons) => addons.get(index),
             _ => None,
+        }
+    }
+
+    /// Add-on `index` is being installed: its row reads `installing…`.
+    pub fn set_installing(&mut self, index: usize) {
+        self.installing = self.addon(index).map(|addon| addon.url.clone());
+    }
+
+    /// The add-on being installed is done: when it is now on the box (a URL of `on_box`) its
+    /// row leaves the page, else it stays, to try again.
+    pub fn installed(&mut self, on_box: &[&str]) {
+        let Some(url) = self.installing.take() else {
+            return;
+        };
+        if let Listing::Addons(addons) = &mut self.listing
+            && on_box.contains(&url.as_str())
+        {
+            addons.retain(|addon| addon.url != url);
+            self.focus(self.row);
         }
     }
 
@@ -131,13 +157,18 @@ impl BrowsePage {
             .max((self.row + 1).saturating_sub(ROWS));
     }
 
-    /// The rows on screen, the focused one ringed; each add-on reads `Install`.
+    /// The rows on screen, the focused one ringed; each add-on reads `Install`, or
+    /// `installing…` while it is being installed.
     pub fn view(&self) -> AddonsView {
+        let state = |addon: &CommunityAddon| {
+            let installing = self.installing.as_deref() == Some(addon.url.as_str());
+            if installing { INSTALLING } else { INSTALL }
+        };
         let rows: Vec<AddonItem> = match &self.listing {
             Listing::Addons(addons) if !addons.is_empty() => (addons.iter().enumerate())
                 .skip(self.top)
                 .take(ROWS)
-                .map(|(_, addon)| addon_item(addon, INSTALL))
+                .map(|(_, addon)| addon_item(addon, state(addon)))
                 .collect(),
             Listing::Addons(_) => vec![message_item(COMMUNITY, NONE_LEFT)],
             Listing::Loading(_) => vec![message_item(COMMUNITY, LOADING)],
@@ -155,6 +186,7 @@ impl BrowsePage {
 /// The row of `addon`: its tile, its name, its types, its description and `state`.
 fn addon_item(addon: &CommunityAddon, state: &str) -> AddonItem {
     AddonItem {
+        community: true,
         name: addon.name.as_str().into(),
         initials: initials(&addon.name).into(),
         hue: hue(&addon.name),
