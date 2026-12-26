@@ -26,10 +26,12 @@ pub const STREAM_ROWS: usize = 4;
 mod find;
 mod lines;
 mod resume;
+mod stream_list;
 
 use find::Find;
 pub use lines::{Columns, episode_line, facts, stream_columns};
 use resume::Resume;
+use stream_list::StreamList;
 
 /// What a key on the details asks of Home.
 #[derive(Debug, Clone, PartialEq)]
@@ -71,8 +73,8 @@ pub struct DetailsState {
     /// The season the episodes are of, and the episodes.
     episodes: Option<(u32, Vec<EpisodeInfo>)>,
     episode: usize,
-    /// The id the streams were asked for, the streams once they came, the focused one.
-    streams: Option<(String, Option<Vec<StreamChoice>>, usize)>,
+    /// The id the streams were asked for, and the streams once they came.
+    streams: Option<(String, Option<StreamList>)>,
     /// The media id of the movie or the episode the streams are of.
     media_id: String,
     /// The choice to resume the stream picked, over the streams.
@@ -144,7 +146,7 @@ impl DetailsState {
     /// Takes the streams found for `id` when they are the ones asked; with none, says
     /// `No streams found`.
     pub fn take_streams(&mut self, id: &str, found: Vec<StreamChoice>) {
-        let Some((asked, list @ None, _)) = &mut self.streams else {
+        let Some((asked, list @ None)) = &mut self.streams else {
             return;
         };
         if asked != id {
@@ -154,7 +156,7 @@ impl DetailsState {
             self.streams = None;
             self.message = NO_STREAMS;
         } else {
-            *list = Some(found);
+            *list = Some(StreamList::new(found));
             self.message = "";
         }
     }
@@ -169,8 +171,8 @@ impl DetailsState {
         self.message = message;
     }
 
-    /// What `action` does: on the streams, Up/Down move, OK plays the focused one (not a
-    /// torrent) and Back returns to the details;
+    /// What `action` does: on the streams, Up/Down move, Left/Right change the filter
+    /// (D-488), OK plays the focused one and Back returns to the details;
     /// otherwise Back closes; on a movie OK asks its streams; on a series Up/Down move in
     /// the seasons (asking the season's episodes) or the episodes, Right/OK go to the
     /// episodes, Left back to the seasons, OK on an episode asks its streams.
@@ -180,18 +182,14 @@ impl DetailsState {
             self.resume = self.resume.take().filter(|_| outcome.is_some());
             return outcome.unwrap_or(Outcome::Stay);
         }
-        if let Some((_, list, at)) = &mut self.streams {
+        if let Some((_, list)) = &mut self.streams {
             match action {
                 Action::Back => {
                     self.streams = None;
                     self.message = "";
                 }
-                Action::Up | Action::Down => {
-                    let count = list.as_ref().map_or(0, Vec::len);
-                    *at = step(*at, by(action), count);
-                }
                 Action::Ok => {
-                    let stream = list.as_ref().and_then(|list| list.get(*at));
+                    let stream = list.as_ref().and_then(StreamList::focused);
                     if let Some(source) = stream.and_then(|stream| stream.source.clone()) {
                         let title = self.title.clone();
                         let item = TestItem { title, source };
@@ -200,7 +198,7 @@ impl DetailsState {
                         return Outcome::Pick(Play { item, watch, start });
                     }
                 }
-                _ => {}
+                _ => list.iter_mut().for_each(|list| list.act(action)),
             }
             return Outcome::Stay;
         }
@@ -237,11 +235,19 @@ impl DetailsState {
             let rows = lines.into_iter().map(|line| (line, String::new()));
             return Some((rows.collect(), at, top));
         }
-        let (_, Some(list), at) = self.streams.as_ref()? else {
+        let (_, Some(list)) = self.streams.as_ref()? else {
             return None;
         };
-        let top = (*at + 1).saturating_sub(STREAM_ROWS);
-        Some((list.iter().map(stream_columns).collect(), *at, top))
+        let top = (list.at() + 1).saturating_sub(STREAM_ROWS);
+        Some((list.shown().map(stream_columns).collect(), list.at(), top))
+    }
+
+    /// The stream list's filter (D-488), e.g. `‹ All ›`; empty unless the streams show.
+    pub fn stream_filter(&self) -> String {
+        match (&self.resume, &self.streams) {
+            (None, Some((_, Some(list)))) => list.filter(),
+            _ => String::new(),
+        }
     }
 
     /// Movie or series.
@@ -284,7 +290,7 @@ impl DetailsState {
             return Outcome::Stay;
         };
         self.media_id = media_id;
-        self.streams = Some((id.clone(), None, 0));
+        self.streams = Some((id.clone(), None));
         self.message = FINDING;
         Outcome::Ask(Query::Streams {
             kind: self.kind,
@@ -373,5 +379,7 @@ fn top(at: usize) -> usize {
     (at + 1).saturating_sub(LINES)
 }
 
+#[cfg(test)]
+mod stream_tests;
 #[cfg(test)]
 mod tests;
