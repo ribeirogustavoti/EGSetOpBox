@@ -7,7 +7,9 @@ use egsob_core::{
 };
 
 use super::resume::START_OVER;
-use super::{DetailsState, FINDING, NO_STREAMS, Outcome, Play, episode_line, facts};
+use super::{
+    DetailsState, FINDING, NO_STREAMS, Outcome, Play, episode_line, facts, stream_columns,
+};
 
 pub(super) fn poster(kind: MediaKind, id: u64) -> Poster {
     Poster {
@@ -95,11 +97,8 @@ fn play_asks_the_streams_and_lists_them_over_the_details() {
     movie.take_streams("tt2", vec![stream(None)]);
     assert_eq!(movie.streams(), None, "another title's streams are ignored");
     movie.take_streams("tt1", vec![stream(Some("https://v/1.mp4")), stream(None)]);
-    let lines = vec![
-        "Add-on · Name · 1080p file".to_owned(),
-        "Add-on · Name · 1080p file".to_owned(),
-    ];
-    assert_eq!(movie.streams(), Some((lines, 0, 0)));
+    let row = ("Name".to_owned(), "1080p\nfile".to_owned());
+    assert_eq!(movie.streams(), Some((vec![row.clone(), row], 0, 0)));
     movie.act(Action::Down);
     movie.act(Action::Down);
     assert_eq!(movie.streams().map(|(_, at, _)| at), Some(1));
@@ -174,7 +173,10 @@ fn a_stream_picked_can_resume_where_it_was_left_or_start_over() {
         panic!("no stream picked");
     };
     movie.offer_resume(play.clone(), 252.0);
-    let lines = vec!["Resume from 0:04:12".to_owned(), START_OVER.to_owned()];
+    let lines = vec![
+        ("Resume from 0:04:12".to_owned(), String::new()),
+        (START_OVER.to_owned(), String::new()),
+    ];
     assert_eq!(movie.streams(), Some((lines, 0, 0)));
     let resumed = Play {
         start: Some(252.0),
@@ -273,4 +275,35 @@ fn the_facts_and_episode_lines_read_well() {
     assert_eq!(episode_line(&episode), "1  Episode 1 · 50 min");
     episode.runtime_minutes = None;
     assert_eq!(episode_line(&episode), "1  Episode 1");
+}
+
+#[test]
+fn a_stream_shows_up_to_three_lines_per_column() {
+    let long = StreamChoice {
+        addon: "Torrentio".to_owned(),
+        name: "Torrentio\n4k".to_owned(),
+        title: "File.mkv\n52 14 GB\nThePirateBay\nmore".to_owned(),
+        source: None,
+    };
+    assert_eq!(
+        stream_columns(&long),
+        (
+            "Torrentio\n4k".to_owned(),
+            "File.mkv\n52 14 GB\nThePirateBay …".to_owned()
+        )
+    );
+}
+
+#[test]
+fn the_stream_rows_scroll_four_at_a_time() {
+    let (mut movie, _) = DetailsState::new(&poster(MediaKind::Movie, 7));
+    let mut details = info(MediaKind::Movie, 7, &[]);
+    details.stream_id = Some("tt1".to_owned());
+    movie.take_details(details);
+    movie.act(Action::Ok);
+    movie.take_streams("tt1", vec![stream(None); 6]);
+    for _ in 0..4 {
+        movie.act(Action::Down);
+    }
+    assert_eq!(movie.streams().map(|(_, at, top)| (at, top)), Some((4, 1)));
 }
