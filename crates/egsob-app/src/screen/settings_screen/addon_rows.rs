@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! The rows of the Add-ons section (Chat Master D-289, D-402, D-483): the Stremio account,
-//! `Add Stremio add-on`, the loaded add-ons, then the Stremio add-ons; each loaded add-on's
-//! state, and turning it on or off.
+//! The rows of the Add-ons section (Chat Master D-289, D-402, D-483, D-486): the Stremio
+//! account, `Browse add-ons`, `Add Stremio add-on`, the loaded add-ons, then the Stremio
+//! add-ons; each loaded add-on's state, and turning it on or off.
 
 use egsob_core::{AddonSummary, log};
 use slint::{ModelRc, VecModel};
@@ -15,7 +15,10 @@ use crate::ui::{AddonItem, AddonsView};
 /// The first row.
 const ACCOUNT_TITLE: &str = "Stremio account";
 
-/// The second row.
+/// The second row, and its field.
+const BROWSE: (&str, &str) = ("Browse add-ons", "Community add-ons");
+
+/// The third row.
 const ADD_TITLE: &str = "Add Stremio add-on";
 
 /// A row of the Add-ons section.
@@ -23,6 +26,8 @@ const ADD_TITLE: &str = "Add Stremio add-on";
 pub enum AddonRow {
     /// The Stremio account.
     Account,
+    /// `Browse add-ons`.
+    Browse,
     /// `Add Stremio add-on`.
     Add,
     /// The loaded add-on at this index.
@@ -34,11 +39,12 @@ pub enum AddonRow {
 impl AddonRow {
     /// Row `row` of the section with `loaded` loaded add-ons.
     pub fn at(row: usize, loaded: usize) -> Self {
-        match row.checked_sub(2) {
-            None if row == 0 => Self::Account,
-            None => Self::Add,
-            Some(index) if index < loaded => Self::Loaded(index),
-            Some(index) => Self::Stremio(index - loaded),
+        match row {
+            0 => Self::Account,
+            1 => Self::Browse,
+            2 => Self::Add,
+            row if row - 3 < loaded => Self::Loaded(row - 3),
+            row => Self::Stremio(row - 3 - loaded),
         }
     }
 }
@@ -49,10 +55,28 @@ impl SettingsScreen {
         AddonRow::at(row, self.addons.names().count())
     }
 
-    /// The Add-ons page with `focus`: the rows on screen; nothing for the settings.
+    /// The mouse is over the Add-ons row at place `place` on screen, on its trash or not
+    /// (D-251); only a Stremio add-on has one. Not on the `Browse add-ons` page.
+    pub fn hover_addon(&mut self, place: i32, on_trash: bool) {
+        if self.stremio.browse.is_some() {
+            return;
+        }
+        self.hover_row(place);
+        let row = self.focus.as_ref().and_then(SettingsFocus::row);
+        let stremio = row.is_some_and(|row| matches!(self.addon_at(row), AddonRow::Stremio(_)));
+        if let Some(focus) = &mut self.focus {
+            focus.set_on_trash(on_trash && stremio);
+        }
+    }
+
+    /// The Add-ons page with `focus`: the rows on screen, or the `Browse add-ons` page's;
+    /// nothing for the settings.
     pub(super) fn addons_view(&self, focus: &SettingsFocus) -> AddonsView {
         if !focus.is_addons() {
             return AddonsView::default();
+        }
+        if let Some(browse) = &self.stremio.browse {
+            return browse.view();
         }
         let top = focus.top();
         let rows: Vec<AddonItem> = ((top..self.addon_rows()).take(ROWS))
@@ -66,15 +90,22 @@ impl SettingsScreen {
         }
     }
 
-    /// What row `row` shows (D-401, D-483): the account's state in the first row's field
-    /// (its question when `on_trash`), `adding…` in the second row's field while an add-on is
-    /// being added, and an add-on's switch, or why the database cannot tell its state.
+    /// What row `row` shows (D-401, D-483, D-486): the account's state in the first row's
+    /// field (its question when `on_trash`), `Community add-ons` in the second's, `adding…` in
+    /// the third's while an add-on is being added, and an add-on's switch, or why the database
+    /// cannot tell its state.
     fn addon_item(&self, row: usize, on_trash: bool) -> AddonItem {
         match self.addon_at(row) {
             AddonRow::Account => AddonItem {
                 add: true,
                 name: ACCOUNT_TITLE.into(),
                 state: self.stremio.account_state(on_trash).into(),
+                ..AddonItem::default()
+            },
+            AddonRow::Browse => AddonItem {
+                add: true,
+                name: BROWSE.0.into(),
+                state: BROWSE.1.into(),
                 ..AddonItem::default()
             },
             AddonRow::Add => AddonItem {

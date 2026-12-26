@@ -1,15 +1,18 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! The stored Stremio add-ons of the Add-ons section (Chat Master D-332, D-345, D-402,
-//! D-483): adding one from its URL, turning one on or off, removing one with the trash on its
-//! row, and the Stremio account's sign-in, import at start and sign-out.
+//! D-483, D-486): adding one from its URL, turning one on or off, removing one with the trash
+//! on its row, the Stremio account's sign-in, import at start and sign-out, and the `Browse
+//! add-ons` page.
 
 use egsob_core::{
-    Action, STREMIO_API, Store, StremioAdd, StremioAddon, StremioImport, StremioSignIn, log,
-    remove_stremio, set_stremio_enabled, stremio_account, stremio_at_start, stremio_sign_out,
+    Action, COMMUNITY_ADDONS, STREMIO_API, Store, StremioAdd, StremioAddon, StremioImport,
+    StremioSignIn, log, remove_stremio, set_stremio_enabled, stremio_account, stremio_at_start,
+    stremio_sign_out,
 };
 
 use super::SettingsScreen;
 use super::addon_rows::AddonRow;
+use super::browse::{BrowseOutcome, BrowsePage};
 use crate::screen::entry_screen::EntryScreen;
 
 /// The text-entry screen's name for a Stremio add-on's URL (it is not a secret).
@@ -37,6 +40,10 @@ pub struct StremioRows {
     importing: Option<StremioImport>,
     /// Stremio's API ([`STREMIO_API`]; a test's own server).
     api: String,
+    /// The `Browse add-ons` page, over the Add-ons section (D-486).
+    pub(super) browse: Option<BrowsePage>,
+    /// The community list's address ([`COMMUNITY_ADDONS`]; a test's own server).
+    catalog: String,
 }
 
 impl StremioRows {
@@ -50,6 +57,7 @@ impl StremioRows {
             account: stremio_account(store),
             importing: StremioImport::start(STREMIO_API, store),
             api: STREMIO_API.to_owned(),
+            catalog: COMMUNITY_ADDONS.to_owned(),
             ..Self::default()
         };
         rows.reload(store);
@@ -107,9 +115,11 @@ impl StremioRows {
         self.adding = Some(StremioAdd::start(url));
     }
 
-    /// Takes the add-on being added, the sign-in and the import once each is done: true
-    /// when one is (stored or not), so the rows show again. A sign-in starts an import.
+    /// Takes the add-on being added, the sign-in, the import and the community list once
+    /// each is done: true when one is (stored or not), so the rows show again. A sign-in
+    /// starts an import.
     pub fn poll(&mut self, store: &Store) -> bool {
+        let listed = (self.browse.as_mut()).is_some_and(|browse| browse.poll(store));
         let added = (self.adding.as_ref()).and_then(|adding| adding.poll(store));
         let signed_in = (self.signing_in.as_ref()).and_then(|sign_in| sign_in.poll(store));
         let imported = (self.importing.as_ref()).and_then(|import| import.poll(store));
@@ -128,7 +138,7 @@ impl StremioRows {
             self.account = stremio_account(store);
             self.reload(store);
         }
-        done.iter().any(Option::is_some)
+        listed || done.iter().any(Option::is_some)
     }
 
     /// What the account's row shows (D-483): `signing in…`, `Sign in`, the question before a
@@ -176,22 +186,26 @@ impl StremioRows {
 }
 
 impl SettingsScreen {
-    /// How many rows the Add-ons section has: the account, `Add Stremio add-on`, the loaded
-    /// add-ons and the Stremio add-ons.
+    /// How many rows the Add-ons section has: the account, `Browse add-ons`, `Add Stremio
+    /// add-on`, the loaded add-ons and the Stremio add-ons.
     pub(super) fn addon_rows(&self) -> usize {
-        2 + self.addons.names().count() + self.stremio.len()
+        3 + self.addons.names().count() + self.stremio.len()
     }
 
-    /// OK, Left or Right on row `row` of the Add-ons section (D-402): on the first row OK asks
-    /// for a URL, not while an add-on is being added; on a loaded add-on OK opens its page and
+    /// OK, Left or Right on row `row` of the Add-ons section (D-402): OK on `Browse add-ons`
+    /// opens its page (D-486); on `Add Stremio add-on` OK asks for a URL, not while an add-on
+    /// is being added; on a loaded add-on OK opens its page and
     /// Left and Right enable or disable it (true when it changed, D-372); on a Stremio add-on
     /// OK turns it on or off, Right goes to its trash, where OK removes it, and Left back.
     pub(super) fn on_addon_row(&mut self, row: usize, action: Action) -> bool {
         match self.addon_at(row) {
             AddonRow::Account => self.on_account_row(action),
             AddonRow::Loaded(index) => return self.on_loaded_row(index, action),
+            AddonRow::Browse if action == Action::Ok && self.store.is_ok() => {
+                self.stremio.browse = Some(BrowsePage::open(&self.stremio.catalog));
+            }
             AddonRow::Add if action == Action::Ok => self.ask_url(),
-            AddonRow::Add => {}
+            AddonRow::Browse | AddonRow::Add => {}
             AddonRow::Stremio(index) => self.on_stremio_row(index, action),
         }
         false
@@ -232,6 +246,17 @@ impl SettingsScreen {
             }
             _ => self.store_secret(name, text),
         }
+    }
+
+    /// Does `action` on the `Browse add-ons` page: Back returns to the Add-ons section.
+    pub(super) fn on_browse(&mut self, action: Action) -> bool {
+        let Some(browse) = &mut self.stremio.browse else {
+            return false;
+        };
+        if browse.act(action) == BrowseOutcome::Close {
+            self.stremio.browse = None;
+        }
+        false
     }
 
     /// Opens the text-entry screen for a URL, with a database, unless one is being added.
@@ -285,5 +310,7 @@ impl SettingsScreen {
 
 #[cfg(test)]
 mod account_tests;
+#[cfg(test)]
+mod browse_tests;
 #[cfg(test)]
 mod tests;
