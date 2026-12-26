@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! The stored Stremio add-ons of the Add-ons section (Chat Master D-332, D-345, D-402,
 //! D-483): adding one from its URL, turning one on or off, removing one with the trash on its
-//! row, and the Stremio account's state and sign-out.
+//! row, and the Stremio account's sign-in, import at start and sign-out.
 
 use egsob_core::{
-    Action, STREMIO_API, Store, StremioAdd, StremioAddon, log, remove_stremio, set_stremio_enabled,
-    stremio_account, stremio_at_start, stremio_sign_out,
+    Action, STREMIO_API, Store, StremioAdd, StremioAddon, StremioImport, StremioSignIn, log,
+    remove_stremio, set_stremio_enabled, stremio_account, stremio_at_start, stremio_sign_out,
 };
 
 use super::SettingsScreen;
@@ -18,14 +18,23 @@ pub const STREMIO_URL: &str = "stremio.url";
 /// The text-entry screen's title for a Stremio add-on's URL.
 pub const URL_TITLE: &str = "Stremio add-on URL";
 
-/// The stored Stremio add-ons, the one being added, the account, and whether the add-ons
-/// changed since Home last asked.
+/// The text-entry screen's name for the account's e-mail (stored only after a sign-in).
+pub const EMAIL_ENTRY: &str = "stremio.sign_in.email";
+
+/// The text-entry screen's name for the account's password (never stored, D-478).
+pub const PASSWORD_ENTRY: &str = "stremio.sign_in.password";
+
+/// The stored Stremio add-ons, the one being added, the account and its sign-in and import,
+/// and whether the add-ons changed since Home last asked.
 #[derive(Default)]
 pub struct StremioRows {
     addons: Vec<StremioAddon>,
     adding: Option<StremioAdd>,
     changed: bool,
     account: Option<String>,
+    email: String,
+    signing_in: Option<StremioSignIn>,
+    importing: Option<StremioImport>,
     /// Stremio's API ([`STREMIO_API`]; a test's own server).
     api: String,
 }
@@ -39,6 +48,7 @@ impl StremioRows {
         let mut rows = Self {
             adding: stremio_at_start(store),
             account: stremio_account(store),
+            importing: StremioImport::start(STREMIO_API, store),
             api: STREMIO_API.to_owned(),
             ..Self::default()
         };
@@ -97,23 +107,35 @@ impl StremioRows {
         self.adding = Some(StremioAdd::start(url));
     }
 
-    /// Takes the add-on being added once its manifest was read: true when it is done
-    /// (stored or not), so the rows show again.
+    /// Takes the add-on being added, the sign-in and the import once each is done: true
+    /// when one is (stored or not), so the rows show again. A sign-in starts an import.
     pub fn poll(&mut self, store: &Store) -> bool {
-        let Some(done) = self.adding.as_ref().and_then(|adding| adding.poll(store)) else {
-            return false;
-        };
-        self.adding = None;
-        if done {
+        let added = (self.adding.as_ref()).and_then(|adding| adding.poll(store));
+        let signed_in = (self.signing_in.as_ref()).and_then(|sign_in| sign_in.poll(store));
+        let imported = (self.importing.as_ref()).and_then(|import| import.poll(store));
+        if added.is_some() {
+            self.adding = None;
+        }
+        if signed_in.is_some() {
+            self.signing_in = None;
+            self.importing = StremioImport::start(&self.api, store);
+        }
+        if imported.is_some() {
+            self.importing = None;
+        }
+        let done = [added, signed_in, imported];
+        if done.contains(&Some(true)) || imported.is_some() {
+            self.account = stremio_account(store);
             self.reload(store);
         }
-        true
+        done.iter().any(Option::is_some)
     }
 
-    /// What the account's row shows (D-483): `Sign in`, the question before a sign-out, or
-    /// the e-mail and how many add-ons came from the account.
+    /// What the account's row shows (D-483): `signing in…`, `Sign in`, the question before a
+    /// sign-out, or the e-mail and how many add-ons came from the account.
     pub fn account_state(&self, confirming: bool) -> String {
         match &self.account {
+            _ if self.signing_in.is_some() => "signing in…".to_owned(),
             None => "Sign in".to_owned(),
             Some(_) if confirming => "Sign out? Press OK again".to_owned(),
             Some(email) => {
@@ -175,17 +197,40 @@ impl SettingsScreen {
         false
     }
 
-    /// OK on the account's row (D-483): signed in, the first OK asks `Sign out?` (on the
-    /// focus's trash place, which any move leaves) and the second signs out. Left and Right
-    /// leave the question.
+    /// OK on the account's row (D-483): signed out it asks for the e-mail, then the password;
+    /// signed in, the first OK asks `Sign out?` (on the focus's trash place, which any move
+    /// leaves) and the second signs out. Left and Right leave the question.
     fn on_account_row(&mut self, action: Action) {
         let (Some(focus), Ok(store)) = (&mut self.focus, &self.store) else {
             return;
         };
         let confirming = focus.on_trash();
         focus.set_on_trash(action == Action::Ok && self.stremio.signed_in() && !confirming);
-        if action == Action::Ok && confirming {
+        if action != Action::Ok || self.stremio.signing_in.is_some() {
+            return;
+        }
+        if !self.stremio.signed_in() {
+            self.entry = Some(EntryScreen::new(EMAIL_ENTRY, "Stremio e-mail", false));
+        } else if confirming {
             self.stremio.sign_out(store);
+        }
+    }
+
+    /// Takes the text of a closed text-entry screen named `name`: a Stremio add-on's URL, the
+    /// account's e-mail (then the password is asked), its password (the sign-in starts), or
+    /// a secret to store.
+    pub(super) fn take_entry(&mut self, name: &str, text: &str) {
+        match name {
+            STREMIO_URL => self.stremio.add(text),
+            EMAIL_ENTRY => {
+                text.clone_into(&mut self.stremio.email);
+                self.entry = Some(EntryScreen::new(PASSWORD_ENTRY, "Stremio password", true));
+            }
+            PASSWORD_ENTRY => {
+                let (api, email) = (&self.stremio.api, &self.stremio.email);
+                self.stremio.signing_in = Some(StremioSignIn::start(api, email, text));
+            }
+            _ => self.store_secret(name, text),
         }
     }
 
