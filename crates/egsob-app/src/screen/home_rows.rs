@@ -154,6 +154,7 @@ pub(super) fn details_view(details: &DetailsState, images: &mut Images) -> Detai
         streams: ModelRc::new(VecModel::from(stream_lines)),
         stream: index(stream),
         streams_top: index(streams_top),
+        stream_filter: details.stream_filter().into(),
         message: details.message().into(),
     }
 }

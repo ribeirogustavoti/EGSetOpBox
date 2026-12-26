@@ -42,6 +42,8 @@ export struct DetailsView {
     streams: [StreamLine],
     stream: int,
     streams-top: int,
+    // The stream list's filter, e.g. `‹ All ›` (D-488); empty over the choice to resume.
+    stream-filter: string,
     message: string,
 }
 
@@ -244,6 +246,15 @@ export component Details inherits Rectangle {
         text: episode;
         focused: root.view.in-episodes && index == root.view.episode;
         chosen: false;
+    }
+
+    if root.view.in-streams && root.view.stream-filter != "": Text {
+        x: root.side + 24px;
+        y: root.stream-y - 64px;
+        text: root.view.stream-filter;
+        color: Theme.text;
+        font-size: 30px;
+        font-weight: 600;
     }
 
     for stream[index] in root.view.streams: StreamRow {
