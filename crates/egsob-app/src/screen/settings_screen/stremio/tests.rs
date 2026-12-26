@@ -152,12 +152,13 @@ fn past_the_last_addon_nothing_changes() {
 #[test]
 fn ok_on_a_stremio_row_turns_it_off_and_on() {
     let (mut screen, dir) = open_section("toggle", 1);
-    let add_row = row("Add Stremio add-on", "");
-    assert_eq!(shown(&screen), [add_row.clone(), row("Example", "On")]);
+    let first = [row("Stremio account", ""), row("Add Stremio add-on", "")];
+    assert_eq!(shown(&screen)[..2], first);
+    assert_eq!(shown(&screen)[2..], [row("Example", "On")]);
     screen.act(Action::Ok);
-    assert_eq!(shown(&screen), [add_row.clone(), row("Example", "Off")]);
+    assert_eq!(shown(&screen)[2..], [row("Example", "Off")]);
     screen.act(Action::Ok);
-    assert_eq!(shown(&screen), [add_row, row("Example", "On")]);
+    assert_eq!(shown(&screen)[2..], [row("Example", "On")]);
     fs::remove_dir_all(dir).unwrap();
 }
 
@@ -165,11 +166,14 @@ fn ok_on_a_stremio_row_turns_it_off_and_on() {
 fn right_then_ok_removes_a_stremio_addon() {
     let (mut screen, dir) = open_section("trash", 1);
     screen.act(Action::Right);
-    assert_eq!((view(&screen).focus, view(&screen).on_trash), (1, true));
+    assert_eq!((view(&screen).focus, view(&screen).on_trash), (2, true));
     screen.act(Action::Ok);
-    assert_eq!(shown(&screen), [row("Add Stremio add-on", "")]);
+    assert_eq!(
+        shown(&screen),
+        [row("Stremio account", ""), row("Add Stremio add-on", "")]
+    );
     let focus = screen.focus.as_ref().unwrap();
-    assert_eq!((focus.row(), focus.on_trash()), (Some(0), false));
+    assert_eq!((focus.row(), focus.on_trash()), (Some(1), false));
     fs::remove_dir_all(dir).unwrap();
 }
 
@@ -187,7 +191,7 @@ fn after_a_move_ok_does_not_remove() {
             screen.act(Action::Up);
             screen.act(Action::Down);
         },
-        |screen| screen.hover_row(1),
+        |screen| screen.hover_row(2),
     ];
     for (index, leave) in moves.into_iter().enumerate() {
         screen.act(Action::Right);
@@ -195,7 +199,7 @@ fn after_a_move_ok_does_not_remove() {
         leave(&mut screen);
         screen.act(Action::Ok);
         let value = if index % 2 == 0 { "Off" } else { "On" };
-        assert_eq!(shown(&screen)[1..], [row("Example", value)], "move {index}");
+        assert_eq!(shown(&screen)[2..], [row("Example", value)], "move {index}");
     }
     fs::remove_dir_all(dir).unwrap();
 }

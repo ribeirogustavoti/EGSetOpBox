@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! The rows of the Add-ons section (Chat Master D-289, D-402): `Add Stremio add-on`, the
-//! loaded add-ons, then the Stremio add-ons; each loaded add-on's state, and turning it on or
-//! off.
+//! The rows of the Add-ons section (Chat Master D-289, D-402, D-483): the Stremio account,
+//! `Add Stremio add-on`, the loaded add-ons, then the Stremio add-ons; each loaded add-on's
+//! state, and turning it on or off.
 
 use egsob_core::{AddonSummary, log};
 use slint::{ModelRc, VecModel};
@@ -13,11 +13,16 @@ use crate::screen::tile::{hue, initials};
 use crate::ui::{AddonItem, AddonsView};
 
 /// The first row.
+const ACCOUNT_TITLE: &str = "Stremio account";
+
+/// The second row.
 const ADD_TITLE: &str = "Add Stremio add-on";
 
 /// A row of the Add-ons section.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AddonRow {
+    /// The Stremio account.
+    Account,
     /// `Add Stremio add-on`.
     Add,
     /// The loaded add-on at this index.
@@ -29,7 +34,8 @@ pub enum AddonRow {
 impl AddonRow {
     /// Row `row` of the section with `loaded` loaded add-ons.
     pub fn at(row: usize, loaded: usize) -> Self {
-        match row.checked_sub(1) {
+        match row.checked_sub(2) {
+            None if row == 0 => Self::Account,
             None => Self::Add,
             Some(index) if index < loaded => Self::Loaded(index),
             Some(index) => Self::Stremio(index - loaded),
@@ -50,7 +56,7 @@ impl SettingsScreen {
         }
         let top = focus.top();
         let rows: Vec<AddonItem> = ((top..self.addon_rows()).take(ROWS))
-            .map(|row| self.addon_item(row))
+            .map(|row| self.addon_item(row, focus.on_trash()))
             .collect();
         AddonsView {
             visible: true,
@@ -60,10 +66,17 @@ impl SettingsScreen {
         }
     }
 
-    /// What row `row` shows (D-401): `adding…` in the first row's field while an add-on is
+    /// What row `row` shows (D-401, D-483): the account's state in the first row's field
+    /// (its question when `on_trash`), `adding…` in the second row's field while an add-on is
     /// being added, and an add-on's switch, or why the database cannot tell its state.
-    fn addon_item(&self, row: usize) -> AddonItem {
+    fn addon_item(&self, row: usize, on_trash: bool) -> AddonItem {
         match self.addon_at(row) {
+            AddonRow::Account => AddonItem {
+                add: true,
+                name: ACCOUNT_TITLE.into(),
+                state: self.stremio.account_state(on_trash).into(),
+                ..AddonItem::default()
+            },
             AddonRow::Add => AddonItem {
                 add: true,
                 name: ADD_TITLE.into(),
