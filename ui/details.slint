@@ -3,9 +3,18 @@
 // gradients with the poster, the title, the year with the runtime or the seasons and the
 // genres, the overview, and `Play` for a movie; below it the seasons and the focused
 // season's episodes for a series, or, after OK on `Play` or an episode, the streams found
-// (D-345) or the choice to resume; a message (e.g. `No streams found`) at the bottom.
+// (D-345), each in two columns (D-488), or the choice to resume; a message (e.g. `No streams
+// found`) at the bottom.
 
 import { Theme, FocusRing } from "theme.slint";
+
+// A stream's two columns (D-488).
+export struct StreamLine {
+    // Its name lines (the add-on's name when it has none), e.g. `Torrentio` and `4k`.
+    name: string,
+    // Its title or description lines.
+    title: string,
+}
 
 export struct DetailsView {
     visible: bool,
@@ -29,8 +38,8 @@ export struct DetailsView {
     episodes-top: int,
     // true: the stream list shows in place of `Play` or the seasons and episodes.
     in-streams: bool,
-    // Each stream: `<add-on> · <name> · <title>`.
-    streams: [string],
+    // Each stream's columns, or the choice to resume (its lines as names).
+    streams: [StreamLine],
     stream: int,
     streams-top: int,
     message: string,
@@ -62,6 +71,43 @@ component DetailsLine inherits Rectangle {
     }
 }
 
+// A stream's row (D-488): its name lines on the left, its title lines on the right, up to
+// three lines each; ringed when focused.
+component StreamRow inherits Rectangle {
+    in property <StreamLine> stream;
+    in property <bool> focused;
+
+    border-radius: Theme.radius-small * 1.5;
+    background: root.focused ? #ffffff1a : transparent;
+    clip: true;
+
+    Text {
+        x: 24px;
+        width: 300px;
+        vertical-alignment: center;
+        overflow: elide;
+        text: root.stream.name;
+        color: root.focused ? Theme.text : Theme.text-mid;
+        font-size: 26px;
+        font-weight: 600;
+    }
+
+    Text {
+        x: 348px;
+        width: parent.width - 372px;
+        vertical-alignment: center;
+        overflow: elide;
+        text: root.stream.title;
+        color: root.focused ? Theme.text : Theme.text-mid;
+        font-size: 24px;
+    }
+
+    FocusRing {
+        border-radius: parent.border-radius;
+        shown: root.focused;
+    }
+}
+
 export component Details inherits Rectangle {
     in property <DetailsView> view;
 
@@ -70,6 +116,9 @@ export component Details inherits Rectangle {
     property <length> list-y: 600px;
     property <length> line: 64px;
     property <int> lines: 6;
+    property <length> stream-y: 580px;
+    property <length> stream-row: 104px;
+    property <int> stream-rows: 4;
     property <bool> lists: root.view.series || root.view.in-streams;
 
     background: Theme.background;
@@ -197,16 +246,15 @@ export component Details inherits Rectangle {
         chosen: false;
     }
 
-    for stream[index] in root.view.streams: DetailsLine {
+    for stream[index] in root.view.streams: StreamRow {
         x: root.side;
-        y: root.list-y + (index - root.view.streams-top) * root.line;
+        y: root.stream-y + (index - root.view.streams-top) * root.stream-row;
         width: parent.width - 2 * root.side;
-        height: root.line - 8px;
+        height: root.stream-row - 8px;
         visible: root.view.in-streams && index >= root.view.streams-top
-            && index < root.view.streams-top + root.lines;
-        text: stream;
+            && index < root.view.streams-top + root.stream-rows;
+        stream: stream;
         focused: index == root.view.stream;
-        chosen: false;
     }
 
     Text {

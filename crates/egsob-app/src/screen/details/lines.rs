@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! The details' lines (Chat Master D-342, D-345): the facts line, an episode's line and a
-//! stream's line.
+//! stream's two columns (D-488).
 
 use egsob_core::{EpisodeInfo, MediaKind, StreamChoice, TitleDetails};
 
@@ -35,16 +35,25 @@ pub fn episode_line(episode: &EpisodeInfo) -> String {
     }
 }
 
-/// A stream's line, e.g. `Torrentio · 1080p · Big Buck Bunny`.
-pub fn stream_line(stream: &StreamChoice) -> String {
-    let parts = [
-        stream.addon.as_str(),
-        stream.name.as_str(),
-        stream.title.as_str(),
-    ];
-    (parts.iter())
-        .map(|part| part.split_whitespace().collect::<Vec<_>>().join(" "))
-        .filter(|part| !part.is_empty())
+/// A stream's name lines and title lines (D-488).
+pub type Columns = (String, String);
+
+/// Most lines a stream's column shows (D-488).
+pub const COLUMN_LINES: usize = 3;
+
+/// A stream's two columns (D-488): its name lines and its title lines as core gives them,
+/// e.g. `Torrentio\n4k` and `Big.Buck.Bunny.mkv\n52 14 GB`.
+pub fn stream_columns(stream: &StreamChoice) -> Columns {
+    (column(&stream.name), column(&stream.title))
+}
+
+/// The first [`COLUMN_LINES`] lines of `text`, the last ending with ` …` when more were cut.
+fn column(text: &str) -> String {
+    let mut kept = (text.lines().take(COLUMN_LINES))
         .collect::<Vec<_>>()
-        .join(" · ")
+        .join("\n");
+    if text.lines().count() > COLUMN_LINES {
+        kept.push_str(" …");
+    }
+    kept
 }

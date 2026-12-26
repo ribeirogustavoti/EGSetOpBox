@@ -20,12 +20,15 @@ pub const FINDING: &str = "Finding streams…";
 /// Season or episode lines on screen.
 pub const LINES: usize = 6;
 
+/// Stream rows on screen (D-488).
+pub const STREAM_ROWS: usize = 4;
+
 mod find;
 mod lines;
 mod resume;
 
 use find::Find;
-pub use lines::{episode_line, facts, stream_line};
+pub use lines::{Columns, episode_line, facts, stream_columns};
 use resume::Resume;
 
 /// What a key on the details asks of Home.
@@ -225,16 +228,20 @@ impl DetailsState {
         Outcome::Stay
     }
 
-    /// The streams' lines (`<add-on> · <name> · <title>`), or the choice to resume, the
-    /// focused one and the first on screen; `None` unless the streams came.
-    pub fn streams(&self) -> Option<(Vec<String>, usize, usize)> {
+    /// The streams' columns (name lines, title lines; D-488), or the choice to resume (its
+    /// lines as names), the focused one and the first on screen; `None` unless the streams
+    /// came.
+    pub fn streams(&self) -> Option<(Vec<Columns>, usize, usize)> {
         if let Some(resume) = &self.resume {
-            return Some(resume.lines());
+            let (lines, at, top) = resume.lines();
+            let rows = lines.into_iter().map(|line| (line, String::new()));
+            return Some((rows.collect(), at, top));
         }
         let (_, Some(list), at) = self.streams.as_ref()? else {
             return None;
         };
-        Some((list.iter().map(stream_line).collect(), *at, top(*at)))
+        let top = (*at + 1).saturating_sub(STREAM_ROWS);
+        Some((list.iter().map(stream_columns).collect(), *at, top))
     }
 
     /// Movie or series.

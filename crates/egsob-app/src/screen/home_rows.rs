@@ -10,7 +10,7 @@ use slint::{Image, ModelRc, SharedString, VecModel};
 
 use super::details::{DetailsState, episode_line, facts};
 use super::list_screen::now_on;
-use crate::ui::{BannerView, DetailsView, HomePoster, HomeRow};
+use crate::ui::{BannerView, DetailsView, HomePoster, HomeRow, StreamLine};
 
 /// The title of the row of favourite channels (D-327).
 const FAVOURITES: &str = "Favourite channels";
@@ -125,7 +125,12 @@ pub(super) fn details_view(details: &DetailsState, images: &mut Images) -> Detai
     let episodes: Vec<SharedString> = episodes.iter().map(|e| episode_line(e).into()).collect();
     let streams = details.streams();
     let (lines, stream, streams_top) = streams.clone().unwrap_or_default();
-    let stream_lines: Vec<SharedString> = lines.into_iter().map(Into::into).collect();
+    let stream_lines: Vec<StreamLine> = (lines.into_iter())
+        .map(|(name, title)| StreamLine {
+            name: name.into(),
+            title: title.into(),
+        })
+        .collect();
     DetailsView {
         visible: true,
         title: details.title().into(),
