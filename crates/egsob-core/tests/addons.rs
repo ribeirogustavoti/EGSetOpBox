@@ -126,31 +126,31 @@ fn the_shipped_addons_give_their_numbered_channels() {
     assert_eq!(
         numbered,
         [
-            (1, "Euronews em Português", "News"),
+            (1, "Brasil Paralelo", "Português"),
+            (2, "Euronews em Português", "Português"),
             (3, "Jovem Pan News", "Português"),
             (4, "Revista Oeste", "Português"),
             (5, "RTP Mundo", "Português"),
             (6, "RTP Notícias", "Português"),
+            (7, "Euronews Français", "Français"),
             (8, "France 24 Français", "Français"),
             (9, "La Trois", "Français"),
             (10, "La Une", "Français"),
             (11, "Tipik", "Français"),
             (12, "TV5Monde", "Français"),
             (13, "DW English", "English"),
+            (14, "Euronews English", "English"),
             (15, "France 24 English", "English"),
             (16, "Sky News", "English"),
-            (17, "Rai News 24", "Italiano"),
-            (32, "Euronews Français", "France"),
-            (44, "Euronews English", "International"),
-            (50, "Brasil Paralelo", "Brasil")
+            (17, "Rai News 24", "Italiano")
         ]
     );
     let protected: Vec<bool> = (channels.iter())
         .map(|channel| channel.source.uses_widevine())
         .collect();
-    assert_eq!(protected[..6], [false; 6]);
-    assert_eq!(protected[6..9], [true, true, true]);
-    assert!(protected[9..].iter().all(|protected| !protected));
+    assert_eq!(protected[..8], [false; 8]);
+    assert_eq!(protected[8..11], [true, true, true]);
+    assert!(protected[11..].iter().all(|protected| !protected));
     assert_eq!(addons.guide_channels().len(), 15);
 }
 
