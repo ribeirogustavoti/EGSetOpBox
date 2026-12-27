@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! The stored Stremio add-ons of the Add-ons section (Chat Master D-332, D-345, D-402,
-//! D-483, D-486): adding one from its URL, turning one on or off, removing one with the trash
-//! on its row, the Stremio account's sign-in, import at start and sign-out, and the `Browse
-//! add-ons` page.
+//! D-483, D-486, D-490): turning one on or off, removing one with the trash on its row, the
+//! Stremio account's sign-in, import at start and sign-out, and the `Browse add-ons` page,
+//! which installs one from its URL.
 
 use egsob_core::{
     Action, COMMUNITY_ADDONS, STREMIO_API, Store, StremioAdd, StremioAddon, StremioImport,
@@ -11,18 +11,12 @@ use egsob_core::{
 };
 
 use super::SettingsScreen;
-use super::addon_rows::AddonRow;
+use super::addon_rows::{AddonRow, FIXED_ROWS};
 use super::browse::{BrowseOutcome, BrowsePage};
 use crate::screen::entry_screen::EntryScreen;
 
 /// The header's message on the `Browse add-ons` page.
 const BROWSE_MESSAGE: &str = "Browse add-ons";
-
-/// The text-entry screen's name for a Stremio add-on's URL (it is not a secret).
-pub const STREMIO_URL: &str = "stremio.url";
-
-/// The text-entry screen's title for a Stremio add-on's URL.
-pub const URL_TITLE: &str = "Stremio add-on URL";
 
 /// The text-entry screen's name for the account's e-mail (stored only after a sign-in).
 pub const EMAIL_ENTRY: &str = "stremio.sign_in.email";
@@ -86,11 +80,6 @@ impl StremioRows {
     /// Whether add-on `index` is turned on.
     pub fn is_on(&self, index: usize) -> bool {
         self.addons.get(index).is_some_and(|addon| addon.enabled)
-    }
-
-    /// Whether an add-on is being added.
-    pub fn is_adding(&self) -> bool {
-        self.adding.is_some()
     }
 
     /// Turns add-on `index` on when it is off, else off; true when it changed.
@@ -193,15 +182,14 @@ impl StremioRows {
 }
 
 impl SettingsScreen {
-    /// How many rows the Add-ons section has: the account, `Browse add-ons`, `Add Stremio
-    /// add-on`, the loaded add-ons and the Stremio add-ons.
+    /// How many rows the Add-ons section has: the account, `Browse add-ons`, the loaded
+    /// add-ons and the Stremio add-ons (D-490).
     pub(super) fn addon_rows(&self) -> usize {
-        3 + self.addons.names().count() + self.stremio.len()
+        FIXED_ROWS + self.addons.names().count() + self.stremio.len()
     }
 
     /// OK, Left or Right on row `row` of the Add-ons section (D-402): OK on `Browse add-ons`
-    /// opens its page (D-486); on `Add Stremio add-on` OK asks for a URL, not while an add-on
-    /// is being added; on a loaded add-on OK opens its page and
+    /// opens its page (D-486); on a loaded add-on OK opens its page and
     /// Left and Right enable or disable it (true when it changed, D-372); on a Stremio add-on
     /// OK turns it on or off, Right goes to its trash, where OK removes it, and Left back.
     pub(super) fn on_addon_row(&mut self, row: usize, action: Action) -> bool {
@@ -211,8 +199,7 @@ impl SettingsScreen {
             AddonRow::Browse if action == Action::Ok && self.store.is_ok() => {
                 self.stremio.browse = Some(BrowsePage::open(&self.stremio.catalog));
             }
-            AddonRow::Add if action == Action::Ok => self.ask_url(),
-            AddonRow::Browse | AddonRow::Add => {}
+            AddonRow::Browse => {}
             AddonRow::Stremio(index) => self.on_stremio_row(index, action),
         }
         false
@@ -237,12 +224,10 @@ impl SettingsScreen {
         }
     }
 
-    /// Takes the text of a closed text-entry screen named `name`: a Stremio add-on's URL, the
-    /// account's e-mail (then the password is asked), its password (the sign-in starts), or
-    /// a secret to store.
+    /// Takes the text of a closed text-entry screen named `name`: the account's e-mail (then
+    /// the password is asked), its password (the sign-in starts), or a secret to store.
     pub(super) fn take_entry(&mut self, name: &str, text: &str) {
         match name {
-            STREMIO_URL => self.stremio.add(text),
             EMAIL_ENTRY => {
                 text.clone_into(&mut self.stremio.email);
                 self.entry = Some(EntryScreen::new(PASSWORD_ENTRY, "Stremio password", true));
@@ -280,13 +265,6 @@ impl SettingsScreen {
             BROWSE_MESSAGE
         } else {
             ""
-        }
-    }
-
-    /// Opens the text-entry screen for a URL, with a database, unless one is being added.
-    fn ask_url(&mut self) {
-        if self.store.is_ok() && !self.stremio.is_adding() {
-            self.entry = Some(EntryScreen::new(STREMIO_URL, URL_TITLE, false));
         }
     }
 

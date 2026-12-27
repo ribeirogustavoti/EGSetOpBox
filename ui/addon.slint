@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// A row of the Add-ons page (Chat Master D-384, D-401, D-486): `Add Stremio add-on` with its
-// field, or an add-on with its tile, its name and type, its description, its version and
+// A row of the Add-ons page (Chat Master D-384, D-401, D-486, D-490): `Stremio account` or
+// `Browse add-ons` with its field, or an add-on with its tile, its name and type, its description, its version and
 // channels, its switch and, on a Stremio add-on, the trash. Icons: Lucide 1.94.0, ISC.
 
 import { Theme, FocusRing } from "theme.slint";
@@ -9,7 +9,7 @@ import { Switch } from "switch.slint";
 
 // What a row shows.
 export struct AddonItem {
-    // true: `Add Stremio add-on`; only `name` and `state` show.
+    // true: `Stremio account` or `Browse add-ons`; only `name` and `state` show.
     add: bool,
     // true: a Stremio add-on, with the trash.
     stremio: bool,
@@ -22,7 +22,7 @@ export struct AddonItem {
     description: string,
     // e.g. `1.1.0 · 3 channels`.
     facts: string,
-    // Shown instead of the switch, or in the field of `Add Stremio add-on`.
+    // Shown instead of the switch, or in the field of `Stremio account` or `Browse add-ons`.
     state: string,
     on: bool,
 }
