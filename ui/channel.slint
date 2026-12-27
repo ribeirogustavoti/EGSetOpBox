@@ -1,11 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // A channel's row on Live TV (Chat Master D-383): its number, its tile, its name with a
-// favourite's star and the LIVE badge, the programme now on and the next one under it, and on
-// the right the end and the progress of the programme now on, and a play symbol.
+// favourite's star, the programme now on and the next one under it, and on the right the end
+// and the progress of the programme now on, and a play symbol; no LIVE badge (D-494).
 
 import { Theme, FocusRing } from "theme.slint";
 import { InitialsTile } from "tile.slint";
-import { LiveBadge } from "live.slint";
 
 // What a row shows. Without a number it is a message: only `name` shows.
 export struct ChannelRow {
@@ -79,13 +78,6 @@ export component ChannelCard inherits Rectangle {
             text: "★";
             color: Theme.text;
             font-size: 36px;
-        }
-
-        if !root.message: VerticalLayout {
-            horizontal-stretch: 0;
-            alignment: center;
-
-            LiveBadge { }
         }
 
         Rectangle {
