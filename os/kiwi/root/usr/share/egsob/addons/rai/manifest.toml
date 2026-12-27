@@ -5,7 +5,7 @@
 [addon]
 id = "rai"
 name = "RAI"
-version = "1.0.0"
+version = "1.0.1"
 api = 2
 description = "Rai News 24 live, from RaiPlay"
 languages = ["it"]
@@ -13,8 +13,8 @@ languages = ["it"]
 [[channel]]
 name = "Rai News 24"
 resolve = "rai_news_24"
-number = 20
-group = "Italia"
+number = 17
+group = "Italiano"
 epg_id = "RaiNews24.it@SD"
 
 [script]
