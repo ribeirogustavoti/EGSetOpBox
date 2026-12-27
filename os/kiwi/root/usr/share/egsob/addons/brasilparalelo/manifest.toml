@@ -6,7 +6,7 @@
 [addon]
 id = "brasilparalelo"
 name = "Brasil Paralelo"
-version = "1.0.1"
+version = "1.0.2"
 api = 3
 description = "Brasil Paralelo's live broadcasts and productions, with a Brasil Paralelo account"
 languages = ["pt"]
@@ -14,8 +14,8 @@ languages = ["pt"]
 [[channel]]
 name = "Brasil Paralelo"
 resolve = "live"
-number = 50
-group = "Brasil"
+number = 1
+group = "Português"
 
 [[catalog]]
 id = "launches"

@@ -1,11 +1,12 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # First-party channel add-on (Chat Master D-464, D-497): the YouTube lives of Euronews in
-# Portuguese (number 1, group News), in French (32, France) and in English (44, International).
+# Portuguese (number 2, group Português), in French (7, Français) and in English (14, English;
+# D-496).
 
 [addon]
 id = "euronews"
 name = "Euronews"
-version = "1.1.0"
+version = "1.1.1"
 api = 1
 description = "Euronews in Portuguese, French and English, live on YouTube"
 languages = ["pt", "fr", "en"]
@@ -13,20 +14,20 @@ languages = ["pt", "fr", "en"]
 [[channel]]
 name = "Euronews em Português"
 youtube = "@euronewspt"
-number = 1
-group = "News"
+number = 2
+group = "Português"
 epg_id = "EuronewsPortuguese.fr@SD"
 
 [[channel]]
 name = "Euronews Français"
 youtube = "@euronewsfr"
-number = 32
-group = "France"
+number = 7
+group = "Français"
 epg_id = "EuronewsFrench.fr@SD"
 
 [[channel]]
 name = "Euronews English"
 youtube = "@euronews"
-number = 44
-group = "International"
+number = 14
+group = "English"
 epg_id = "EuronewsEnglish.fr@SD"

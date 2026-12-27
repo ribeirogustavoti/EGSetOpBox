@@ -21,7 +21,7 @@ out="${XDG_CACHE_HOME:-${HOME}/.cache}/egsob/smoke/$(date -u +%Y%m%dT%H%M%SZ)"
 # Down then Up leaves the list's focus on the first item (D-252); Left then Right show the
 # last group, then every channel again, with the focus on the first row (D-305).
 keys=(down up left right)
-# Channel 1, the Euronews add-on's YouTube live (D-304).
+# Channel 2, the Euronews add-on's YouTube live in Portuguese (D-304, D-496).
 first_item="Euronews em Português"
 failures=0
 ip=""
@@ -108,13 +108,13 @@ check_cec() {
 }
 
 # Once Home shows, CEC Left, Down and Select from the TV open Live TV from the menu (D-327,
-# D-337); once the list shows, a CEC Select plays the focused first channel (D-252).
+# D-337); once the list shows, CEC Down and Select play its second channel (D-252, D-496).
 check_select() {
 	check_journal home "egsob: home shown ("
 	since="@$(vm_ssh date +%s)"
 	vivid send left down select
 	check_journal list "egsob: list shown"
-	vivid send select
+	vivid send down select
 }
 
 # egsob's database and key file in its state directory (D-271).
