@@ -27,16 +27,28 @@ fn without_the_focus_the_sidebar_takes_no_key() {
 }
 
 #[test]
-fn up_and_down_move_and_stop_at_the_ends() {
+fn up_and_down_show_the_entry_keep_the_focus_and_stay_at_the_ends() {
     let mut sidebar = Sidebar::default();
     sidebar.focus_on(Entry::LiveTv);
+    assert_eq!(sidebar.act(Action::Up), Some(Outcome::Show(Entry::Home)));
+    assert_eq!(sidebar.focus(), Some(Entry::Home.index()));
     assert_eq!(sidebar.act(Action::Up), Some(Outcome::Stay));
-    assert_eq!(sidebar.act(Action::Up), Some(Outcome::Stay));
-    assert_eq!(sidebar.act(Action::Ok), Some(Outcome::Open(Entry::Home)));
+    assert_eq!(
+        sidebar.act(Action::Down),
+        Some(Outcome::Show(Entry::LiveTv))
+    );
+    assert_eq!(sidebar.act(Action::Ok), Some(Outcome::Open(Entry::LiveTv)));
     sidebar.focus_on(Entry::Search);
-    for _ in 0..9 {
-        assert_eq!(sidebar.act(Action::Down), Some(Outcome::Stay));
-    }
+    assert_eq!(
+        sidebar.act(Action::Down),
+        Some(Outcome::Show(Entry::Addons))
+    );
+    assert_eq!(
+        sidebar.act(Action::Down),
+        Some(Outcome::Show(Entry::Settings))
+    );
+    assert_eq!(sidebar.focus(), Some(Entry::Settings.index()));
+    assert_eq!(sidebar.act(Action::Down), Some(Outcome::Stay));
     assert_eq!(
         sidebar.act(Action::Ok),
         Some(Outcome::Open(Entry::Settings))

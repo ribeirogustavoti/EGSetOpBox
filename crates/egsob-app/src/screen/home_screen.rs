@@ -17,7 +17,7 @@ use super::details::{DetailsState, Outcome, Play};
 use super::entry_screen::EntryScreen;
 use super::home::{Grid, HomeFocus, Page, Picked};
 use super::home_rows::{Images, banner_view, details_view, index};
-use super::sidebar::Entry;
+use super::sidebar::{Entry, MENU};
 use super::watching::Watching;
 use super::{State, sections};
 use crate::autoplay::Screen;
@@ -189,8 +189,8 @@ pub(super) fn act(state: &mut State, action: Action) {
         return;
     }
     match action {
-        Action::Up => home.focus.down(-1),
-        Action::Down => home.focus.down(1),
+        Action::Up => down(state, -1),
+        Action::Down => down(state, 1),
         Action::Left => home.focus.side(-1),
         Action::Right => home.focus.side(1),
         Action::Ok => ok(state),
@@ -206,6 +206,17 @@ pub(super) fn act(state: &mut State, action: Action) {
         && let Some(query) = grid.next(line)
     {
         home.queries.ask(query);
+    }
+}
+
+/// Down (`by` +1) or Up (−1) on Home; in the menu, the newly focused entry's section shows
+/// with the focus left on it (D-492).
+fn down(state: &mut State, by: isize) {
+    let (before, _) = state.home.focus.menu();
+    state.home.focus.down(by);
+    let (menu, in_menu) = state.home.focus.menu();
+    if in_menu && menu != before {
+        sections::show(state, MENU[menu]);
     }
 }
 
