@@ -21,6 +21,7 @@ name = "RTP Mundo"
 resolve = "rtp_mundo"
 number = 11
 group = "Portugal"
+epg_id = "RTPMundo.pt@SD"
 
 [script]
 entry = "main.rhai"
