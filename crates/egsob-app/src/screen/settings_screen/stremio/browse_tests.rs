@@ -31,7 +31,6 @@ fn on_browse_row(name: &str) -> (SettingsScreen, PathBuf) {
     let mut screen = SettingsScreen::new(Ok(store), Logging::init(), addons);
     screen.stremio.catalog = NO_LIST.to_owned();
     screen.open_addons();
-    screen.act(Action::Up);
     assert_eq!(screen.focus.as_ref().unwrap().row(), Some(1));
     (screen, dir)
 }

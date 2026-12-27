@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! The rows of the Add-ons section (Chat Master D-289, D-402, D-483, D-486): the Stremio
-//! account, `Browse add-ons`, `Add Stremio add-on`, the loaded add-ons, then the Stremio
-//! add-ons; each loaded add-on's state, and turning it on or off.
+//! The rows of the Add-ons section (Chat Master D-289, D-402, D-483, D-486, D-490): the
+//! Stremio account, `Browse add-ons`, the loaded add-ons, then the Stremio add-ons; each
+//! loaded add-on's state, and turning it on or off.
 
 use egsob_core::{AddonSummary, log};
 use slint::{ModelRc, VecModel};
@@ -18,8 +18,8 @@ const ACCOUNT_TITLE: &str = "Stremio account";
 /// The second row, and its field.
 const BROWSE: (&str, &str) = ("Browse add-ons", "Community add-ons");
 
-/// The third row.
-const ADD_TITLE: &str = "Add Stremio add-on";
+/// The rows before the add-ons: the account and `Browse add-ons`.
+pub const FIXED_ROWS: usize = 2;
 
 /// A row of the Add-ons section.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -28,8 +28,6 @@ pub enum AddonRow {
     Account,
     /// `Browse add-ons`.
     Browse,
-    /// `Add Stremio add-on`.
-    Add,
     /// The loaded add-on at this index.
     Loaded(usize),
     /// The stored Stremio add-on at this index.
@@ -42,9 +40,8 @@ impl AddonRow {
         match row {
             0 => Self::Account,
             1 => Self::Browse,
-            2 => Self::Add,
-            row if row - 3 < loaded => Self::Loaded(row - 3),
-            row => Self::Stremio(row - 3 - loaded),
+            row if row - FIXED_ROWS < loaded => Self::Loaded(row - FIXED_ROWS),
+            row => Self::Stremio(row - FIXED_ROWS - loaded),
         }
     }
 }
@@ -92,9 +89,8 @@ impl SettingsScreen {
     }
 
     /// What row `row` shows (D-401, D-483, D-486): the account's state in the first row's
-    /// field (its question when `on_trash`), `Community add-ons` in the second's, `adding…` in
-    /// the third's while an add-on is being added, and an add-on's switch, or why the database
-    /// cannot tell its state.
+    /// field (its question when `on_trash`), `Community add-ons` in the second's, and an
+    /// add-on's switch, or why the database cannot tell its state.
     fn addon_item(&self, row: usize, on_trash: bool) -> AddonItem {
         match self.addon_at(row) {
             AddonRow::Account => AddonItem {
@@ -107,17 +103,6 @@ impl SettingsScreen {
                 add: true,
                 name: BROWSE.0.into(),
                 state: BROWSE.1.into(),
-                ..AddonItem::default()
-            },
-            AddonRow::Add => AddonItem {
-                add: true,
-                name: ADD_TITLE.into(),
-                state: if self.stremio.is_adding() {
-                    "adding…"
-                } else {
-                    ""
-                }
-                .into(),
                 ..AddonItem::default()
             },
             AddonRow::Loaded(index) => self.loaded_item(index),

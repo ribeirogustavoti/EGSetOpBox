@@ -106,14 +106,13 @@ fn focused(screen: &SettingsScreen) -> (i32, bool) {
 }
 
 #[test]
-fn the_account_browse_and_add_rows_come_first_then_the_loaded_and_the_stremio_addons() {
-    let rows: Vec<AddonRow> = (0..7).map(|row| AddonRow::at(row, 2)).collect();
+fn the_account_and_browse_rows_come_first_then_the_loaded_and_the_stremio_addons() {
+    let rows: Vec<AddonRow> = (0..6).map(|row| AddonRow::at(row, 2)).collect();
     assert_eq!(
         rows,
         [
             AddonRow::Account,
             AddonRow::Browse,
-            AddonRow::Add,
             AddonRow::Loaded(0),
             AddonRow::Loaded(1),
             AddonRow::Stremio(0),
@@ -122,8 +121,7 @@ fn the_account_browse_and_add_rows_come_first_then_the_loaded_and_the_stremio_ad
     );
     assert_eq!(AddonRow::at(0, 0), AddonRow::Account);
     assert_eq!(AddonRow::at(1, 0), AddonRow::Browse);
-    assert_eq!(AddonRow::at(2, 0), AddonRow::Add);
-    assert_eq!(AddonRow::at(3, 0), AddonRow::Stremio(0));
+    assert_eq!(AddonRow::at(2, 0), AddonRow::Stremio(0));
 }
 
 #[test]
@@ -133,14 +131,7 @@ fn the_page_shows_the_rows_in_order_and_the_settings_do_not_show_it() {
     assert!(view(&screen).visible);
     assert_eq!(
         names(&screen),
-        [
-            "Stremio account",
-            "Browse add-ons",
-            "Add Stremio add-on",
-            "One",
-            "Two",
-            "Example"
-        ]
+        ["Stremio account", "Browse add-ons", "One", "Two", "Example"]
     );
     screen.open();
     assert_eq!(view(&screen), AddonsView::default());
@@ -148,29 +139,17 @@ fn the_page_shows_the_rows_in_order_and_the_settings_do_not_show_it() {
 }
 
 #[test]
-fn the_second_row_browses_and_the_third_reads_adding_while_an_addon_is_being_added() {
-    let (mut screen, dir) = open_section("adding", 1);
-    let add_row = AddonItem {
-        add: true,
-        name: "Add Stremio add-on".into(),
-        ..AddonItem::default()
-    };
+fn the_second_row_browses_and_no_row_asks_for_an_address() {
+    let (screen, dir) = open_section("browse", 1);
     let browse_row = AddonItem {
         add: true,
         name: "Browse add-ons".into(),
         state: "Community add-ons".into(),
         ..AddonItem::default()
     };
-    assert_eq!(
-        (item(&screen, 1), item(&screen, 2)),
-        (browse_row, add_row.clone())
-    );
-    (screen.stremio).add("http://127.0.0.1:1/manifest.json");
-    let adding = AddonItem {
-        state: "adding…".into(),
-        ..add_row
-    };
-    assert_eq!(item(&screen, 2), adding);
+    assert_eq!(item(&screen, 1), browse_row);
+    assert_eq!(names(&screen), ["Stremio account", "Browse add-ons", "One"]);
+    assert!(!item(&screen, 2).add, "the third row is the first add-on");
     fs::remove_dir_all(dir).unwrap();
 }
 
@@ -189,12 +168,12 @@ fn a_loaded_addon_shows_its_description_facts_and_switch() {
         ..named_item("Two")
     };
     assert_eq!(
-        (item(&screen, 3), item(&screen, 4)),
+        (item(&screen, 2), item(&screen, 3)),
         (one.clone(), two.clone())
     );
-    assert!(screen.on_addon_row(4, Action::Left), "turned off");
+    assert!(screen.on_addon_row(3, Action::Left), "turned off");
     two.on = false;
-    assert_eq!((item(&screen, 3), item(&screen, 4)), (one, two));
+    assert_eq!((item(&screen, 2), item(&screen, 3)), (one, two));
     fs::remove_dir_all(dir).unwrap();
 }
 
@@ -204,7 +183,7 @@ fn without_a_database_an_addon_is_unavailable() {
     let addons = load_addons(&dir, 1, None);
     let mut screen = SettingsScreen::new(Err("no database".to_owned()), Logging::init(), addons);
     screen.open_addons();
-    let one = item(&screen, 3);
+    let one = item(&screen, 2);
     assert_eq!((one.state.as_str(), one.on), ("unavailable", false));
     assert_eq!(one.facts, "1.0.0 · 1 channel");
     fs::remove_dir_all(dir).unwrap();
@@ -219,11 +198,11 @@ fn a_stremio_addon_shows_its_trash_and_its_switch() {
         on: true,
         ..named_item("Example")
     };
-    assert_eq!(item(&screen, 4), example);
+    assert_eq!(item(&screen, 3), example);
     screen.act(Action::Down);
     screen.act(Action::Ok);
     example.on = false;
-    assert_eq!(item(&screen, 4), example);
+    assert_eq!(item(&screen, 3), example);
     fs::remove_dir_all(dir).unwrap();
 }
 
@@ -257,13 +236,13 @@ fn at_most_six_rows_show_and_the_focus_counts_from_the_first_one() {
         [
             "Stremio account",
             "Browse add-ons",
-            "Add Stremio add-on",
             "One",
             "Two",
-            "Three"
+            "Three",
+            "Four"
         ]
     );
-    assert_eq!(focused(&screen), (3, false));
+    assert_eq!(focused(&screen), (2, false));
     for _ in 0..7 {
         screen.act(Action::Down);
     }
@@ -283,12 +262,12 @@ fn the_mouse_on_the_trash_focuses_it_only_on_a_stremio_addon() {
     for (place, on_trash, focus) in [
         (0, true, (0, false)),
         (1, true, (1, false)),
-        (3, true, (3, false)),
-        (4, false, (4, false)),
-        (4, true, (4, true)),
-        (3, true, (3, false)),
-        (4, true, (4, true)),
-        (4, false, (4, false)),
+        (2, true, (2, false)),
+        (3, false, (3, false)),
+        (3, true, (3, true)),
+        (2, true, (2, false)),
+        (3, true, (3, true)),
+        (3, false, (3, false)),
     ] {
         screen.hover_addon(place, on_trash);
         assert_eq!(focused(&screen), focus, "place {place}, trash {on_trash}");
@@ -300,32 +279,24 @@ fn the_mouse_on_the_trash_focuses_it_only_on_a_stremio_addon() {
 fn a_click_removes_on_the_trash_and_is_ok_elsewhere_on_the_row() {
     let (mut screen, dir) = open_section("click", 1);
     add_stremio(&mut screen);
-    screen.hover_addon(4, false);
+    screen.hover_addon(3, false);
     screen.act(Action::Ok);
-    assert!(!item(&screen, 4).on, "turned off, not removed");
-    screen.hover_addon(4, true);
+    assert!(!item(&screen, 3).on, "turned off, not removed");
+    screen.hover_addon(3, true);
     screen.act(Action::Ok);
-    assert_eq!(
-        names(&screen),
-        [
-            "Stremio account",
-            "Browse add-ons",
-            "Add Stremio add-on",
-            "One"
-        ]
-    );
-    assert_eq!(focused(&screen), (3, false));
+    assert_eq!(names(&screen), ["Stremio account", "Browse add-ons", "One"]);
+    assert_eq!(focused(&screen), (2, false));
     fs::remove_dir_all(dir).unwrap();
 }
 
 #[test]
-fn ok_opens_the_first_addons_page_and_above_it_the_text_entry() {
+fn ok_opens_the_first_addons_page_and_on_the_account_row_the_text_entry() {
     let (mut screen, dir) = open_section("keys", 2);
     assert!(!screen.act(Action::Ok));
     assert_eq!(screen.page.map(AddonPage::index), Some(0));
     assert!(!screen.is_typing());
     screen.open_addons();
-    for action in [Action::Up, Action::Left, Action::Right] {
+    for action in [Action::Up, Action::Up, Action::Left, Action::Right] {
         assert!(!screen.act(action));
     }
     assert!(!screen.is_typing());

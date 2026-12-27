@@ -47,7 +47,7 @@ fn serve_manifest() -> io::Result<String> {
 /// Adds the add-on at `url` and waits until it is done, for at most 10 s.
 fn add(rows: &mut StremioRows, store: &Store, url: &str) {
     rows.add(url);
-    assert!(rows.is_adding());
+    assert!(rows.adding.is_some());
     let deadline = Instant::now() + Duration::from_secs(10);
     while !rows.poll(store) {
         assert!(Instant::now() < deadline, "timed out after 10 s");
@@ -94,7 +94,7 @@ fn without_addons_there_is_nothing_to_turn_on_or_remove() {
     let store = Store::open_in(&dir).unwrap();
     let mut rows = StremioRows::load(Some(&store));
     assert_eq!((rows.len(), rows.enabled_count()), (0, 0));
-    assert!(!rows.is_adding());
+    assert!(rows.adding.is_none());
     assert_eq!((rows.name(0), rows.is_on(0)), ("", false));
     assert!(!rows.toggle(0, &store));
     assert!(!rows.remove(0, &store));
@@ -117,7 +117,7 @@ fn with_example(name: &str) -> (StremioRows, Store, PathBuf) {
 #[test]
 fn an_added_addon_is_stored_but_not_a_bad_url() {
     let (mut rows, store, dir) = with_example("add");
-    assert!(!rows.is_adding());
+    assert!(rows.adding.is_none());
     assert_eq!((rows.name(0), rows.is_on(0)), ("Example", true));
     add(&mut rows, &store, "https://example.org/not-a-manifest");
     assert_eq!((rows.len(), rows.enabled_count()), (1, 1));
@@ -152,17 +152,13 @@ fn past_the_last_addon_nothing_changes() {
 #[test]
 fn ok_on_a_stremio_row_turns_it_off_and_on() {
     let (mut screen, dir) = open_section("toggle", 1);
-    let first = [
-        row("Stremio account", ""),
-        row("Browse add-ons", ""),
-        row("Add Stremio add-on", ""),
-    ];
-    assert_eq!(shown(&screen)[..3], first);
-    assert_eq!(shown(&screen)[3..], [row("Example", "On")]);
+    let first = [row("Stremio account", ""), row("Browse add-ons", "")];
+    assert_eq!(shown(&screen)[..2], first);
+    assert_eq!(shown(&screen)[2..], [row("Example", "On")]);
     screen.act(Action::Ok);
-    assert_eq!(shown(&screen)[3..], [row("Example", "Off")]);
+    assert_eq!(shown(&screen)[2..], [row("Example", "Off")]);
     screen.act(Action::Ok);
-    assert_eq!(shown(&screen)[3..], [row("Example", "On")]);
+    assert_eq!(shown(&screen)[2..], [row("Example", "On")]);
     fs::remove_dir_all(dir).unwrap();
 }
 
@@ -170,18 +166,14 @@ fn ok_on_a_stremio_row_turns_it_off_and_on() {
 fn right_then_ok_removes_a_stremio_addon() {
     let (mut screen, dir) = open_section("trash", 1);
     screen.act(Action::Right);
-    assert_eq!((view(&screen).focus, view(&screen).on_trash), (3, true));
+    assert_eq!((view(&screen).focus, view(&screen).on_trash), (2, true));
     screen.act(Action::Ok);
     assert_eq!(
         shown(&screen),
-        [
-            row("Stremio account", ""),
-            row("Browse add-ons", ""),
-            row("Add Stremio add-on", "")
-        ]
+        [row("Stremio account", ""), row("Browse add-ons", "")]
     );
     let focus = screen.focus.as_ref().unwrap();
-    assert_eq!((focus.row(), focus.on_trash()), (Some(2), false));
+    assert_eq!((focus.row(), focus.on_trash()), (Some(1), false));
     fs::remove_dir_all(dir).unwrap();
 }
 
@@ -199,7 +191,7 @@ fn after_a_move_ok_does_not_remove() {
             screen.act(Action::Up);
             screen.act(Action::Down);
         },
-        |screen| screen.hover_row(3),
+        |screen| screen.hover_row(2),
     ];
     for (index, leave) in moves.into_iter().enumerate() {
         screen.act(Action::Right);
@@ -207,7 +199,7 @@ fn after_a_move_ok_does_not_remove() {
         leave(&mut screen);
         screen.act(Action::Ok);
         let value = if index % 2 == 0 { "Off" } else { "On" };
-        assert_eq!(shown(&screen)[3..], [row("Example", value)], "move {index}");
+        assert_eq!(shown(&screen)[2..], [row("Example", value)], "move {index}");
     }
     fs::remove_dir_all(dir).unwrap();
 }
