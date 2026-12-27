@@ -7,7 +7,7 @@ use std::time::Duration;
 
 use crate::error::ResolverError;
 use crate::fetch::{download_verified, fetch_text, published_sha256, sha256_of_file};
-use crate::install::{make_executable, read_hash_file, swap_in, write_hash_file};
+use crate::install::{make_executable, read_hash_file, swap_in, take_over, write_hash_file};
 use crate::process::run_with_timeout;
 use crate::tools::{Outcome, Tool, ToolPaths, UpdateSettings};
 use crate::unpack::extract_file;
@@ -17,8 +17,9 @@ use crate::youtube::resolve_live;
 ///
 /// # Errors
 ///
-/// When the sums or the file cannot be fetched or checked, the new copy cannot be put in
-/// place, or a first install fails `--version`. The current copy then stays.
+/// When the tool's directory cannot be made writable (D-503), the sums or the file cannot be
+/// fetched or checked, the new copy cannot be put in place, or a first install fails
+/// `--version`. The current copy then stays.
 pub fn update(
     tool: Tool,
     paths: &ToolPaths,
@@ -26,6 +27,7 @@ pub fn update(
 ) -> Result<Outcome, ResolverError> {
     let dir = paths.dir(tool);
     fs::create_dir_all(&dir).map_err(|error| ResolverError::io(&dir, error))?;
+    take_over(&dir)?;
     let asset = tool.asset();
     let sums = fetch_text(&tool.sums_url(), settings.download_timeout)?;
     let expected =
