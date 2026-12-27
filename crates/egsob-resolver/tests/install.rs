@@ -70,6 +70,14 @@ fn a_read_only_tool_directory_is_taken_over_with_its_files() {
     fs::set_permissions(dir.join("deno"), fs::Permissions::from_mode(0o755)).unwrap();
     fs::write(dir.join("deno.zip.sha256"), "abc123").unwrap();
     fs::set_permissions(&dir, fs::Permissions::from_mode(0o555)).unwrap();
+    let root_probe = dir.join(".root-probe");
+    if fs::File::create(&root_probe).is_ok() {
+        // Running as root, which can write in any folder, so there is nothing to take over.
+        fs::remove_file(&root_probe).unwrap();
+        fs::set_permissions(&dir, fs::Permissions::from_mode(0o755)).unwrap();
+        fs::remove_dir_all(&parent).unwrap();
+        return;
+    }
 
     take_over(&dir).unwrap();
 
