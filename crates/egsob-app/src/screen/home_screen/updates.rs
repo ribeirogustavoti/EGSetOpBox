@@ -10,7 +10,7 @@ use super::super::State;
 use super::super::home::Page;
 use super::super::home_rows::{favourites_row, poster_row};
 use super::super::list_screen::unix_now;
-use super::{Banner, FAILED, HomeScreen, NO_KEY};
+use super::{Banner, FAILED, HomeScreen, NO_KEY, ToRows};
 
 /// Shown when a search found nothing (D-342).
 const NOTHING_FOUND: &str = "Nothing found";
@@ -97,7 +97,9 @@ pub(super) fn take_answers(home: &mut HomeScreen) {
                 },
                 Page::Grid(grid),
             ) if kind == grid.kind() => {
-                home.to_rows |= grid.take(page, total_pages, posters);
+                if grid.take(page, total_pages, posters) && home.to_rows == ToRows::FirstPage {
+                    home.to_rows = ToRows::Next;
+                }
                 home.favourites.1 = -1;
             }
             (
@@ -111,7 +113,7 @@ pub(super) fn take_answers(home: &mut HomeScreen) {
                 if let Some(count) = search.take(&text, posters, catalogs) {
                     log::info(&format!("search \"{text}\": {count} results"));
                     *message = if count == 0 { NOTHING_FOUND } else { "" };
-                    home.to_rows = true;
+                    home.to_rows = ToRows::Next;
                 }
                 home.favourites.1 = -1;
             }
@@ -146,7 +148,8 @@ pub(super) fn rows(state: &mut State) {
     };
     home.focus
         .set_rows(rows.iter().map(|row| row.posters.row_count()).collect());
-    if std::mem::take(&mut home.to_rows) {
+    if home.to_rows == ToRows::Next {
+        home.to_rows = ToRows::No;
         home.focus.focus_rows();
     }
     home.model.set_vec(rows);

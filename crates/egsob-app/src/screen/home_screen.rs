@@ -38,6 +38,18 @@ pub(super) const NO_KEY: &str = "Add a TMDB API key in Settings";
 /// Shown on a grid when TMDB did not answer (D-342).
 const FAILED: &str = "Could not load from TMDB";
 
+/// When the rows take the focus (D-504).
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum ToRows {
+    /// Never: the focus stays where it is.
+    No,
+    /// When the grid's first page comes: the section was opened, not only shown from the
+    /// menu (D-492).
+    FirstPage,
+    /// When the rows are made next.
+    Next,
+}
+
 /// Home's state: open or not, its feed, its rows as the window shows them and its focus.
 pub(super) struct HomeScreen {
     open: bool,
@@ -47,8 +59,8 @@ pub(super) struct HomeScreen {
     scripts: ScriptCatalogs,
     /// The grid or search results shown instead of Home's rows, and its message.
     page: Option<(Page, &'static str)>,
-    /// The focus goes to the rows once they come.
-    to_rows: bool,
+    /// When the focus goes to the rows (D-504).
+    to_rows: ToRows,
     no_key: bool,
     /// The rows from the feed, with their posters loaded, and their titles.
     feed_rows: Vec<HomeRow>,
@@ -79,7 +91,7 @@ impl HomeScreen {
             queries: CatalogQueries::start_with(store, scripts.clone()),
             scripts,
             page: None,
-            to_rows: false,
+            to_rows: ToRows::No,
             no_key: false,
             feed_rows: Vec::new(),
             feed_posters: Vec::new(),
@@ -119,6 +131,7 @@ impl HomeScreen {
     /// focus on the other three (D-327, D-342).
     pub(super) fn show_section(&mut self, entry: Entry) {
         self.open = true;
+        self.to_rows = ToRows::FirstPage;
         match entry {
             Entry::Movies => open_grid(self, MediaKind::Movie),
             Entry::Series => open_grid(self, MediaKind::Series),
@@ -136,9 +149,10 @@ impl HomeScreen {
     }
 
     /// Opens Home with the menu's focus on `entry` (Back on the list or on a grid, D-327,
-    /// D-342).
+    /// D-342), where it stays when a grid's first page comes (D-504).
     pub(super) fn focus_sidebar(&mut self, entry: Entry) {
         self.open = true;
+        self.to_rows = ToRows::No;
         self.focus.focus_menu(entry);
     }
 
