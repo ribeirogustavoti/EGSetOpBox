@@ -9,11 +9,13 @@
   <channel site="mon-programme-tv.be" site_id="1916/programme-television-tipik" lang="fr" xmltv_id="Tipik.be@SD">Tipik</channel>
   <channel site="telenet.tv" site_id="latrois" lang="fr" xmltv_id="LaTrois.be@SD">La Trois</channel>
   <channel site="meo.pt" site_id="RTPN" lang="pt" xmltv_id="RTPNoticias.pt@HD">RTP Notícias</channel>
-  <channel site="pickx.be" site_id="UID50073" lang="fr" xmltv_id="France24.fr@French">France 24 Français</channel>
+  <channel site="meo.pt" site_id="FR24F" lang="fr" xmltv_id="France24.fr@French">France 24 Français</channel>
   <channel site="telenet.tv" site_id="tv5monde" lang="fr" xmltv_id="TV5MondeEurope.fr@SD">TV5Monde</channel>
   <channel site="meo.pt" site_id="FR24I" lang="en" xmltv_id="France24.fr@English">France 24 English</channel>
-  <channel site="pickx.be" site_id="UID0154" lang="fr" xmltv_id="EuronewsFrench.fr@SD">Euronews Français</channel>
-  <channel site="pickx.be" site_id="UID50085" lang="en" xmltv_id="EuronewsEnglish.fr@SD">Euronews English</channel>
-  <channel site="meo.pt" site_id="SKYN" lang="en" xmltv_id="SkyNewsInternational.uk@SD">Sky News</channel>
+  <channel site="plex.tv" site_id="6245f06793b402a3d1097787" lang="fr" xmltv_id="EuronewsFrench.fr@SD">Euronews Français</channel>
+  <channel site="meo.pt" site_id="EURNIHD" lang="en" xmltv_id="EuronewsEnglish.fr@SD">Euronews English</channel>
+  <channel site="sky.com" site_id="DE#7290" lang="en" xmltv_id="SkyNewsInternational.uk@SD">Sky News</channel>
+  <channel site="nostv.pt" site_id="115" lang="en" xmltv_id="DW.de@English">DW English</channel>
+  <channel site="rtp.pt" site_id="lis#5" lang="pt" xmltv_id="RTPMundo.pt@SD">RTP Mundo</channel>
   <channel site="raiplay.it" site_id="rai-news-24" lang="it" xmltv_id="RaiNews24.it@SD">Rai News 24</channel>
 </channels>

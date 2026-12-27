@@ -150,7 +150,7 @@ fn the_shipped_addons_give_their_numbered_channels() {
         .collect();
     assert_eq!(protected[..6], [false, false, false, true, true, true]);
     assert!(protected[6..].iter().all(|protected| !protected));
-    assert_eq!(addons.guide_channels().len(), 13);
+    assert_eq!(addons.guide_channels().len(), 15);
 }
 
 #[test]
