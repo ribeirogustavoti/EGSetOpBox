@@ -6,7 +6,7 @@ It plays live channels delivered as add-ons, browses movie and series catalogs, 
 
 ## Status
 
-Milestone M14 (Stremio account & add-on catalog) is complete: with release `v0.14.0`, the box signs in to a Stremio account and brings in its add-ons, installs community add-ons from `Browse add-ons` without an address to type, and lists a title's streams as Stremio does, in two columns grouped by add-on with a filter. M13 (World TV) is paused before its release, and M12 (Pi fixes) is not complete: its Bluetooth speaker cannot be tested at this moment and will be revisited; its other fixes (the guide's picture over a live channel on the Pi, WirePlumber waiting for PipeWire, the journal naming the title whose details open) are in. Before them, M8 (Subtitles, `v0.11.0`) brought subtitles from the stream, OpenSubtitles and the Stremio add-ons and a TV that stays off, M7 (Torrent streaming, `v0.10.0`) played a Stremio add-on's torrent streams from memory, and M10 (RTBF Auvio live, `v0.9.0`) played La Une, Tipik and La Trois with the viewer's Auvio account.
+Milestone M15 (Channels & menu) is complete: with release `v0.15.0`, the sidebar shows each section as the focus moves over it, the channels are grouped by language (Português, Français, English, Italiano) and numbered 1 to 17, Euronews is one add-on in three languages, and the guide has programmes for France 24, Euronews, Sky News, DW, RTP Mundo and Revista Oeste. Before it, M14 (Stremio account & add-on catalog, `v0.14.0`) signed in to a Stremio account, brought in its add-ons and listed a title's streams as Stremio does. M13 (World TV) is paused before its release, and M12 (Pi fixes) is not complete: its Bluetooth speaker cannot be tested at this moment and will be revisited; its other fixes are in. Before them, M8 (Subtitles, `v0.11.0`) brought subtitles from the stream, OpenSubtitles and the Stremio add-ons and a TV that stays off, M7 (Torrent streaming, `v0.10.0`) played a Stremio add-on's torrent streams from memory, and M10 (RTBF Auvio live, `v0.9.0`) played La Une, Tipik and La Trois with the viewer's Auvio account.
 
 ## Project documents
 
@@ -26,7 +26,7 @@ sudo dnf install rustup gcc gcc-c++ clang pkgconf-pkg-config \
 rustup-init -y
 cargo build --workspace
 cargo test --workspace
-cargo run -p egsob-app    # prints "egsob 0.14.0 (<git hash>, <build time> UTC)"
+cargo run -p egsob-app    # prints "egsob 0.15.0 (<git hash>, <build time> UTC)"
 ```
 
 ## Images and releases
