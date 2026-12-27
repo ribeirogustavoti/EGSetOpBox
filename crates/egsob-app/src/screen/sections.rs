@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! The sections the sidebar opens (M11), the mouse on the sidebar, and the keys on them:
-//! the sidebar's keys off Home (OK opens an entry's section, Right gives the focus back to
-//! the section shown, Back goes to Home), then those of Add-ons and Settings, or Home's.
+//! the sidebar's keys off Home (Up/Down show an entry's section, D-492; OK opens it, Right
+//! gives the focus back to the section shown, Back goes to Home), then those of Add-ons and
+//! Settings, or Home's.
 
 use egsob_core::Action;
 
@@ -21,6 +22,19 @@ pub(super) fn open(state: &mut State, entry: Entry) {
         entry => {
             state.settings.close();
             state.home.show_section(entry);
+        }
+    }
+}
+
+/// Shows `entry`'s section with the focus left on the sidebar, on `entry` (Up/Down on the
+/// sidebar, D-492): Home's menu has it on Home, Movies, Series and Search, where Search's
+/// text entry opens at once; the sidebar has it on the others.
+pub(super) fn show(state: &mut State, entry: Entry) {
+    open(state, entry);
+    match entry {
+        Entry::LiveTv | Entry::Addons | Entry::Settings => state.sidebar.focus_on(entry),
+        Entry::Home | Entry::Movies | Entry::Series | Entry::Search => {
+            state.home.focus_sidebar(entry);
         }
     }
 }
@@ -55,6 +69,7 @@ fn act(state: &mut State, action: Action) -> bool {
     };
     match outcome {
         Outcome::Stay | Outcome::Leave => {}
+        Outcome::Show(entry) => show(state, entry),
         Outcome::Open(entry) => open(state, entry),
         Outcome::Home => {
             open(state, Entry::Home);

@@ -58,8 +58,11 @@ impl Entry {
 /// What a key on the focused sidebar asks of the app.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Outcome {
-    /// Nothing more: the focus may have moved.
+    /// Nothing more.
     Stay,
+    /// Up/Down moved the focus to this entry: its section shows, the focus stays on the
+    /// sidebar (D-492).
+    Show(Entry),
     /// OK: open the section of this entry.
     Open(Entry),
     /// Right: the focus goes back to the section shown.
@@ -91,31 +94,31 @@ impl Sidebar {
         self.focus
     }
 
-    /// Does `action` when the sidebar has the focus: Up/Down move it, OK opens the entry,
-    /// Right leaves the sidebar, Back goes to Home, the number keys are the section's;
-    /// `None` when the sidebar does not take the action.
+    /// Does `action` when the sidebar has the focus: Up/Down move it and show the entry's
+    /// section (D-492), OK opens the entry, Right leaves the sidebar, Back goes to Home, the
+    /// number keys are the section's; `None` when the sidebar does not take the action.
     pub fn act(&mut self, action: Action) -> Option<Outcome> {
         let focus = self.focus?;
-        let last = MENU.len() - 1;
-        let outcome = match action {
+        let moved = match action {
             Action::Digit(_) => return None,
-            Action::Up => {
-                self.focus = Some(focus.saturating_sub(1));
-                Outcome::Stay
-            }
-            Action::Down => {
-                self.focus = Some((focus + 1).min(last));
-                Outcome::Stay
-            }
-            Action::Ok => Outcome::Open(MENU[focus]),
-            Action::Right => Outcome::Leave,
-            Action::Back => Outcome::Home,
+            Action::Up => focus.saturating_sub(1),
+            Action::Down => (focus + 1).min(MENU.len() - 1),
+            Action::Ok => return Some(self.leave(Outcome::Open(MENU[focus]))),
+            Action::Right => return Some(self.leave(Outcome::Leave)),
+            Action::Back => return Some(self.leave(Outcome::Home)),
             _ => return Some(Outcome::Stay),
         };
-        if outcome != Outcome::Stay {
-            self.focus = None;
+        if moved == focus {
+            return Some(Outcome::Stay);
         }
-        Some(outcome)
+        self.focus = Some(moved);
+        Some(Outcome::Show(MENU[moved]))
+    }
+
+    /// The focus leaves the sidebar with `outcome`.
+    fn leave(&mut self, outcome: Outcome) -> Outcome {
+        self.focus = None;
+        outcome
     }
 }
 
