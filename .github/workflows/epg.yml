@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # The guide feed (Chat Master D-310): every day and by hand, the iptv-org/epg grabber at a
-# pinned commit fetches 2 days of programmes for epg/channels.xml, and guide.xml.gz replaces
-# the asset of the rolling release `epg`, which the box downloads (D-311).
+# pinned commit fetches 2 days of programmes for epg/channels.xml, epg/youtube.py adds the
+# YouTube channels' lives (D-499), and guide.xml.gz replaces the asset of the rolling release
+# `epg`, which the box downloads (D-311).
 name: epg
 
 on:
@@ -38,6 +39,13 @@ jobs:
       - name: Grab 2 days of programmes
         working-directory: iptv-epg
         run: npm run grab --- --channels=../epg/channels.xml --output=guide.xml --days=2 --gzip
+
+      - name: Add the YouTube channels' lives
+        run: |
+          set -euo pipefail
+          pipx install yt-dlp
+          python3 epg/youtube.py iptv-epg/guide.xml @RevistaOeste=RevistaOeste.br
+          gzip -9 -n -f -k iptv-epg/guide.xml
 
       - name: Replace guide.xml.gz on the release epg
         env:
