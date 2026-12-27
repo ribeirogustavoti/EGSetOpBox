@@ -4,7 +4,7 @@
 [addon]
 id = "rtp"
 name = "RTP"
-version = "1.0.1"
+version = "1.0.2"
 api = 2
 description = "RTP Notícias and RTP Mundo live, from RTP Play"
 languages = ["pt"]
@@ -12,15 +12,15 @@ languages = ["pt"]
 [[channel]]
 name = "RTP Notícias"
 resolve = "rtp_noticias"
-number = 10
-group = "Portugal"
+number = 6
+group = "Português"
 epg_id = "RTPNoticias.pt@HD"
 
 [[channel]]
 name = "RTP Mundo"
 resolve = "rtp_mundo"
-number = 11
-group = "Portugal"
+number = 5
+group = "Português"
 epg_id = "RTPMundo.pt@SD"
 
 [script]
