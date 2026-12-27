@@ -6,7 +6,7 @@ It plays live channels delivered as add-ons, browses movie and series catalogs, 
 
 ## Status
 
-Milestone M12 (Pi fixes) is complete: with release `v0.12.0`, the guide's picture over a live channel shows whole on the Pi, the Pi's Bluetooth loads its own patch and a speaker takes the sound, WirePlumber waits for PipeWire, and the journal names the title whose details open and holds no file's tags. Before it, M8 (Subtitles, `v0.11.0`) brought subtitles from the stream, OpenSubtitles and the Stremio add-ons, Bluetooth speakers and a TV that stays off, M7 (Torrent streaming, `v0.10.0`) played a Stremio add-on's torrent streams from memory, and M10 (RTBF Auvio live, `v0.9.0`) played La Une, Tipik and La Trois with the viewer's Auvio account.
+Milestone M14 (Stremio account & add-on catalog) is complete: with release `v0.14.0`, the box signs in to a Stremio account and brings in its add-ons, installs community add-ons from `Browse add-ons` without an address to type, and lists a title's streams as Stremio does, in two columns grouped by add-on with a filter. M13 (World TV) is paused before its release, and M12 (Pi fixes) is not complete: its Bluetooth speaker cannot be tested at this moment and will be revisited; its other fixes (the guide's picture over a live channel on the Pi, WirePlumber waiting for PipeWire, the journal naming the title whose details open) are in. Before them, M8 (Subtitles, `v0.11.0`) brought subtitles from the stream, OpenSubtitles and the Stremio add-ons and a TV that stays off, M7 (Torrent streaming, `v0.10.0`) played a Stremio add-on's torrent streams from memory, and M10 (RTBF Auvio live, `v0.9.0`) played La Une, Tipik and La Trois with the viewer's Auvio account.
 
 ## Project documents
 
@@ -26,7 +26,7 @@ sudo dnf install rustup gcc gcc-c++ clang pkgconf-pkg-config \
 rustup-init -y
 cargo build --workspace
 cargo test --workspace
-cargo run -p egsob-app    # prints "egsob 0.12.0 (<git hash>, <build time> UTC)"
+cargo run -p egsob-app    # prints "egsob 0.14.0 (<git hash>, <build time> UTC)"
 ```
 
 ## Images and releases
