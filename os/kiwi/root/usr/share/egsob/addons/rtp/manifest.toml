@@ -4,7 +4,7 @@
 [addon]
 id = "rtp"
 name = "RTP"
-version = "1.0.0"
+version = "1.0.1"
 api = 2
 description = "RTP Notícias and RTP Mundo live, from RTP Play"
 languages = ["pt"]

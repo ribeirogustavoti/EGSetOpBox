@@ -6,7 +6,7 @@
 [addon]
 id = "brasilparalelo"
 name = "Brasil Paralelo"
-version = "1.0.0"
+version = "1.0.1"
 api = 3
 description = "Brasil Paralelo's live broadcasts and productions, with a Brasil Paralelo account"
 languages = ["pt"]
