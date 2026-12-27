@@ -1,11 +1,11 @@
 # SPDX-License-Identifier: GPL-3.0-only
-# First-party channel add-on (Chat Master D-464): the YouTube live of Sky News. Number 40 in
-# group International.
+# First-party channel add-on (Chat Master D-464): the YouTube live of Sky News. Number 16 in
+# group English (D-496).
 
 [addon]
 id = "skynews"
 name = "Sky News"
-version = "1.0.1"
+version = "1.0.2"
 api = 1
 description = "Sky News, live on YouTube"
 languages = ["en"]
@@ -13,6 +13,6 @@ languages = ["en"]
 [[channel]]
 name = "Sky News"
 youtube = "@SkyNews"
-number = 40
-group = "International"
+number = 16
+group = "English"
 epg_id = "SkyNewsInternational.uk@SD"
