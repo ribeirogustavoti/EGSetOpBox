@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Runs egsob-maintain.service daily at 04:00, or at the next boot when the box was off (D-511).
+[Unit]
+Description=Clean up the EGSetOpBox files daily
+
+[Timer]
+OnCalendar=*-*-* 04:00:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target

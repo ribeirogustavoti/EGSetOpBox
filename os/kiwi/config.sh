@@ -98,6 +98,8 @@ systemctl enable egsob.service
 systemctl enable egsob-hostname.service
 # deno and yt-dlp, downloaded at boot and daily (D-196)
 systemctl enable egsob-tools-update.timer
+# caches, add-on copies and kept programs, removed daily at 04:00 (D-511)
+systemctl enable egsob-maintain.timer
 # Bluetooth speakers (M8): BlueZ finds and pairs them, and PipeWire with WirePlumber,
 # run as egsob, plays on them; the TV's sound stays on ALSA (D-67)
 systemctl enable bluetooth.service
@@ -146,6 +148,8 @@ EOF
 	# VM only: admin runs v4l2-ctl (vivid link) and cec-ctl --monitor as root
 	# without a password, for the smoke test (D-138)
 	echo 'admin ALL=(root) NOPASSWD: /usr/bin/cec-ctl, /usr/bin/v4l2-ctl' > /etc/sudoers.d/egsob-vm-cec
+	# The smoke test starts the daily cleanup once (D-513)
+	echo 'admin ALL=(root) NOPASSWD: /usr/bin/systemctl start egsob-maintain.service' > /etc/sudoers.d/egsob-vm-maintain
 	chmod 0440 /etc/sudoers.d/egsob-vm-cec
 	# VM only: 1920x1080 at any refresh rate; the virtual GPU may have no 60 Hz mode (D-202)
 	install -d -m 0755 /usr/lib/systemd/system/egsob.service.d
