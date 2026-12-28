@@ -5,7 +5,8 @@ use std::path::PathBuf;
 use std::time::{Duration, SystemTime};
 
 use super::files::clean;
-use super::{Freed, files_line, size_text};
+use super::{Freed, files_line, maintain_database, size_text};
+use crate::store::Store;
 
 /// A fresh folder under the temp directory.
 fn folder(name: &str) -> PathBuf {
@@ -84,4 +85,27 @@ fn sizes_read_in_powers_of_1000() {
     assert_eq!(size_text(999), "999 B");
     assert_eq!(size_text(1_500), "1.5 KB");
     assert_eq!(size_text(26_000_000_000), "26.0 GB");
+}
+
+#[test]
+fn the_database_is_compacted_once_a_week() {
+    let dir = folder("db");
+    let store = Store::open_in(&dir).unwrap();
+    let first = 1_800_000_000;
+    let day = 24 * 60 * 60;
+    assert_eq!(
+        maintain_database(&store, first).unwrap(),
+        "maintenance: database: 0 programmes, 0 positions, 0 history entries removed; compacted"
+    );
+    assert_eq!(
+        maintain_database(&store, first + 3 * day).unwrap(),
+        "maintenance: database: 0 programmes, 0 positions, 0 history entries removed"
+    );
+    assert!(
+        maintain_database(&store, first + 7 * day)
+            .unwrap()
+            .ends_with("; compacted")
+    );
+    drop(store);
+    fs::remove_dir_all(&dir).unwrap();
 }
