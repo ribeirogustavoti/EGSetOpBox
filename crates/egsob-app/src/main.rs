@@ -9,6 +9,7 @@ mod clock;
 mod frames;
 mod loader;
 mod logging;
+mod maintain;
 mod osd;
 mod screen;
 mod tools;
@@ -34,13 +35,14 @@ const BUILD_TIME: &str = env!("EGSOB_BUILD_TIME");
 /// How often the box's address on the list is read again (D-258).
 const ADDRESS_REFRESH: Duration = Duration::from_secs(10);
 
-/// `egsob --update-tools` updates the tools (D-196); `egsob --widevine <module>` is the
-/// Widevine helper (D-354); with `EGSOB_UI=1` the TV interface runs (D-121); otherwise the
-/// version line is printed.
+/// `egsob --update-tools` updates the tools (D-196); `egsob --maintain` cleans the box (D-511);
+/// `egsob --widevine <module>` is the Widevine helper (D-354); with `EGSOB_UI=1` the TV
+/// interface runs (D-121); otherwise the version line is printed.
 fn main() -> ExitCode {
     let logging = Logging::init();
     match std::env::args_os().nth(1) {
         Some(mode) if mode == "--update-tools" => return tools::run(),
+        Some(mode) if mode == "--maintain" => return maintain::run(),
         Some(mode) if mode == "--widevine" => return widevine::run(),
         _ => {}
     }
@@ -69,7 +71,9 @@ fn run_ui(logging: &Logging) -> Result<(), slint::PlatformError> {
     let store = open_store(logging);
     let window = Placeholder::new()?;
     let remote = Remote::start(remote_notify(&window));
-    let _autoplay = start_video(&window).map(|playback| {
+    let playback = start_video(&window);
+    let _nightly = maintain::nightly(playback);
+    let _autoplay = playback.map(|playback| {
         logging.follow(playback);
         screen::start(&window, playback, remote, store, logging.clone())
     });
