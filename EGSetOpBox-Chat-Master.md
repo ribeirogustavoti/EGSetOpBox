@@ -535,6 +535,8 @@ Act as a senior software engineer experienced in embedded Linux, TV/set-top-box 
 | D-502 | Version 0.15.0 and M15 exit | The engineer's choices (2026-12-27). M15 is released as **0.15.0** (D-495), set in the workspace, the image and the README as D-491. M15 exit: all M15 items closed **and an exit run**: an untagged build of the last merge goes to the Pi (D-456); on the TV the engineer moves through the sidebar, sees the four language groups numbered 1…17 and the guide of France 24, Euronews, Sky News, DW, RTP Mundo and Revista Oeste; the VM smoke test gives `Failures: 0`. The tag **`v0.15.0`** goes on that commit only after the engineer's OK, after M14's `v0.14.0`. |
 | D-503 | Tool folders taken over | Found on the VM (2026-12-27): `egsob-tools-update.service` failed each day since 2026-12-24 with `/var/lib/egsob/deno/deno-x86_64-unknown-linux-gnu.zip: Permission denied`. The image's copies (D-281) are made by `systemd-tmpfiles` as root, and its `Z` lines that give them to `egsob` are refused ("unsafe path transition" under the `egsob`-owned `/var/lib/egsob`); the Pi has the same root-owned folders, so it fails at the next deno or yt-dlp release. The engineer's choice: the binary fixes it. Before it updates a tool, **`egsob --update-tools` checks that it can write in the tool's folder**; when it cannot, it copies the folder's files with their modes to `<folder>.own`, renames the folder to **`<folder>.image`** and gives the copy its name (both renames in `/var/lib/egsob`, which `egsob` owns). The `Z` lines leave `egsob-tools.conf`. The `.image` folders stay, owned by root (about 120 MB on the Pi); a root `rm -rf /var/lib/egsob/*.image` removes them. |
 | D-504 | The grid keeps the sidebar's focus | Found on the Pi (2026-12-27), changes M15-04: after Up/Down showed Movies or Series (D-492), the grid's first page took the focus, so the next Down moved in the posters. The rows take the focus only when the section was **opened** (OK or Right on the sidebar, D-492), or after a search; when the sidebar only shows the section, or Back returned to it, the focus stays on the sidebar. |
+| D-505 | M14 and M15 exit result | The engineer's choice (2026-12-28): the Pi check of 2026-12-27 on an untagged build of **`212055f`** (D-456) is the exit run of **both M14 and M15**, in place of D-491's and D-502's TV steps: the four language groups numbered 1…17, the guide, the sidebar, and `Movies`, Down, `Series` with the focus on the sidebar (D-504, seen in a screen capture); the VM smoke test gave `Failures: 0` on `212055f`. Tags: **`v0.14.0`** (annotated "M14 exit") on **`d0521a3`**, the merge of 0.14.0 (#1218), `release.yml` run `52381638532`; **`v0.15.0`** (annotated "M15 exit") on **`212055f`**, run `52381638789`. On the Pi the image's root-owned `deno.image` and `yt-dlp.image` (D-503) and the kept programs `egsob-0.9.0-920895f`, `egsob-0.10.0-f469c2b` and `egsob-0.11.0-45e1c02` were removed by hand. |
+| D-506 | Older exit runs closed | The engineer's choice (2026-12-28). The exit runs on tags **`v0.8.0`** (M11, D-407) and **`v0.9.0`** (M10, D-413) are **not run**: the later builds the Pi runs every day replace them. The La Une checks left open by D-358 and D-413 (the full hour on the Pi, a licence renewal, egsob's memory ceiling with a live stream) are **closed**: La Une has played on the Pi since 2026-12-16 with nothing reported; if a renewal fails, D-409 applies. |
  
 ---
  
@@ -731,6 +733,7 @@ test = "one"                    # optional: a function that checks an update (D-
 | O-41 | Closed 2026-12-25 by D-474…D-476: Brasil Paralelo plays with the engineer's account; documentaries are DASH with Widevine or clear, lives are Mux HLS. | — |
 | O-42 | Closed 2026-12-25 by D-479: the answer of `addonCollectionGet` for the engineer's account (15 add-ons, 6 of them `flags.official`; of the 9 others only Torrentio and Torrentio Lite answer). | — |
 | O-43 | Whether Brasil Paralelo's `lives` lists coming lives with `schedule_time` (D-501). | When a coming live is seen |
+| O-44 | Whether the torrent engine should download from **web seeds** (BEP 19): librqbit (D-431) has no web seed support, so on the Pi (2026-12-27) a public-domain Archive.org torrent opened in 2.75 s but downloaded at 0 KB/s, as such torrents have almost no peers; the same film as an HTTP stream played. | The engineer |
  
 ---
  
@@ -1343,7 +1346,7 @@ Epics: E10.0 Setup · E10.1 Helper · E10.2 Module on the box · E10.3 RTBF Auvi
 
 Wave 1: M10-01…M10-20 (D-355). Wave 2: M10-21…M10-32 (D-357). Wave 3: M10-33…M10-54 (D-365), M10-55 (D-366) and M10-56. Wave 4: M10-57…M10-76 (D-374). Wave 5: M10-77…M10-89 (D-414, D-415).
 
-Release step (engineer, not an issue): the M10 exit run on tag `v0.9.0` (D-413), after wave 5.
+Release step (engineer, not an issue): the M10 exit run on tag `v0.9.0` (D-413), after wave 5; not run (D-506).
 
 ### M11 — UI/UX revamp
 
@@ -1433,7 +1436,7 @@ Epics: E11.0 Setup · E11.1 Frame · E11.2 Home, catalog and details · E11.3 Li
 
 Wave 1: M11-01…M11-24 (D-387). Wave 2: M11-25…M11-39 (D-393), then M11-50 (D-85). Wave 3: M11-40…M11-49 (D-398). Wave 4: M11-51…M11-67 (D-404). Wave 5: M11-68…M11-77 (D-408).
 
-Release step (engineer, not an issue): the M11 exit run on tag `v0.8.0` (D-407), after wave 5.
+Release step (engineer, not an issue): the M11 exit run on tag `v0.8.0` (D-407), after wave 5; not run (D-506).
 
 ### M12 — Pi fixes
 
@@ -1518,11 +1521,11 @@ Decisions: D-477…D-491. Epics: E14.0 docs and version, E14.1 the Stremio accou
 | M14-21 | `App — remove Add Stremio add-on from the Add-ons page` (D-483, D-490) | E14.2 | 20 |
 | M14-22 | `Workspace — version 0.14.0 for the M14 exit tag` (D-491) | E14.0 | 21 |
 
-Release step (engineer, not an issue): the M14 exit run, then the tag `v0.14.0` (D-491), after wave 5.
+Release step (engineer, not an issue): the M14 exit run, then the tag `v0.14.0` (D-491), after wave 5; result: D-505.
 
 ### M15 — Channels & menu
 
-Decisions: D-492…D-504. Epics: E15.0 docs and version, E15.1 the sidebar, E15.2 channels and the guide. Planned and run under D-456 (D-495).
+Decisions: D-492…D-506. Epics: E15.0 docs and version, E15.1 the sidebar, E15.2 channels and the guide. Planned and run under D-456 (D-495).
 
 | ID | Title | Epic | Deps |
 |---|---|---|---|
@@ -1541,8 +1544,9 @@ Decisions: D-492…D-504. Epics: E15.0 docs and version, E15.1 the sidebar, E15.
 | M15-13 | `Docs — record M15 wave 3's decisions` (D-503, D-504) | E15.0 | 12 |
 | M15-14 | `App — the grid leaves the focus on the sidebar` (D-504) | E15.1 | 13 |
 | M15-15 | `Resolver — take over the image's tool folders` (D-503) | E15.0 | 13 |
+| M15-16 | `Docs — record the M14 and M15 exit results` (D-505, D-506, O-44) | E15.0 | 15 |
 
-Release step (engineer, not an issue): the M15 exit run, then the tag `v0.15.0` (D-502), after wave 3. Brasil Paralelo's guide waits for O-43 (D-501).
+Release step (engineer, not an issue): the M15 exit run, then the tag `v0.15.0` (D-502), after wave 3; result: D-505. Brasil Paralelo's guide waits for O-43 (D-501).
 
 ---
  
@@ -1674,3 +1678,4 @@ when the session ends.
 - **v94 (2026-12-27):** M15 planned. Added D-492 (the sidebar follows), D-493 (guide sources), D-494 (no `LIVE` badge in the list), D-495 (M15 scope and 0.15.0), D-496 (groups by language) and D-497 (wave 2 add-ons and guide); D-305, D-379, D-383, D-395 and D-464 point to them; §8 M15 wave 1 and the wave 2 line.
 - **v96 (2026-12-27):** M15 wave 3. Added D-503 (tool folders taken over) and D-504 (the grid keeps the sidebar's focus); D-226, D-281 and D-492 point to them; §8 M15-13…M15-15, the release step after wave 3.
 - **v95 (2026-12-27):** M15 wave 2. Added D-498 (add-on versions), D-499 (Revista Oeste's guide), D-500 (Euronews in one add-on), D-501 (Brasil Paralelo's guide waits) and D-502 (version 0.15.0 and M15 exit), and O-43; D-368, D-474 and D-497 point to them; §8 M15-05…M15-12 and the release step.
+- **v97 (2026-12-28):** M14 and M15 exit. Added D-505 (exit result: the Pi check on `212055f` for both milestones, tags `v0.14.0` and `v0.15.0`, the Pi's leftovers removed), D-506 (M10's and M11's exit runs not run, La Une's open checks closed) and O-44 (web seeds); §8: M10, M11, M14 and M15 release steps point to them, M15-16.
