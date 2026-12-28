@@ -80,7 +80,7 @@ impl Category {
             Self::Torrents => &["Memory for pieces", "Upload limit"],
             Self::Bluetooth => &["Search for speakers"],
             Self::Logging => &["Log level"],
-            Self::About => &["Version", "Address", "Database", "Secret key"],
+            Self::About => &["Version", "Address", "Database", "Secret key", "Disk"],
         }
     }
 
