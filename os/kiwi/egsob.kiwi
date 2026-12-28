@@ -33,7 +33,7 @@
 				<volume name="var" parent="/"/>
 			</systemdisk>
 			<oemconfig>
-				<oem-resize>false</oem-resize>
+				<oem-resize>true</oem-resize>
 			</oemconfig>
 		</type>
 	</preferences>
@@ -115,6 +115,10 @@
 		<package name="grub2-efi-x64" arch="x86_64"/>
 		<package name="grub2-efi-x64-modules" arch="x86_64"/>
 		<package name="shim-signed-x64" arch="x86_64"/>
+	</packages>
+	<packages type="image" patternType="plusRecommended" profiles="Pi">
+		<!-- KIWI grows the root partition to the card on first boot (D-508) -->
+		<package name="dracut-kiwi-oem-repart"/>
 	</packages>
 	<packages type="image" patternType="plusRecommended" profiles="VM">
 		<package name="kernel-modules-internal"/>
