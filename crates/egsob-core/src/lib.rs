@@ -48,7 +48,7 @@ pub use home::{HomeFeed, HomeRow, HomeRows, MediaKind, Poster, StremioTitle, TMD
 pub use languages::{Language, auto_subtitle, language};
 pub use library::{CONTINUE_WATCHING, Left, SAVE_EVERY, Saved, Watch, episode_id, movie_id};
 pub use live::{AddonScript, DRM_REASON, LiveResolve, Stream};
-pub use maintenance::{Freed, files_line, maintain_files, size_text};
+pub use maintenance::{Freed, disk_text, files_line, maintain_database, maintain_files, size_text};
 pub use network::local_ipv4;
 pub use options::{Listed, OPTIONS_ROWS, OptionsMenu, OptionsOutcome, OptionsRow, track_label};
 pub use playback::{
