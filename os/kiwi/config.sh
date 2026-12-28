@@ -33,7 +33,7 @@ echo 'egsob' > /etc/hostname
 } >> /etc/default/grub
 
 #--------------------------------------
-# No partition growth at boot: systemd-repart masked (D-135)
+# systemd-repart masked (D-135); the Pi's root grows with KIWI's oem-resize instead (D-508)
 #--------------------------------------
 systemctl mask systemd-repart.service
 
