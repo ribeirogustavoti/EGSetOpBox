@@ -3,7 +3,7 @@
 //! opened from the sidebar, its actions and its rows (Chat Master D-269, D-274, D-289,
 //! D-332, D-372).
 
-use egsob_core::{Action, Channel, LoadedAddons, Store, channel_list, log};
+use egsob_core::{Action, Channel, LoadedAddons, Store, channel_list, disk_text, log};
 use slint::{ModelRc, SharedString, VecModel};
 
 use super::entry_screen::{EntryOutcome, EntryScreen};
@@ -326,11 +326,12 @@ impl SettingsScreen {
                 Ok(store) => format!("ready (schema {})", store.schema_version()),
                 Err(error) => error.clone(),
             },
-            (Category::About, _) => match &self.store {
+            (Category::About, 3) => match &self.store {
                 Ok(store) if store.key_created() => "created".to_owned(),
                 Ok(_) => "present".to_owned(),
                 Err(_) => "unavailable".to_owned(),
             },
+            (Category::About, _) => disk_text().unwrap_or_else(|| "unknown".to_owned()),
             (category, row) => category
                 .secret(row)
                 .map_or_else(String::new, |name| self.secret_value(name)),

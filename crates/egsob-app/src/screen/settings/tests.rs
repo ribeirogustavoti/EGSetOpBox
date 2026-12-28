@@ -40,7 +40,7 @@ fn the_mouse_focuses_categories_and_rows_on_screen_only() {
     focus.hover_category(6);
     focus.hover_row(2);
     assert_eq!((focus.category(), focus.row()), (Category::About, Some(2)));
-    focus.hover_row(4);
+    focus.hover_row(5);
     assert_eq!(focus.row(), Some(2));
     focus.hover_category(7);
     assert_eq!((focus.category_index(), focus.row()), (6, Some(2)));
