@@ -3,9 +3,10 @@
 #
 # Swaps the program on the Pi without a new image (Chat Master D-456, D-457):
 #   scripts/pi-deploy.sh <aarch64 egsob> <short commit>
-# Sends the binary with egsob.service, egsob-pipewire.service, egsob-wireplumber.service and
-# 90-egsob.conf as they are at <short commit> (the commit the binary was built from), then
-# runs the health check: after EGSOB_HEALTH_WAIT seconds (default 120) egsob must be active,
+# Sends the binary with egsob.service, egsob-pipewire.service, egsob-wireplumber.service,
+# 90-egsob.conf, egsob-maintain.service, egsob-maintain.timer and the journal's 50-egsob.conf
+# (D-509, D-511) as they are at <short commit> (the commit the binary was built from), clears
+# the upload folder after the install (D-514), then runs the health check: after EGSOB_HEALTH_WAIT seconds (default 120) egsob must be active,
 # print that commit, have no restart and no crash in its own lines since it started (they
 # carry the tag egsob and belong to its login session, not to egsob.service: PAMName=login).
 # A failed check leaves the update in place (roll forward, D-456) and exits 1.
@@ -21,6 +22,9 @@ readonly FILES=(
 	os/kiwi/root/usr/lib/systemd/system/egsob-pipewire.service
 	os/kiwi/root/usr/lib/systemd/system/egsob-wireplumber.service
 	os/kiwi/root/usr/share/wireplumber/wireplumber.conf.d/90-egsob.conf
+	os/kiwi/root/usr/lib/systemd/system/egsob-maintain.service
+	os/kiwi/root/usr/lib/systemd/system/egsob-maintain.timer
+	os/kiwi/root/usr/lib/systemd/journald.conf.d/50-egsob.conf
 )
 readonly CRASH='panicked|segfault|core dumped'
 pi=(ssh -o BatchMode=yes "${EGSOB_PI:-egsob-pi}")
@@ -50,6 +54,7 @@ send() {
 		"${pi[@]}" upload "${name}" < "${file}"
 	done
 	"${pi[@]}" install
+	"${pi[@]}" clear
 }
 
 # Fails when egsob is not active, does not print commit $1, restarted, or crashed since it
