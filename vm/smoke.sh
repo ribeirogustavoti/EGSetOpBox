@@ -4,7 +4,8 @@
 # VM smoke test against the libvirt VM "egsob" (Chat Master D-51, D-134).
 # Run on the laptop (image host), as a member of the libvirt group, from the
 # copied repository files (M1 checks: Chat Master D-169, D-212, D-237; M2: D-252;
-# M3: D-271; M4: D-291; M5: D-313; M6: D-336, D-337; M10: D-369, D-411; M7: D-423):
+# M3: D-271; M4: D-291; M5: D-313; M6: D-336, D-337; M10: D-369, D-411; M7: D-423;
+# M16: D-513):
 #   vm/smoke.sh
 # Needs the VM from docs/vm-libvirt.md with initial-setup done. Starts the VM
 # if it is off, runs the checks (no screenshot: QEMU cannot capture the 3D
@@ -175,6 +176,20 @@ check_addon_update() {
 	fi
 }
 
+# The daily cleanup's timer is active, and a run started now writes its line (D-511, D-513):
+# `maintenance: <size> freed (…)`.
+check_maintain() {
+	local timer unit="journalctl -b -u egsob-maintain.service --no-pager"
+	timer="$(vm_ssh systemctl is-active egsob-maintain.timer 2>&1 || true)"
+	echo "egsob-maintain.timer: ${timer}"
+	vm_ssh sudo -n systemctl start egsob-maintain.service || true
+	if [[ "${timer}" == "active" ]] && vm_wait 60 "${unit} | grep -qE 'maintenance: .* freed'"; then
+		result maintain yes
+	else
+		result maintain no
+	fi
+}
+
 # Passes when egsob's journal lines (tag egsob) have the line $2 within 180 s: those of this
 # boot from ${since} on.
 check_journal() {
@@ -280,6 +295,7 @@ main() {
 	check_mpv
 	check_tools
 	check_addon_update
+	check_maintain
 	check_journal playing "egsob: playing: ${first_item}"
 	check_addresses
 	check_torrent
