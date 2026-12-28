@@ -6,7 +6,7 @@ It plays live channels delivered as add-ons, browses movie and series catalogs, 
 
 ## Status
 
-Milestone M15 (Channels & menu) is complete: with release `v0.15.0`, the sidebar shows each section as the focus moves over it, the channels are grouped by language (Português, Français, English, Italiano) and numbered 1 to 17, Euronews is one add-on in three languages, and the guide has programmes for France 24, Euronews, Sky News, DW, RTP Mundo and Revista Oeste. Before it, M14 (Stremio account & add-on catalog, `v0.14.0`) signed in to a Stremio account, brought in its add-ons and listed a title's streams as Stremio does. M13 (World TV) is paused before its release, and M12 (Pi fixes) is not complete: its Bluetooth speaker cannot be tested at this moment and will be revisited; its other fixes are in. Before them, M8 (Subtitles, `v0.11.0`) brought subtitles from the stream, OpenSubtitles and the Stremio add-ons and a TV that stays off, M7 (Torrent streaming, `v0.10.0`) played a Stremio add-on's torrent streams from memory, and M10 (RTBF Auvio live, `v0.9.0`) played La Une, Tipik and La Trois with the viewer's Auvio account.
+Milestone M16 (Pi maintenance) is complete: with release `v0.16.0`, the Pi's system partition fills its card, the box cleans up after itself every night (old caches, add-on copies and kept programs; old guide programmes and resume positions; the database compacted once a week), the journal stays under 200 MB, and Settings → About shows the disk's used and free space. Before it, M15 (Channels & menu, `v0.15.0`) grouped the channels by language and numbered them 1 to 17, and the sidebar shows each section as the focus moves over it. M14 (Stremio account & add-on catalog, `v0.14.0`) signed in to a Stremio account, brought in its add-ons and listed a title's streams as Stremio does. M13 (World TV) is paused before its release, and M12 (Pi fixes) is not complete: its Bluetooth speaker cannot be tested at this moment and will be revisited; its other fixes are in. Before them, M8 (Subtitles, `v0.11.0`) brought subtitles from the stream, OpenSubtitles and the Stremio add-ons and a TV that stays off, M7 (Torrent streaming, `v0.10.0`) played a Stremio add-on's torrent streams from memory, and M10 (RTBF Auvio live, `v0.9.0`) played La Une, Tipik and La Trois with the viewer's Auvio account.
 
 ## Project documents
 
@@ -26,7 +26,7 @@ sudo dnf install rustup gcc gcc-c++ clang pkgconf-pkg-config \
 rustup-init -y
 cargo build --workspace
 cargo test --workspace
-cargo run -p egsob-app    # prints "egsob 0.15.0 (<git hash>, <build time> UTC)"
+cargo run -p egsob-app    # prints "egsob 0.16.0 (<git hash>, <build time> UTC)"
 ```
 
 ## Images and releases
