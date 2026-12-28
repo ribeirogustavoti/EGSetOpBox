@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Removes old caches, add-on copies and kept programs (D-511); started by egsob-maintain.timer.
+# Runs as root: the kept programs are in /usr/bin.
+[Unit]
+Description=Clean up the EGSetOpBox caches, add-on copies and kept programs
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/egsob --maintain
+Nice=10
+IOSchedulingClass=idle
